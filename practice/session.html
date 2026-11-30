@@ -101,6 +101,9 @@
   .box ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.6}
   .box li small{color:var(--muted);font-family:var(--mono)}
 
+  .gate.wide{max-width:720px;text-align:left;align-items:stretch}
+  .gate .stmt-t{white-space:pre-wrap;color:var(--text);font-size:14.5px;line-height:1.6;padding:12px 14px;background:var(--panel2);border-radius:var(--r-sm)}
+  .gate-a{display:flex;gap:8px}
   .gate{max-width:520px;margin:60px auto;background:var(--panel);border:1.5px solid var(--border);border-radius:8px;padding:28px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;color:var(--muted)}
   .gate b{color:var(--text);font-size:18px}
 
@@ -170,7 +173,21 @@
         attempt = (await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p') } })).attempt;
         history.replaceState(null, '', '?id=' + attempt.id);
       } else { location.href = './'; return; }
-    } catch (e) { return gate(`<b>${e.status === 429 ? "That's today's interview done" : "Couldn't open this interview"}</b><span>${esc(e.message)}</span><a class="btn" href="./">Back to problems</a>`); }
+    } catch (e) {
+      if (e.status !== 429) return gate(`<b>Couldn't open this interview</b><span>${esc(e.message)}</span><a class="btn" href="./">Back to problems</a>`);
+      // daily limit: still show the problem so they can think it through, plus a live option
+      let p = null;
+      if (q.get('p')) { try { p = (await YTB.api('/api/practice/problems/' + encodeURIComponent(q.get('p')))).problem; } catch {} }
+      const key = p && (p.track || 'lld') === 'lld' ? 'mock-lld' : null;
+      root.innerHTML = `<div class="gate wide">
+        <b>${p ? esc(p.title) : "That's today's interview done"}</b>
+        ${p ? `<span class="stmt-t">${esc(p.statement)}</span>` : ''}
+        <span>You've used today's ${p ? esc(YTBTracks.get(p.track).label) + ' ' : ''}interview. A new one unlocks at 5:30 AM IST, so think this one through in the meantime.</span>
+        <div class="gate-a"><a class="btn" href="./">Back to problems</a></div>
+        ${YTB.offer(key, { title: "Can't wait? Do it live with me today", text: 'Same kind of problem, a real interviewer and feedback at the end.' })}
+      </div>`;
+      return;
+    }
     YTB.markProblem(attempt.problem.slug);
     try { usage = await YTB.api('/api/practice/usage'); } catch {}
     STEPS = YTBTracks.get(attempt.problem.track).steps;
@@ -350,6 +367,7 @@
           <div class="box"><h3>Strengths</h3><ul>${R.strengths.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
           <div class="box"><h3>Top things to improve</h3><ul>${R.improvements.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
         </div>
+        ${YTB.offer(YTBTracks.get(attempt.problem.track).key === 'lld' ? 'mock-lld' : null, { title: 'Go deeper with a live mock', text: `Walk through ${attempt.problem.title} with me: I'll push on the weak spots above, like a real interviewer would.` })}
         <div class="row btn-group">
           ${!R.complete ? '<button class="btn primary" data-act="resume">Continue the interview</button>' : ''}
           <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}">Retry this problem</a>

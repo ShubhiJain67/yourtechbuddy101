@@ -14,7 +14,7 @@
 // Admin:    PUT    /api/admin/courses/:slug   full course tree (create or replace)
 //           DELETE /api/admin/courses/:slug
 //           GET    /api/admin/youtube?url=..&mode=video|playlist
-//           PUT    /api/admin/lessons/:id     { status, notes, youtube, title, duration }
+//           PUT    /api/admin/lessons/:id     { status, notes, description, youtube, title, duration }
 //           GET/PUT/DELETE /api/admin/problems[/:slug]   (practice problems + hidden rubrics)
 // Practice: GET /api/practice/problems[/:slug], /api/practice/usage, CRUD /api/practice/attempts[/:id], POST .../review|twist|finish
 //           GET/POST /api/admin/ideas, PUT/DELETE /api/admin/ideas/:id   (private ideas board)
@@ -295,7 +295,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
           // Learners only see published videos (plus "coming soon" titles if the course opts in).
           .filter((l) => admin || l.youtube || c.show_upcoming)
           .map((l) => admin
-            ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes }
+            ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes, description: l.description || '' }
             : { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration }),
       }))
       .filter((s) => admin || s.lessons.length),
@@ -352,9 +352,9 @@ async function saveCourse(env, slugParam, b) {
     (s.lessons || []).forEach((l, li) => {
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO lessons (course_id, section_id, title, youtube, duration, position, status, notes)
-           VALUES (?, (SELECT id FROM sections WHERE course_id = ? AND position = ?), ?, ?, ?, ?, ?, ?)`
-        ).bind(id, id, si, str(l.title, 200), str(l.youtube, 11), str(l.duration, 12), li, lessonStatus(l), str(l.notes, 5000))
+          `INSERT INTO lessons (course_id, section_id, title, youtube, duration, position, status, notes, description)
+           VALUES (?, (SELECT id FROM sections WHERE course_id = ? AND position = ?), ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, id, si, str(l.title, 200), str(l.youtube, 11), str(l.duration, 12), li, lessonStatus(l), str(l.notes, 5000), str(l.description, 5000))
       );
     });
   });
@@ -377,12 +377,13 @@ async function updateLesson(env, id, b) {
   if (youtube && !/^[A-Za-z0-9_-]{11}$/.test(youtube)) throw httpError(400, `Invalid YouTube id: ${youtube}`);
   const status = b.status !== undefined ? (LESSON_STATUSES.includes(b.status) ? b.status : cur.status) : cur.status;
   const notes = b.notes !== undefined ? str(b.notes, 5000) : cur.notes;
+  const description = b.description !== undefined ? String(b.description ?? '').slice(0, 5000) : cur.description || ''; // YouTube allows 5,000 characters
   const title = b.title !== undefined && str(b.title, 200) ? str(b.title, 200) : cur.title;
   const duration = b.duration !== undefined ? str(b.duration, 12) : cur.duration;
-  const row = await env.DB.prepare('UPDATE lessons SET title = ?, youtube = ?, status = ?, notes = ?, duration = ? WHERE id = ? RETURNING *')
-    .bind(title, youtube, status, notes, duration, id).first();
+  const row = await env.DB.prepare('UPDATE lessons SET title = ?, youtube = ?, status = ?, notes = ?, description = ?, duration = ? WHERE id = ? RETURNING *')
+    .bind(title, youtube, status, notes, description, duration, id).first();
   await env.DB.prepare('UPDATE courses SET updated_at = ? WHERE id = ?').bind(now(), cur.course_id).run();
-  return json({ lesson: { id: row.id, title: row.title, youtube: row.youtube, duration: row.duration, status: row.status, notes: row.notes } });
+  return json({ lesson: { id: row.id, title: row.title, youtube: row.youtube, duration: row.duration, status: row.status, notes: row.notes, description: row.description } });
 }
 
 async function deleteCourse(env, slug) {

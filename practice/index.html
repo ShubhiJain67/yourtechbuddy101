@@ -13,7 +13,10 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
-  .flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-6px 0 22px}
+  .flow{margin:-12px 0 22px;font-size:14px;color:var(--muted)}
+  .flow b{color:var(--text);font-weight:600}
+  .more-rows{display:block;width:100%;padding:12px;border:0;border-top:1px solid var(--border);background:none;color:var(--accent);font:600 14px var(--sans)}
+  .more-rows:hover{background:var(--panel2)}
   .flow .st{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:99px;padding:5px 12px 5px 6px;font-size:13.5px}
   .flow .st i{width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:600 11.5px var(--mono);font-style:normal}
   .flow .ar{color:var(--faint);font-size:13px}
@@ -43,6 +46,7 @@
   .trow.locked:hover{background:none}
   .trow.locked:hover .act .btn{background:var(--panel);border-color:var(--border-strong);color:var(--muted)}
   .quota{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px;font-size:14px}
+  .quota a{color:var(--accent);font-weight:600;white-space:nowrap}
   .quota .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 4px var(--ok-soft)}
   .quota.used .dot{background:var(--warn);box-shadow:0 0 0 4px var(--warn-soft)}
   .quota b{font-weight:600}
@@ -133,7 +137,7 @@
       <div id="rows"><div class="trow"><span class="stat"></span><span><b class="skel" style="height:16px;width:40%"></b></span></div></div>
     </div>
   </section>
-  <p class="note" style="margin-top:16px">AI reviews are free. Everyone gets one interview of each type a day. Sign in with Google to start; your answers are saved so you can come back any time.</p>
+  <p class="note" style="margin-top:16px">Everyone gets one interview of each type a day. Sign in with Google to start; your answers are saved so you can come back any time.</p>
 </main>
 
 <footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="../privacy.html">Privacy</a></footer>
@@ -149,7 +153,7 @@
   const TRACK_META = Object.fromEntries(YTBTracks.KEYS.map((k) => { const t = YTBTracks.get(k); return [k, { name: t.round, tag: t.tag, icon: t.icon, time: t.time, desc: t.desc }]; }));
   const urlTrack = () => { const t = new URLSearchParams(location.search).get('track'); return YTBTracks.valid(t) ? t : null; };
   let track = urlTrack() || YTBTracks.KEYS[0], mode = urlTrack() ? 'list' : 'choose';
-  let problems = null, attempts = [], diff = '', q = '', usage = null;
+  let problems = null, attempts = [], diff = '', q = '', usage = null, showAll = false;
   const cls = (s) => s == null ? 'none' : s >= 7 ? 'hi' : s >= 5 ? 'mid' : 'lo';
   const ago = (t) => { const d = Math.floor(Date.now() / 1000 - t); return d < 3600 ? Math.max(1, Math.round(d / 60)) + 'm ago' : d < 86400 ? Math.round(d / 3600) + 'h ago' : Math.round(d / 86400) + 'd ago'; };
   const avg = (a) => { const v = Object.values(a.scores || {}); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length * 10) / 10 : null; };
@@ -211,7 +215,7 @@
     $('title').textContent = T.title; $('sub').textContent = T.sub;
     document.title = `${T.title} — YourTechBuddy`;
     $('track').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.track === track)));
-    $('flow').innerHTML = T.steps.map((s, i) => `${i ? '<span class="ar">→</span>' : ''}<span class="st"><i>${i + 1}</i>${s}</span>`).join('');
+    $('flow').innerHTML = `<b>${T.steps.length} steps:</b> ${T.steps.map(esc).join(' → ')}`;
   }
 
   function drawRows() {
@@ -225,13 +229,14 @@
     });
     const locked = !!(usage && !usage.unlimited && usage.startedToday?.[track]);
     const TR = YTBTracks.get(track).label;
-    $('quota').innerHTML = !YTB.user ? `<div class="panel quota"><i class="dot"></i><span><b>One free ${TR} interview a day.</b> Sign in to start.</span></div>`
+    $('quota').innerHTML = !YTB.user ? `<div class="panel quota"><i class="dot"></i><span><b>One ${TR} interview a day.</b> Sign in to start.</span></div>`
       : !usage ? '' : usage.unlimited ? `<div class="panel quota"><i class="dot"></i><span><b>Admin:</b> no daily interview limit for you.</span></div>`
-      : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${TR} interview.</b> A new one unlocks at 5:30 AM IST.</span></div>`
-      : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interview is free to start.</b> You get one interview of each type a day.</span></div>`;
+      : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${TR} interview.</b> A new one unlocks at 5:30 AM IST. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Can't wait? Book a live mock ↗</a></span></div>`
+      : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interview is ready.</b> You get one of each type a day.</span></div>`;
     const list = problems.filter((p) => (p.track || 'lld') === track && (!diff || p.difficulty === diff) && (!q || (p.title + ' ' + p.summary).toLowerCase().includes(q)));
     $('count').textContent = `${list.length} problem${list.length === 1 ? '' : 's'}`;
-    $('rows').innerHTML = list.map((p) => {
+    const SHOW = 8, cut = !showAll && !diff && !q && list.length > SHOW;
+    $('rows').innerHTML = (cut ? list.slice(0, SHOW) : list).map((p) => {
       const m = mine[p.slug];
       const href = m && m.status === 'active' ? `session.html?id=${m.last.id}` : `session.html?p=${encodeURIComponent(p.slug)}`;
       const canResume = m && m.status === 'active';
@@ -244,7 +249,8 @@
         <span class="score ${cls(m?.best)}">${m?.best != null ? m.best + '/10' : '—'}</span>
         <span class="act"><span class="btn sm">${label}</span></span>
       </a>`;
-    }).join('') || `<div class="empty">No ${track.toUpperCase()} problems match.${diff || q ? ' Try clearing the filters.' : ''}</div>`;
+    }).join('') + (cut ? `<button class="more-rows" type="button" data-show-all>Show all ${list.length} problems</button>` : '')
+      || `<div class="empty">No ${track.toUpperCase()} problems match.${diff || q ? ' Try clearing the filters.' : ''}</div>`;
 
     const recent = attempts.filter((a) => (a.problem.track || 'lld') === track).slice(0, 6);
     $('recent-wrap').innerHTML = recent.length ? `<div class="sec-h" style="margin-top:0"><h2>Your ${track.toUpperCase()} interviews</h2></div><div class="recent">${recent.map(recentCard).join('')}</div>` : '';
@@ -260,6 +266,7 @@
     diff = b.dataset.d; $('diff').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawRows();
   });
   $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); drawRows(); });
+  $('rows').addEventListener('click', (e) => { if (e.target.closest('[data-show-all]')) { showAll = true; drawRows(); } });
 
   show();
   (async () => {
@@ -272,7 +279,7 @@
       show();
     }
   })();
-  document.getElementById('book').innerHTML = YTB.bookStrip({ title: 'Want a mock with a real interviewer?', text: 'Book a 60-minute LLD or DSA mock interview over video, with feedback at the end.' });
+  document.getElementById('book').innerHTML = YTB.offer('mock-lld', { title: 'Want a mock with a real interviewer?', text: 'A 60-minute low level design or DSA mock with me over video, with feedback at the end.' });
 </script>
 </body>
 </html>

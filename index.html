@@ -81,7 +81,8 @@
   .live-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
   .live-row .explorer{height:100%}
   @media (max-width:1100px){.live-row{grid-template-columns:minmax(0,1fr)}}
-  .home-book{margin-top:44px}
+  .live-switch{display:none}
+  @media (max-width:1100px){ .live-switch{display:inline-flex} .live-row > .explorer.m-hide{display:none} }
   .explorer{padding:18px 20px 18px;display:flex;flex-direction:column;box-shadow:none}
   .explorer .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
   .explorer .top h3{font:600 16px var(--sans);margin:0}
@@ -138,7 +139,7 @@
   <section class="banner">
     <div class="banner-t">
       <h1 id="hero-h">Level up your tech skills.</h1>
-      <p id="hero-p">Videos, interactive visuals and mock interviews for DSA, low level and high level design. Free, always.</p>
+      <p id="hero-p">Videos, interactive visuals and mock interviews for DSA, low level design and system design. Free to learn.</p>
     </div>
     <div class="banner-a">
       <a class="btn on-dark-primary" id="cta-start" href="courses/watch.html?c=lld">Start the LLD course</a>
@@ -147,15 +148,21 @@
   </section>
 
   <nav class="actions" aria-label="Start here">
-    <a class="act" href="practice/"><span class="ai" data-ic="practice"></span><span><b>Mock interviews</b><small>LLD and HLD rounds with AI feedback</small></span><span class="go" aria-hidden="true">›</span></a>
-    <a class="act" href="companies/"><span class="ai" data-ic="building"></span><span><b>Prepare by company</b><small>Amazon checklist: DSA, LLD, HLD</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="act" href="practice/"><span class="ai" data-ic="practice"></span><span><b>Mock interviews</b><small>Design rounds with AI feedback</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="act" href="companies/"><span class="ai" data-ic="building"></span><span><b>Prepare by company</b><small>Amazon checklist, step by step</small></span><span class="go" aria-hidden="true">›</span></a>
     <a class="act" href="dsa/"><span class="ai" data-ic="bars"></span><span><b>Algorithms, visualized</b><small>Sorting, graphs, rate limiters</small></span><span class="go" aria-hidden="true">›</span></a>
-    <a class="act" href="resume/"><span class="ai" data-ic="doc"></span><span><b>Resume review</b><small>Suggestions by email, free</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="act" href="resume/"><span class="ai" data-ic="doc"></span><span><b>Resume review</b><small>Top fixes by email, or live</small></span><span class="go" aria-hidden="true">›</span></a>
   </nav>
 
   <div id="resume-wrap"></div>
 
-  <div class="sec-h"><h2>Try it live</h2></div>
+  <div class="sec-h"><h2>Learn with me, 1:1</h2></div>
+  <div id="about"></div>
+
+  <div class="sec-h"><h2>Courses</h2><span class="sp"></span><a class="more" href="courses/">See all</a></div>
+  <div class="cgrid" id="cgrid"></div>
+
+  <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Sorting</button></div></div>
   <div class="live-row">
     <section class="panel explorer" aria-label="Design patterns">
       <div class="top">
@@ -195,10 +202,6 @@
     </section>
   </div>
 
-  <div class="sec-h"><h2>Courses</h2><span class="sp"></span><a class="more" href="courses/">See all</a></div>
-  <div class="cgrid" id="cgrid"></div>
-
-  <div id="book" class="home-book"></div>
 </main>
 
 <footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
@@ -245,7 +248,14 @@
   showSort('bubble-sort');
 
   /* ================= 1:1 sessions: one quiet strip at the end ================= */
-  document.getElementById('book').innerHTML = YTB.bookStrip({ title: 'Want feedback from a person?', text: 'Book a 1:1 mock interview, live resume review or career chat over video.' });
+  document.getElementById('about').innerHTML = YTB.aboutBlock();
+  // phones: one demo at a time
+  document.querySelector('.live-switch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-live]'); if (!b) return;
+    document.querySelectorAll('.live-switch [data-live]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('.live-row > .explorer').forEach((ex, i) => ex.classList.toggle('m-hide', String(i) !== b.dataset.live));
+  });
+  document.querySelectorAll('.live-row > .explorer')[1].classList.add('m-hide');
 
   /* ================= Dashboard data ================= */
   const $ = (id) => document.getElementById(id);

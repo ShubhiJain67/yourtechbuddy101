@@ -17,6 +17,7 @@
   .ccard .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
   .ccard h3{margin:0;font:600 17px/1.35 var(--sans)}
   .ccard p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+  .ccard p.outcome{color:var(--text)}
   .ccard .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
   .ccard .meta{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:14px}
   .ccard .meta .progress{flex:1}
@@ -39,7 +40,7 @@
 </header>
 
 <main class="page">
-  <div class="ph"><div><h1>Courses</h1><p>Free video courses. Watch here and tick off lessons as you go.</p></div></div>
+  <div class="ph"><div><h1>Courses</h1><p>Video courses you can watch here, ticking off lessons as you go.</p></div></div>
   <div class="cgrid" id="grid"></div>
 </main>
 
@@ -58,6 +59,11 @@
     const prog = await YTB.progress.loadAll(courses);
     grid.innerHTML = courses.length ? '' : '<p style="color:var(--muted)">No courses yet — check back soon.</p>';
 
+    // what you can do after each course (falls back to the tagline)
+    const OUTCOMES = {
+      lld: 'After this you can turn a vague problem into clean classes and pick the right design pattern for it.',
+      dsa: 'After this you can explain and code every classic sort, and say which one to use and why.',
+    };
     for (const c of courses) {
       const lessons = (c.sections || []).flatMap((s) => s.lessons);
       const live = lessons.filter((l) => l.youtube);
@@ -69,6 +75,10 @@
       const last = read('ytb:last:' + c.slug);
       const lastQ = last && typeof last === 'object' ? (last.v ? '&v=' + encodeURIComponent(last.v) : '&l=' + last.l) : '';
       const groups = (c.sections || []).filter((s) => s.lessons.some((l) => l.youtube)).length;
+      // total watch time from lesson durations ("12:34" or "1:02:03")
+      const secs = live.reduce((n, l) => n + String(l.duration || '').split(':').reduce((a, x) => a * 60 + (+x || 0), 0), 0);
+      const hrs = secs ? (secs >= 3600 ? `${Math.round(secs / 360) / 10} hours` : `${Math.round(secs / 60)} min`) : '';
+      const outcome = OUTCOMES[c.slug] || '';
       const cover = (last && last.v) || live[0]?.youtube;
       const a = document.createElement('a');
       a.className = 'card ccard';
@@ -77,8 +87,8 @@
         <div class="thumb">${cover ? `<img src="${YTB.thumb(cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="play"><i></i></span>
           <span class="dur">${liveCount ? liveCount + ' lessons' : 'coming soon'}</span>${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</div>
         <div class="body">
-          <h3>${esc(c.title)}</h3>${c.tagline ? `<p>${esc(c.tagline)}</p>` : ''}
-          <div class="tags">${c.level ? `<span class="tag">${esc(c.level)}</span>` : ''}${groups > 1 ? `<span class="tag">${groups} sections</span>` : ''}${c.published === false ? '<span class="tag draft">draft</span>' : ''}</div>
+          <h3>${esc(c.title)}</h3>${outcome ? `<p class="outcome">${esc(outcome)}</p>` : c.tagline ? `<p>${esc(c.tagline)}</p>` : ''}
+          <div class="tags">${liveCount ? `<span class="tag">${liveCount} lessons</span>` : ''}${hrs ? `<span class="tag">${hrs}</span>` : ''}${c.level ? `<span class="tag">${esc(c.level)}</span>` : ''}${c.published === false ? '<span class="tag draft">draft</span>' : ''}</div>
           <div class="meta"><span class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></span><small>${done ? `${done}/${liveCount}` : ''}</small><span class="btn sm">${done ? 'Continue' : 'Start'}</span></div>
         </div>`;
       grid.appendChild(a);

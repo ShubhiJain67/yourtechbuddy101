@@ -203,6 +203,33 @@
     return `<div class="panel book-strip"><span class="ic">${icon('plan')}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p></div><span class="sp"></span><a class="btn" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">${esc(cta)} ↗</a></div>`;
   }
 
+  /* ---------- 1:1 sessions (prices from config.js) ---------- */
+  const SESS = CFG.sessions || [];
+  const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
+  const sess = (key) => SESS.find((s) => s.key === key) || null;
+  const fromPrice = () => (SESS.length ? inr(Math.min(...SESS.map((s) => s.price))) : '');
+  const sessMeta = (s) => [s.mins ? `${s.mins} min video call` : s.reply, inr(s.price)].filter(Boolean).join(' · ');
+  /* one paid suggestion, shown where someone has just felt the need for it */
+  function offer(key, { title, text, compact = false } = {}) {
+    const s = sess(key); if (!s && !title) return '';
+    const label = s ? `Book · ${inr(s.price)}` : 'Book a 1:1';
+    return `<div class="offer ${compact ? 'compact' : ''}"><div class="offer-t"><b>${esc(title || s.title)}</b>${text ? `<p>${esc(text)}</p>` : ''}${s ? `<small>${esc(sessMeta(s))}</small>` : ''}</div>
+      <a class="btn primary" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">${label} ↗</a></div>`;
+  }
+  /* who's teaching + what you can book (homepage) */
+  function aboutBlock() {
+    const a = CFG.about || {}, t = CFG.testimonials || [];
+    const pic = a.photo ? `${ROOT}${a.photo}` : `${ROOT}assets/logo.png`;
+    const list = ['mock-lld', 'mock-dsa', 'resume-live'].map(sess).filter(Boolean);
+    return `<section class="about panel">
+      <div class="about-me"><img src="${esc(pic)}" alt="" width="64" height="64"><div><b>${esc(a.name || 'YourTechBuddy')}</b><span>${esc(a.role || '')}</span></div></div>
+      <p class="about-line">${esc(a.line || '')}</p>
+      ${t.length ? `<div class="about-q">${t.slice(0, 2).map((q) => `<figure><blockquote>“${esc(q.text)}”</blockquote><figcaption>${esc(q.name)}${q.role ? `, ${esc(q.role)}` : ''}</figcaption></figure>`).join('')}</div>` : ''}
+      <ul class="about-s">${list.map((s) => `<li><span>${esc(s.title)}</span><em>${esc(sessMeta(s))}</em></li>`).join('')}</ul>
+      <div class="about-a"><a class="btn primary" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a><span>Sessions from ${fromPrice()}</span></div>
+    </section>`;
+  }
+
   /* Header auth area: Sign-in button, or avatar menu (My courses / Admin / Sign out). */
   function renderAuth(el) {
     if (!el || !authOn) return;
@@ -341,7 +368,7 @@
         kids: () => kid('dsa/', 'Algorithms', isOn('dsa/')) },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'courses/watch.html?c=lld', course: 'lld',
         kids: () => kid('patterns/', 'Design patterns', isOn('patterns/')) + sub('lld', 'Mock interviews') },
-      { key: 'hld', label: 'High level design', short: 'HLD', full: 'High level design', ic: 'server', href: 'practice/?track=hld', course: 'hld',
+      { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
         kids: () => sub('hld', 'Mock interviews') },
     ];
     const secOpen = LS.get('ytb:sn-sec', {});
@@ -366,7 +393,7 @@
       <div class="sn-div" role="separator"></div>
       ${item('playground/', 'Playground', 'code')}
       ${item('resume/', 'Resume review', 'doc')}
-      <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span></a>
+      <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
       ${session ? item('me/', 'My learning', 'me') : ''}
       ${admin ? `<div class="sn-label">Studio</div>${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
@@ -527,7 +554,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    bookStrip, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };

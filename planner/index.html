@@ -68,7 +68,15 @@
 
   .scrim{position:fixed;inset:0;background:rgba(14,26,46,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:60}
   .scrim.show{display:flex}
-  .dlg{background:var(--panel);border:1px solid var(--border);border-radius:14px;width:100%;max-width:580px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto}
+  .desc{display:flex;flex-direction:column;gap:6px}
+  .desc-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-weight:600}
+  .desc-h > span:first-child{flex:1;min-width:200px}
+  .desc-a{display:flex;gap:6px}
+  #d-desc{min-height:260px;font:13px/1.55 var(--mono);resize:vertical}
+  .desc-n{align-self:flex-end;font:500 11.5px var(--mono);color:var(--faint)}
+  .desc-n.over{color:var(--err)}
+  .card .dtag{display:inline-block;margin-top:6px;font:600 11px var(--sans);color:var(--ok);background:var(--ok-soft);padding:2px 8px;border-radius:99px}
+  .dlg{background:var(--panel);border:1px solid var(--border);border-radius:14px;width:100%;max-width:700px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto}
   .dlg h3{margin:0;font-size:17px}
   .dlg .path{font-size:12px;color:var(--muted);margin-top:-6px}
   .dlg label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600;}
@@ -111,6 +119,12 @@
     <label>Title<input id="d-name" maxlength="200"></label>
     <label>Stage<div class="stages" id="d-stages"></div></label>
     <label>Notes<textarea id="d-notes" maxlength="5000" placeholder="Hook, outline, script link, B-roll ideas, thumbnail text…"></textarea></label>
+    <div class="desc">
+      <div class="desc-h"><span>YouTube description <span class="hint">— write it before you record; copy it when you upload</span></span>
+        <span class="desc-a"><button type="button" class="btn sm" id="d-tpl">Fill in my template</button><button type="button" class="btn sm" id="d-copy">Copy</button></span></div>
+      <textarea id="d-desc" maxlength="5000" spellcheck="true" placeholder="Click “Fill in my template” to start with your links, timestamps and gear."></textarea>
+      <small class="desc-n" id="d-count">0 / 5000</small>
+    </div>
     <label>YouTube link <span class="hint">— paste it when the video is live; it'll be marked Published</span><input id="d-yt" placeholder="https://youtu.be/…"></label>
     <div class="acts">
       <a class="btn" id="d-edit">Edit in Admin ↗</a>
@@ -162,7 +176,7 @@
     courses = (await YTB.api('/api/courses?all=1')).courses.filter((c) => typeof c.id === 'number');
     videos = [];
     for (const c of courses) for (const s of c.sections) for (const l of s.lessons) {
-      videos.push({ ...l, status: l.status || (l.youtube ? 'published' : 'idea'), notes: l.notes || '', course: c, section: s.title });
+      videos.push({ ...l, status: l.status || (l.youtube ? 'published' : 'idea'), notes: l.notes || '', description: l.description || '', course: c, section: s.title });
     }
   }
 
@@ -220,6 +234,7 @@
       <div class="path">${esc(v.course.title)} › ${esc(v.section)}${v.youtube ? ` · <a href="https://youtu.be/${esc(v.youtube)}" target="_blank" rel="noopener" class="yt">▶ watch</a>` : ''}</div>
       <h3>${esc(v.title)}</h3>
       ${v.notes ? `<p>${esc(v.notes)}</p>` : ''}
+      ${v.description ? '<span class="dtag">Description ready</span>' : ''}
       <div class="mv">
         ${si > 0 ? `<button data-move="-1">← ${STAGES[si - 1].label}</button>` : ''}
         ${si < STAGES.length - 1 ? `<button data-move="1">${STAGES[si + 1].label} →</button>` : ''}
@@ -228,7 +243,7 @@
   }
 
   async function save(v, patch) {
-    const before = { title: v.title, notes: v.notes, status: v.status, youtube: v.youtube };
+    const before = { title: v.title, notes: v.notes, description: v.description, status: v.status, youtube: v.youtube };
     Object.assign(v, patch);
     render();
     try {
@@ -282,6 +297,7 @@
     $('d-path').textContent = `${v.course.title} › ${v.section}`;
     $('d-name').value = v.title;
     $('d-notes').value = v.notes;
+    $('d-desc').value = v.description || ''; countDesc();
     $('d-yt').value = v.youtube ? `https://youtu.be/${v.youtube}` : '';
     $('d-edit').href = `../admin/?c=${encodeURIComponent(v.course.slug)}`;
     paintStages();
@@ -303,7 +319,68 @@
     if (raw && !id) { YTB.toast("That doesn't look like a YouTube video link"); return $('d-yt').focus(); }
     const title = $('d-name').value.trim() || editing.title;
     const v = editing; closeDlg();
-    save(v, { title, notes: $('d-notes').value, status: dlgStage, youtube: id });
+    save(v, { title, notes: $('d-notes').value, description: $('d-desc').value, status: dlgStage, youtube: id });
+  });
+
+  /* ---------- YouTube description: your format, pre-filled per video ---------- */
+  const SITE = 'https://yourtechbuddy101.com';
+  // Amazon affiliate links for the gear section (it goes in every description)
+  const GEAR = [
+    ['Laptop', 'https://link.amazon/B0j8Q60KH'],
+    ['Monitor', 'https://link.amazon/B07mPJ5W6'],
+    ['Keyboard', 'https://link.amazon/B0eCYbgEw'],
+    ['Mic', 'https://link.amazon/B00AHVZjW'],
+    ['Pen tablet', 'https://link.amazon/B0cl4Auty'],
+  ];
+  function countDesc() {
+    const n = $('d-desc').value.length;
+    $('d-count').textContent = `${n.toLocaleString()} / 5,000`;
+    $('d-count').classList.toggle('over', n > 4800);
+  }
+  $('d-desc').addEventListener('input', countDesc);
+  async function githubFor(v) {
+    if (v.course.slug !== (YTB.config.codeCourse || 'lld')) return null;
+    try {
+      await YTB.loadScript(YTB.root + 'assets/lldcode.js');
+      const t = await window.LLDCode.forLesson($('d-name').value || v.title);
+      if (!t) return null;
+      const vr = (t.variants || []).find((x) => x.key === t.variant);
+      return window.LLDCode.github(vr ? vr.path : t.path);
+    } catch { return null; }
+  }
+  $('d-tpl').addEventListener('click', async () => {
+    const v = editing; if (!v) return;
+    if ($('d-desc').value.trim() && !confirm('Replace what you have written with the template?')) return;
+    const title = $('d-name').value.trim() || v.title;
+    const id = ytId($('d-yt').value.trim()) || v.youtube;
+    const page = `${SITE}/courses/watch.html?c=${encodeURIComponent(v.course.slug)}${id ? '&v=' + id : ''}`;
+    const gh = await githubFor(v);
+    const playlist = v.course.playlist ? `https://www.youtube.com/playlist?list=${v.course.playlist}` : '[playlist link]';
+    $('d-desc').value = [
+      title,
+      '',
+      '[2–3 lines: what this video covers and who it is for]',
+      '',
+      'Links',
+      `Code: ${gh || '[GitHub link]'}`,
+      `Practise on the website: ${page}`,
+      `Full playlist: ${playlist}`,
+      '',
+      'Timestamps',
+      '00:00 Introduction',
+      '[00:00 Topic Name]',
+      '',
+      'My gear (affiliate links)',
+      ...GEAR.map(([k, u]) => `${k}: ${u}`),
+    ].join('\n');
+    countDesc(); $('d-desc').focus();
+  });
+  $('d-copy').addEventListener('click', async () => {
+    const text = $('d-desc').value;
+    if (!text.trim()) return YTB.toast('Nothing to copy yet');
+    if (/\[[^\]]+\]/.test(text)) YTB.toast('Copied. Some [placeholders] are still in it.');
+    try { await navigator.clipboard.writeText(text); if (!/\[[^\]]+\]/.test(text)) YTB.toast('Description copied'); }
+    catch { $('d-desc').select(); document.execCommand('copy'); YTB.toast('Description copied'); }
   });
 </script>
 </body>

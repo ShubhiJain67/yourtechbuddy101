@@ -71,6 +71,8 @@
   .qscore .big{font:700 44px/1 var(--mono)}
   .qscore .big small{font-size:20px;color:var(--muted)}
   .qscore p{margin:0;color:var(--muted);max-width:46ch}
+  .qup{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+  .qup a{color:var(--accent);font-weight:600}
   .qreview{display:grid;gap:8px;margin:0;padding:0;list-style:none}
   .qreview li{display:flex;gap:10px;font-size:14px;line-height:1.5}
   .qreview li i{flex:none;font-style:normal;font-weight:700}
@@ -509,6 +511,7 @@
             <span class="sp"></span>
             ${b.next ? `<button class="btn primary" data-qact="next">Next module →</button>` : `<a class="btn primary" href="./">Back to courses</a>`}
           </div>
+          <p class="qup">Want feedback on a real design? <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock with me ↗</a></p>
         </div>`;
       renderList();
       return;

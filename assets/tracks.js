@@ -5,8 +5,8 @@
 (function (root) {
   const TRACKS = {
     lld: {
-      key: 'lld', course: 'lld', label: 'LLD', tag: 'Low Level Design · classes & code', round: 'LLD round', icon: 'layers', time: '~45 min',
-      title: 'LLD mock interviews',
+      key: 'lld', course: 'lld', label: 'LLD', tag: 'Low Level Design · classes & code', round: 'Low level design round', icon: 'layers', time: '~45 min',
+      title: 'Low level design mock interviews',
       sub: 'Design the classes, draw the UML, write the code. An AI interviewer scores each step and asks a follow-up.',
       desc: 'Turn a vague problem like a parking lot or BookMyShow into clean classes: requirements, entities, a UML diagram with design patterns, working code, then a twist.',
       persona: 'You are a senior software engineer running a Low Level Design (LLD) interview for an SDE-2 role at an Indian product company.',
@@ -36,8 +36,8 @@
       ],
     },
     hld: {
-      key: 'hld', label: 'HLD', tag: 'High Level Design · system design', round: 'HLD round', icon: 'server', time: '~50 min',
-      title: 'HLD mock interviews',
+      key: 'hld', label: 'HLD', tag: 'High level design · scale & trade-offs', round: 'System design round', icon: 'server', time: '~50 min',
+      title: 'System design mock interviews',
       sub: 'Design a system at scale: estimate, sketch the architecture, defend your trade-offs. Scored step by step by an AI interviewer.',
       desc: 'Design a system that serves millions, like WhatsApp or YouTube: requirements, capacity estimates, APIs and data model, architecture, scaling trade-offs, then a twist.',
       persona: 'You are a senior backend engineer running a High Level Design (system design) interview for an SDE-2/SDE-3 role at an Indian product company.',

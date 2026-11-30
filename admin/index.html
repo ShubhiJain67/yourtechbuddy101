@@ -115,7 +115,7 @@
   const toEditable = (c) => ({
     _orig: c.slug, slug: c.slug, title: c.title, tagline: c.tagline || '', level: c.level || '', tags: c.tags || [],
     practice: c.practice || '', published: !!c.published, position: c.position || 0, show_upcoming: !!c.show_upcoming,
-    sections: (c.sections || []).map((s) => ({ title: s.title, lessons: s.lessons.map((l) => ({ title: l.title, youtube: l.youtube, duration: l.duration || '', status: l.status || (l.youtube ? 'published' : 'idea'), notes: l.notes || '' })) })),
+    sections: (c.sections || []).map((s) => ({ title: s.title, lessons: s.lessons.map((l) => ({ title: l.title, youtube: l.youtube, duration: l.duration || '', status: l.status || (l.youtube ? 'published' : 'idea'), notes: l.notes || '', description: l.description || '' })) })),
   });
   const STAGES = [
     { id: 'idea', label: 'Idea', color: '#64708A' },

@@ -66,7 +66,17 @@
   .vctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .vctl .sp{flex:1}
   .vctl label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--faint)}
+  details.codebox{border:1px solid var(--border);border-radius:var(--r);padding:0 14px}
+  details.codebox > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:12px 0;font-weight:600}
+  details.codebox > summary::-webkit-details-marker{display:none}
+  details.codebox > summary::before{content:"▸";color:var(--faint);transition:transform .15s}
+  details.codebox[open] > summary::before{transform:rotate(90deg)}
+  details.codebox > summary small{margin-left:auto;font-weight:500;color:var(--accent)}
+  details.codebox[open] > summary small{visibility:hidden}
+  details.codebox #codeview{padding-bottom:14px}
+  .stuck{margin:0;font-size:14px;color:var(--muted)}
+  .stuck a{color:var(--accent);font-weight:600}
   .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
   /* complexity */
   .cx{display:flex;gap:8px;flex-wrap:wrap}
@@ -140,18 +150,19 @@
         <button class="yt" id="yt" type="button"></button>
       </div>
 
-      <div class="codebox" id="codebox" hidden>
-        <h3>Code from the video</h3>
+      <details class="codebox" id="codebox" hidden>
+        <summary><span id="code-h">Code from the video</span><small>Show</small></summary>
         <div id="codeview"></div>
-      </div>
+      </details>
 
       <div class="self" id="self">
-        <div class="self-h"><b>Practise it yourself</b><span class="chip">No AI, no limit</span></div>
+        <div class="self-h"><b>Practise it yourself</b></div>
         <h3 id="self-t"></h3>
         <p id="self-q"></p>
         <div class="self-out"><span>Aim for output like</span><pre id="self-e"></pre></div>
         <div class="acts"><a class="btn primary" id="self-go">Solve it in the playground</a></div>
       </div>
+      <p class="stuck" id="stuck"></p>
       <span class="kbdhint">Tip: use ← and → to move between topics, space to play or pause.</span>
     </section>
   </div>
@@ -219,11 +230,11 @@
   async function drawCode(t) {
     $('codebox').hidden = true;
     if (t.java) {
-      $('codebox').hidden = false; $('codebox').querySelector('h3').textContent = 'Code (Java)';
+      $('codebox').hidden = false; $('code-h').textContent = 'Code (Java)';
       LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: 'Main.java', readme: null, variants: [{ key: 'code', title: 'Main.java', path: 'Main.java', github: false, files: [{ path: 'Main.java', content: t.java }], readme: null, run: null }] } });
       return;
     }
-    $('codebox').querySelector('h3').textContent = 'Code from the video';
+    $('code-h').textContent = 'Code from the video';
     const url = await linkFor(t); if (cur !== t || !url) return;
     $('codebox').hidden = false;
     const m = url.match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:[?#].*)?$/);
@@ -262,6 +273,8 @@
     drawVideo(t);
     $('self-t').textContent = t.practice.title; $('self-q').textContent = t.practice.ask; $('self-e').textContent = t.practice.expect.join('\n');
     $('self-go').href = `../playground/#lang=java&code=${YTB.b64url(starter(t))}`;
+    const ms = YTB.sess('mock-dsa');
+    $('stuck').innerHTML = ms ? `Stuck? <a href="${YTB.esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a DSA mock with me · ${YTB.inr(ms.price)} ↗</a>` : '';
     drawList(); drawCode(t);
     window.YTB_markDsa && window.YTB_markDsa(t.key);
   }
