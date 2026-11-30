@@ -7,7 +7,7 @@
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prepare by company — YourTechBuddy</title>
-<meta name="description" content="Company-wise interview checklists: DSA problems, low level design and high level design, with mock interviews to practise each one.">
+<meta name="description" content="Company-wise interview checklists: DSA problems, low level design, high level design and Amazon leadership principles with AI feedback on your answers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -82,6 +82,36 @@
   .tips{margin-top:24px;padding:16px 20px;border:1px dashed var(--accent);border-radius:var(--r);background:var(--panel)}
   .tips b{display:block;margin-bottom:6px}
   .tips ul{margin:0;padding-left:18px;line-height:1.6;font-size:14.5px}
+
+  /* leadership principles */
+  .lp-about{margin:0 8px 6px;padding:2px 8px 10px;font-size:14px;line-height:1.55;color:var(--muted)}
+  .lp-about b{color:var(--text);font-weight:600}
+  details.ans{margin-top:2px}
+  details.ans > summary{cursor:pointer;font-size:13.5px;color:var(--accent);list-style:none;width:max-content}
+  details.ans > summary::-webkit-details-marker{display:none}
+  details.ans > summary .rv{font:500 12px var(--mono);margin-left:8px;padding:1px 7px;border-radius:99px}
+  .rv.ready{color:var(--ok);border:1px solid var(--ok)}
+  .rv.revise{color:#c98a1b;border:1px solid #c98a1b}
+  .ans textarea{display:block;width:100%;min-height:170px;margin-top:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg);font-size:14.5px;line-height:1.55;resize:vertical}
+  .ans textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+  .ans .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .ans .cnt{font:500 12px var(--mono);color:var(--muted)}
+  .ans .msg{font-size:13px;color:var(--muted)}
+  .ans .msg.err{color:var(--bad,#d0443e)}
+  .fb{margin-top:10px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel2);font-size:14px;line-height:1.55}
+  .fb .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .fb .sc{font:600 18px var(--mono)}
+  .fb .sc.ready{color:var(--ok)} .fb .sc.revise{color:#c98a1b}
+  .fb .star{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+  .fb .star span{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--border-strong);color:var(--muted)}
+  .fb .star .clear{border-color:var(--ok);color:var(--ok)}
+  .fb .star .weak{border-color:#c98a1b;color:#c98a1b}
+  .fb .star .missing{border-color:var(--bad,#d0443e);color:var(--bad,#d0443e)}
+  .fb h4{margin:10px 0 2px;font:600 13px var(--sans)}
+  .fb ul{margin:0;padding-left:18px}
+  .fb .fu{margin-top:10px;color:var(--muted)}
+  .fb .fu b{color:var(--text)}
+  .ans .gsi{margin-top:8px}
   @media (max-width:640px){
     .ctl{margin-left:0;width:100%} .ctl .btn{flex:1}
     .prow{grid-template-columns:minmax(0,1fr)} .prow span:last-child{grid-column:1}
@@ -115,7 +145,7 @@
     document.title = 'Prepare by company — YourTechBuddy';
     root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Your ticks are saved in this browser.</p></div></div>
       <div class="cos">${C.list.map((co) => {
-        const per = C.tracks.map(([t, l]) => [l, count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
+        const per = C.tracks.filter(([t]) => co[t]).map(([t, l]) => [l, count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
         return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
@@ -137,7 +167,8 @@
 
       </div>
       <div id="list"></div>
-      <div class="tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed, one LLD and one HLD a day. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
+      <div class="tips" id="lp-tips" hidden><b>How to practise leadership principles</b><ul><li>Write one real story per principle in STAR form. Say "I", not "we", and end with a number.</li><li>The same story can cover two principles, but have at least 8 different ones ready.</li><li>AI feedback uses your daily AI reviews, shared with mock interviews. Answers are saved in this browser only.</li></ul></div>
+      <div class="tips" id="gen-tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed, one LLD and one HLD a day. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
     document.getElementById('b-star').onclick = (e) => { starOnly = !starOnly; YTB.LS.set('ytb:co-staronly', starOnly); e.target.setAttribute('aria-pressed', starOnly); e.target.textContent = starOnly ? 'Show all' : '⭐ only'; document.body.classList.toggle('staronly', starOnly); };
     document.getElementById('b-fold').onclick = (e) => {
       const ds = [...document.querySelectorAll('details.sec')], open = !ds.some((d) => d.open);
@@ -153,7 +184,7 @@
     drawTrack();
   }
   function drawTabs() {
-    document.getElementById('ttabs').innerHTML = C.tracks.map(([t, l]) => { const c = count(co, t); return `<button role="tab" data-t="${t}" aria-selected="${t === track}">${l}<small>${c.done}/${c.all}</small></button>`; }).join('');
+    document.getElementById('ttabs').innerHTML = C.tracks.filter(([t]) => co[t]).map(([t, l]) => { const c = count(co, t); return `<button role="tab" data-t="${t}" aria-selected="${t === track}">${l}<small>${c.done}/${c.all}</small></button>`; }).join('');
   }
   function drawStats() {
     const c = count(co, track);
@@ -162,7 +193,7 @@
     const pct = c.stars ? Math.round(c.starsDone / c.stars * 100) : 0;
     document.getElementById('ring').setAttribute('stroke-dasharray', `${pct} 100`);
     document.querySelectorAll('details.sec').forEach((d) => {
-      const boxes = [...d.querySelectorAll('input')], n = boxes.filter((b) => b.checked).length, el = d.querySelector('.n');
+      const boxes = [...d.querySelectorAll('input[data-id]')], n = boxes.filter((b) => b.checked).length, el = d.querySelector('.n');
       el.textContent = `${n}/${boxes.length}`; el.classList.toggle('full', n === boxes.length);
     });
     drawTabs();
@@ -185,9 +216,79 @@
   }
   function drawTrack() {
     document.getElementById('list').innerHTML = C.items(co, track).map((g) => `<div class="grp">${esc(g.group)}</div>` +
-      g.sections.map((s) => `<details class="sec" open><summary><span>${esc(s.name)}</span><span class="n"></span></summary><ul class="items">${s.items.map(itemHtml).join('')}</ul></details>`).join('')).join('');
+      g.sections.map((s) => `<details class="sec" ${track === 'lp' ? '' : 'open'}><summary><span>${esc(s.name)}</span><span class="n"></span></summary>${s.gist ? `<p class="lp-about">${esc(s.gist)}<br><b>Interviewers listen for:</b> ${esc(s.look)}</p>` : ''}<ul class="items">${s.items.map((i) => (track === 'lp' ? lpItemHtml(i, s) : itemHtml(i))).join('')}</ul></details>`).join('')).join('');
+    document.getElementById('lp-tips').hidden = track !== 'lp'; document.getElementById('gen-tips').hidden = track === 'lp';
+    if (track === 'lp') document.querySelectorAll('details.ans').forEach((d) => { lpCount(d); if (d.open) d.closest('details.sec').open = true; });
+    document.getElementById('b-fold').textContent = track === 'lp' ? 'Expand all' : 'Collapse all';
     drawStats();
   }
+
+
+  /* ---------- leadership principles: write an answer, get AI feedback ---------- */
+  const LPK = () => 'ytb:lp:' + co.key;
+  const lpStore = () => YTB.LS.get(LPK(), {});
+  const lpSave = (id, patch) => { const st = lpStore(); st[id] = { ...(st[id] || {}), ...patch }; YTB.LS.set(LPK(), st); };
+  const STAR_HINT = 'Situation: where were you, what was going on?\nTask: what were you responsible for?\nAction: what did YOU do (say "I", not "we")?\nResult: what changed? Use a number if you can.';
+  function fbHtml(r) {
+    if (!r) return '';
+    const L = { clear: '✓', weak: '~', missing: '✗' };
+    return `<div class="fb"><div class="top"><span class="sc ${r.verdict}">${r.score}/10</span><b>${r.verdict === 'ready' ? 'Interview ready' : 'Needs another pass'}</b></div>
+      <div class="star">${['situation', 'task', 'action', 'result'].map((k) => `<span class="${r.star[k]}" title="${r.star[k]}">${L[r.star[k]] || ''} ${k[0].toUpperCase() + k.slice(1)}</span>`).join('')}</div>
+      ${r.summary ? `<p style="margin:6px 0 0">${esc(r.summary)}</p>` : ''}
+      ${r.strengths.length ? `<h4>What works</h4><ul>${r.strengths.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${r.gaps.length ? `<h4>Fix next</h4><ul>${r.gaps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${r.followUp ? `<div class="fu"><b>They'd ask next:</b> ${esc(r.followUp)}</div>` : ''}</div>`;
+  }
+  function lpItemHtml(i, sec) {
+    const done = !!store(co.key)[i.id], d = lpStore()[i.id] || {}, r = d.r;
+    return `<li class="it ${i.star ? '' : 'nostar'} ${done ? 'done' : ''}">
+      <input type="checkbox" id="${esc(i.id)}" data-id="${esc(i.id)}" ${done ? 'checked' : ''} title="Mark as practised">
+      <div class="body"><label class="nm" for="${esc(i.id)}">${esc(i.name)}${i.star ? '<span class="star" title="Most asked">⭐</span>' : ''}</label>
+        <details class="ans" data-q="${esc(i.id)}" data-lp="${esc(sec.key)}" ${d.a ? 'open' : ''}>
+          <summary>${d.a ? 'Your answer' : 'Write your answer'}${r ? `<span class="rv ${r.verdict}">${r.score}/10</span>` : ''}</summary>
+          <textarea maxlength="6000" placeholder="${esc(STAR_HINT)}">${esc(d.a || '')}</textarea>
+          <div class="row"><button class="btn sm primary" data-fb>Get AI feedback</button><span class="cnt"></span><span class="msg"></span></div>
+          <div class="gsi"></div>
+          <div class="fbw">${fbHtml(r)}</div>
+        </details></div></li>`;
+  }
+  function lpCount(det) {
+    const n = det.querySelector('textarea').value.trim().length;
+    det.querySelector('.cnt').textContent = n ? `${n} chars${n < 150 ? ' · write a bit more' : ''}` : '';
+  }
+  async function lpReview(det, btn) {
+    const ta = det.querySelector('textarea'), msg = det.querySelector('.msg'), answer = ta.value.trim();
+    msg.className = 'msg'; msg.textContent = '';
+    if (!YTB.apiOn) { msg.textContent = 'AI feedback isn\'t available on this copy of the site.'; return; }
+    if (!YTB.user) {
+      msg.textContent = 'Sign in to get feedback. Your answer stays saved here.';
+      const g = det.querySelector('.gsi'); if (YTB.authOn && !g.childElementCount) YTB.renderGoogleButton(g, { size: 'medium' });
+      return;
+    }
+    if (answer.length < 150) { msg.className = 'msg err'; msg.textContent = 'Write at least a few sentences: the situation, what you did and the result.'; return; }
+    const q = YTBCompanies.items(co, 'lp').flatMap((g) => g.sections.flatMap((s) => s.items)).find((x) => x.id === det.dataset.q);
+    btn.disabled = true; btn.textContent = 'Reviewing…';
+    try {
+      const { review } = await YTB.api('/api/lp/review', { method: 'POST', body: { lp: det.dataset.lp, question: q.name, answer } });
+      lpSave(det.dataset.q, { a: answer, r: review });
+      det.querySelector('.fbw').innerHTML = fbHtml(review);
+      det.querySelector('summary').innerHTML = `Your answer<span class="rv ${review.verdict}">${review.score}/10</span>`;
+      if (review.verdict === 'ready') {
+        const b = det.closest('.it').querySelector('input[data-id]');
+        if (!b.checked) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+    } catch (e) { msg.className = 'msg err'; msg.textContent = e.message; }
+    finally { btn.disabled = false; btn.textContent = 'Get AI feedback'; }
+  }
+  let lpTimer;
+  root.addEventListener('input', (e) => {
+    const ta = e.target.closest('details.ans textarea'); if (!ta) return;
+    const det = ta.closest('details.ans'); lpCount(det);
+    clearTimeout(lpTimer); lpTimer = setTimeout(() => lpSave(det.dataset.q, { a: ta.value }), 400);
+  });
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fb]'); if (b) lpReview(b.closest('details.ans'), b);
+  });
 
   root.addEventListener('change', (e) => {
     const b = e.target.closest('input[data-id]'); if (!b) return;

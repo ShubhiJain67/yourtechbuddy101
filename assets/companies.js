@@ -153,19 +153,56 @@
       'Unique Paths I / II': [L('I', 'https://leetcode.com/problems/unique-paths/'), L('II', 'https://leetcode.com/problems/unique-paths-ii/')], 'Minimum Path Sum': [LC('minimum-path-sum')],
       'Longest Common Subsequence': [LC('longest-common-subsequence')], 'Edit Distance': [LC('edit-distance')], 'Longest Palindromic Subsequence': [LC('longest-palindromic-subsequence')], 'Maximal Square': [LC('maximal-square')],
     },
+    // Leadership principles: one section per principle. "gist" is our own plain-English summary; "look" is what interviewers listen for.
+    lp: [
+      { group: 'Amazon leadership principles', sections: [
+        { key: 'customer-obsession', name: 'Customer Obsession', gist: 'Start from what the customer needs and work backwards, even when it costs you in the short term.', look: 'A real customer (internal or external), how you found out what they needed, and a trade-off you made in their favour.',
+          items: ['*Tell me about a time you went above and beyond for a customer.', '*Tell me about a time you had to balance customer needs against business or team needs.', 'Tell me about a time you used customer feedback to change a product or feature.', 'Describe a time a customer was unhappy with your work. What did you do?'] },
+        { key: 'ownership', name: 'Ownership', gist: 'Act like an owner: think long term, and take on problems even when they are outside your job.', look: 'Something nobody assigned to you, that you picked up and saw through to the end, including the boring parts.',
+          items: ['*Tell me about a time you took on something significant outside your area of responsibility.', '*Tell me about a time you made a decision that sacrificed short-term gain for long-term value.', 'Tell me about a time you saw a problem nobody else was fixing. What did you do?', 'Describe a time you had to clean up after a mistake that was not yours.'] },
+        { key: 'invent-and-simplify', name: 'Invent and Simplify', gist: 'Look for new ideas everywhere and keep finding ways to make things simpler.', look: 'An idea that was yours, why the old way was worse, and a result you can measure.',
+          items: ['*Tell me about the most innovative thing you have built.', '*Tell me about a time you made a complex process or system simpler.', 'Describe a time you found a new way to solve an old problem.'] },
+        { key: 'are-right-a-lot', name: 'Are Right, A Lot', gist: 'Have good judgement and instincts, seek out different views and work to disprove your own beliefs.', look: 'A judgement call with incomplete data, how you checked yourself, and whether you were right.',
+          items: ['*Tell me about a time you made a decision with incomplete data.', '*Tell me about a time you were wrong. What did you learn?', 'Tell me about a time you changed your mind after hearing a different point of view.'] },
+        { key: 'learn-and-be-curious', name: 'Learn and Be Curious', gist: 'Keep learning and keep getting better; be curious about new possibilities.', look: 'Something you learned on your own initiative and how it changed your work.',
+          items: ['*Tell me about a time you had to learn something new quickly to get the job done.', 'Tell me about something you learned recently outside work that made you better at your job.', 'Describe a time your curiosity led you to find a better solution.'] },
+        { key: 'hire-and-develop', name: 'Hire and Develop the Best', gist: 'Raise the bar with every hire and take developing other people seriously.', look: 'A specific person you helped grow, what you did, and how they are doing now.',
+          items: ['*Tell me about a time you mentored someone. What was the outcome?', 'Tell me about a time you gave hard feedback to a teammate.', 'Describe how you helped someone on your team move from struggling to performing well.'] },
+        { key: 'highest-standards', name: 'Insist on the Highest Standards', gist: 'Keep raising the bar; do not let defects travel downstream, and fix problems so they stay fixed.', look: 'A standard you refused to lower, the push-back you got, and what it prevented.',
+          items: ['*Tell me about a time you refused to compromise on quality.', '*Tell me about a time you raised the bar for your team.', 'Describe a time you were not satisfied with the status quo. What did you change?'] },
+        { key: 'think-big', name: 'Think Big', gist: 'Thinking small limits results: set a bold direction and explain it in a way that inspires.', look: 'A vision bigger than the immediate ask, how you got people behind it, and what it led to.',
+          items: ['*Tell me about a time you proposed a bold idea that went beyond what was asked.', 'Tell me about your most ambitious project. How did you bring others along?', 'Describe a time you saw a bigger opportunity in a small problem.'] },
+        { key: 'bias-for-action', name: 'Bias for Action', gist: 'Speed matters. Many decisions can be reversed, so act without endless study, taking calculated risks.', look: 'A moment you moved fast without full information, why the risk was acceptable, and the result.',
+          items: ['*Tell me about a time you made a quick decision under time pressure.', '*Tell me about a calculated risk you took. How did it turn out?', 'Describe a time you acted without waiting for approval or more data.'] },
+        { key: 'frugality', name: 'Frugality', gist: 'Do more with less. Constraints breed resourcefulness and invention.', look: 'A tight budget, team or timeline, and the clever way you still delivered.',
+          items: ['*Tell me about a time you delivered with limited resources or budget.', 'Tell me about a time you saved your team or company money or time.', 'Describe a time you had to say no to spending on something.'] },
+        { key: 'earn-trust', name: 'Earn Trust', gist: 'Listen carefully, speak openly, treat others with respect and be self-critical even when it is awkward.', look: 'Admitting a mistake or bad news openly, and how you rebuilt or kept trust.',
+          items: ['*Tell me about a time you had to deliver bad news to your manager or a stakeholder.', '*Tell me about a mistake you made and how you handled it.', 'Describe a time you built trust with someone who did not trust you at first.'] },
+        { key: 'dive-deep', name: 'Dive Deep', gist: 'Work at every level of detail, check the data, and be sceptical when the numbers and the story disagree.', look: 'Digging into data or logs to find a root cause others missed, with the numbers.',
+          items: ['*Tell me about a time you dug into data or logs to find the root cause of a problem.', '*Tell me about a time the metrics and the anecdotes did not match. What did you do?', 'Describe the hardest bug you have debugged.'] },
+        { key: 'backbone', name: 'Have Backbone; Disagree and Commit', gist: 'Challenge decisions you disagree with, respectfully, even when it is uncomfortable; once decided, commit fully.', look: 'A real disagreement, the data you used, how it was decided, and that you committed afterwards.',
+          items: ['*Tell me about a time you disagreed with your manager. What happened?', '*Tell me about a time you committed to a decision you disagreed with.', 'Describe a time you pushed back on a senior person using data.'] },
+        { key: 'deliver-results', name: 'Deliver Results', gist: 'Focus on the inputs that matter and deliver them on time and to a high standard, despite setbacks.', look: 'A hard deadline or big obstacle, what you did when things went wrong, and a measurable outcome.',
+          items: ['*Tell me about a time you delivered a project under a tight deadline.', '*Tell me about a time you faced a major setback but still delivered.', 'Describe a time you missed a goal. What did you learn?'] },
+        { key: 'best-employer', name: "Strive to be Earth's Best Employer", gist: 'Make work safer, more productive and more fulfilling for the people around you.', look: 'Something you did to make your team\'s day-to-day better, and how you knew it worked.',
+          items: ['*Tell me about a time you improved the working environment or morale of your team.', 'Tell me about a time you supported a teammate who was struggling.', 'Describe a time you made a process fairer or more inclusive.'] },
+        { key: 'broad-responsibility', name: 'Success and Scale Bring Broad Responsibility', gist: 'Think about the wider impact of your work on users, communities and the future, and act on it.', look: 'A decision where you weighed impact beyond your team, such as privacy, safety or accessibility.',
+          items: ['*Tell me about a time you considered the wider impact of a decision on users or society.', 'Tell me about a time you raised a concern about privacy, security or safety.', 'Describe a time you made something more accessible or reliable for people who depend on it.'] },
+      ] },
+    ],
     // this site's own pages for some DSA items
     site: { 'Sort Colors': 'dsa/?t=sort-012', 'Merge K Sorted Lists': 'dsa/?t=merge-two-sorted-lists', 'Kth Largest Element': 'dsa/?t=quick-sort' },
   };
 
   const LIST = [AMAZON];
-  const TRACKS = [['dsa', 'DSA'], ['lld', 'LLD'], ['hld', 'HLD']];
+  const TRACKS = [['dsa', 'DSA'], ['lld', 'LLD'], ['hld', 'HLD'], ['lp', 'Leadership principles']];
 
   /* Flatten one company's track into groups → sections → items with stable ids. */
   function items(co, track) {
     return (co[track] || []).map((g) => ({
       group: g.group,
       sections: g.sections.map((s) => ({
-        name: s.name,
+        name: s.name, key: s.key || '', gist: s.gist || '', look: s.look || '',
         items: s.items.map((raw) => {
           const star = raw.startsWith('*'), body = star ? raw.slice(1) : raw;
           const [name, hint] = body.split(' | ');
