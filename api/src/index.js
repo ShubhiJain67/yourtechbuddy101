@@ -1043,11 +1043,14 @@ function mockAI(schema, prompt) {
 }
 
 const INTERVIEWER_RULES = `Rules:
-- Evaluate ONLY the current step, using the hidden checklist to judge coverage and quality. Never paste the checklist or give a full model answer: point at what is missing as a hint an interviewer would give.
+- Evaluate ONLY the current step, using the hidden checklist to judge coverage and quality. Detail that belongs to a later step is never a gap. Never paste the checklist or give a full model answer: point at what is missing as a hint an interviewer would give.
 - Be specific: quote or refer to the candidate's own words, classes or code. No generic advice.
 - The candidate may write in English or Hinglish; always reply in clear, simple English.
 - Score 0-10: 9-10 exceptional, 7-8 strong, 6 acceptable, 4-5 weak, 0-3 missing or wrong. verdict "ready" if score >= 6, else "revise".
-- summary: 1-2 sentences. strengths: up to 3 short bullets. gaps: up to 4 short, actionable bullets. followUp: one question you would ask next in the interview.`;
+- Only list a gap if a real interviewer would actually push on it at this step. Never invent gaps to fill the list: nitpicks, wording, extra features, extra scope or "could be more detailed" are not gaps.
+- If the answer would be good enough to move on in a real interview (score 7 or above), say so: start the summary with "This should suffice." and return gaps empty, or at most one item that really matters.
+- summary: 1-2 sentences. strengths: up to 3 short bullets. gaps: 0-4 short, actionable bullets (empty is fine). followUp: one question you would ask next in the interview.`;
+const SUFFICE = 7; // at or above this score a step is done: say so, and keep at most one gap
 const interviewer = (track) => `${TRACKS[track].persona}\n${INTERVIEWER_RULES}${TRACKS[track].extraRules ? '\n' + TRACKS[track].extraRules : ''}`;
 
 async function reviewStep(env, p, data, stepName, T) {
@@ -1061,6 +1064,10 @@ async function reviewStep(env, p, data, stepName, T) {
   const user = [
     `### Problem: ${p.title}\n${p.statement}`,
     `### Current step: ${info.name}\nWhat this step should contain: ${info.expect}`,
+    (() => { // stop the reviewer asking for detail that belongs to a later step
+      const later = T.steps.slice(T.steps.indexOf(stepName) + 1).filter((x) => x !== 'twist');
+      return later.length ? `### Later steps (NOT gaps here)\nThe candidate will cover these in later steps, so do not ask for them now and do not lower the score for their absence:\n${later.map((x) => `- ${T.info[x].name}: ${T.info[x].expect}`).join('\n')}${stepName === 'requirements' ? '\nIn the requirements step, judge WHAT the system must do and its scope, not HOW: no algorithms, class design, data structures or implementation of strategies.' : ''}` : '';
+    })(),
     stepName === 'twist' ? `### The follow-up you asked\n${data.twist.question}` : '',
     stepName === 'requirements' ? (data.chat?.length
       ? `### Clarifying questions the candidate asked you in the chat (judge their quality and coverage too; the written answer should build on your replies)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}`
@@ -1073,7 +1080,12 @@ async function reviewStep(env, p, data, stepName, T) {
   const r = await aiJSON(env, interviewer(trackOf(p)), user, REVIEW_SCHEMA);
   const score = Math.max(0, Math.min(10, Math.round(Number(r.score) || 0)));
   const list = (x) => (Array.isArray(x) ? x : []).map((s) => str(s, 300)).filter(Boolean).slice(0, 4);
-  return { score, verdict: score >= 6 ? 'ready' : 'revise', summary: str(r.summary, 400), strengths: list(r.strengths).slice(0, 3), gaps: list(r.gaps), followUp: str(r.followUp, 300) };
+  let summary = str(r.summary, 400), gaps = list(r.gaps);
+  if (score >= SUFFICE) {
+    gaps = gaps.slice(0, 1);
+    if (!/^this should suffice/i.test(summary)) summary = ('This should suffice. ' + summary).trim();
+  }
+  return { score, verdict: score >= 6 ? 'ready' : 'revise', summary, strengths: list(r.strengths).slice(0, 3), gaps, followUp: str(r.followUp, 300) };
 }
 
 async function makeTwist(env, p, data, T) {

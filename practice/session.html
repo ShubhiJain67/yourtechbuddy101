@@ -409,11 +409,11 @@
         <div class="hd"><span class="score ${cls(r.score)}">${r.score}<small>/10</small></span><p>${esc(r.summary)}</p></div>
         <div class="bd">
           <div><h3>What's good</h3><ul>${(r.strengths || []).map((x) => `<li>${esc(x)}</li>`).join('') || '<li>—</li>'}</ul></div>
-          <div><h3>What to improve</h3><ul>${(r.gaps || []).map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing major</li>'}</ul></div>
+          <div><h3>${r.score >= 7 ? 'Optional polish' : 'What to improve'}</h3><ul>${(r.score >= 7 ? (r.gaps || []).slice(0, 1) : (r.gaps || [])).map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing major</li>'}</ul></div>
         </div>
         ${r.followUp ? `<div class="fu"><b>Interviewer asks:</b> ${esc(r.followUp)}</div>` : ''}
         <div class="ft">
-          <span class="saved">${r.verdict === 'ready' ? 'Good enough to move on.' : 'Worth revising before moving on — or continue anyway.'}${r.attempts > 1 ? ` Reviewed ${r.attempts} times.` : ''}</span>
+          <span class="saved">${r.score >= 7 ? (next ? 'This should suffice. Move on to the next step.' : 'This should suffice. You can finish the interview.') : r.verdict === 'ready' ? 'Good enough to move on; the points above would make it stronger.' : 'Worth revising before moving on — or continue anyway.'}${r.attempts > 1 ? ` Reviewed ${r.attempts} times.` : ''}</span>
           <span style="flex:1"></span>
           ${next ? `<button class="btn ${r.verdict === 'ready' ? 'primary' : ''}" data-go="${cur + 1}">Continue to ${STEPS[cur + 1].name}</button>` : `<button class="btn primary" data-act="report">Finish & see report</button>`}
         </div>
