@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>People — Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:600 24px var(--sans);margin:0;margin-right:auto}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+  .tile{padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .tile b{display:block;font:600 24px var(--mono)}
+  .tile span{font-size:13px;color:var(--muted)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .bar input{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);font-size:14px}
+  .bar input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{font:600 12.5px var(--sans);color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+  th[aria-sort]::after{content:" ▾";color:var(--accent)} th[aria-sort="ascending"]::after{content:" ▴"}
+  td.n,th.n{text-align:right} td.n{font-family:var(--mono)}
+  td .em{color:var(--muted);font-size:13px}
+  td .adm{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 6px;margin-left:6px}
+  tr:last-child td{border-bottom:0}
+  .copy{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+  .note{font-size:13px;color:var(--muted);margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  const { esc } = YTB, app = document.getElementById('app');
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  const day = 86400, now = () => Date.now() / 1000;
+  const fmt = (t) => t ? new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const ago = (t) => { if (!t) return ''; const d = Math.floor((now() - t) / day); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : fmt(t); };
+  const COLS = [
+    ['name', 'Name'], ['created_at', 'Joined'], ['last_active', 'Last active'],
+    ['lessons', 'Lessons done', 1], ['mocks', 'Mocks started', 1], ['mocks_done', 'Mocks finished', 1], ['ai_reviews', 'AI reviews', 1], ['resumes', 'Resumes sent', 1],
+  ];
+  let users = [], sort = ['created_at', -1], q = '';
+
+  function rows() {
+    const f = q.toLowerCase();
+    return users.filter((u) => !f || (u.email + ' ' + u.name).toLowerCase().includes(f))
+      .sort((a, b) => { const [k, d] = sort, x = a[k], y = b[k]; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * d; });
+  }
+  function drawTable() {
+    const r = rows();
+    document.getElementById('tbl').innerHTML = `<table><thead><tr>${COLS.map(([k, l, n]) => `<th class="${n ? 'n' : ''}" data-k="${k}" ${sort[0] === k ? `aria-sort="${sort[1] > 0 ? 'ascending' : 'descending'}"` : ''}>${l}</th>`).join('')}</tr></thead>
+      <tbody>${r.map((u) => `<tr><td><b>${esc(u.name || '—')}</b>${u.isAdmin ? '<span class="adm">you</span>' : ''}<br><span class="em">${esc(u.email)}</span></td><td>${fmt(u.created_at)}</td><td>${ago(u.last_active)}</td>
+        ${COLS.filter((c) => c[2]).map(([k]) => `<td class="n">${u[k] || ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${COLS.length}" style="text-align:center;color:var(--muted);padding:28px">${users.length ? 'No one matches that search.' : 'No one has signed in yet.'}</td></tr>`}</tbody></table>`;
+    document.getElementById('shown').textContent = q ? `${r.length} of ${users.length}` : '';
+  }
+  function csv() {
+    const head = ['Name', 'Email', 'Joined', 'Last active', 'Lessons done', 'Mocks started', 'Mocks finished', 'AI reviews', 'Resumes sent'];
+    const iso = (t) => t ? new Date(t * 1000).toISOString().slice(0, 10) : '';
+    const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+    const lines = [head, ...rows().map((u) => [u.name, u.email, iso(u.created_at), iso(u.last_active), u.lessons, u.mocks, u.mocks_done, u.ai_reviews, u.resumes])].map((r) => r.map(cell).join(','));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
+    a.download = `yourtechbuddy-people-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  }
+  function draw() {
+    const t = now(), active7 = users.filter((u) => u.last_active > t - 7 * day).length, new7 = users.filter((u) => u.created_at > t - 7 * day).length;
+    const mock = users.filter((u) => u.mocks).length;
+    app.innerHTML = `<div class="head"><h1>People</h1><button class="btn" id="copy">Copy all emails</button><button class="btn primary" id="dl">Download CSV</button></div>
+      <div class="tiles"><div class="tile"><b>${users.length}</b><span>signed up</span></div><div class="tile"><b>${new7}</b><span>new in the last 7 days</span></div>
+        <div class="tile"><b>${active7}</b><span>active in the last 7 days</span></div><div class="tile"><b>${mock}</b><span>tried a mock interview</span></div></div>
+      <div class="bar"><input id="q" type="search" placeholder="Search by name or email" value="${esc(q)}"><span class="note" id="shown"></span></div>
+      <div class="tw" id="tbl"></div>
+      <p class="note">Everyone here signed in with Google. "Last active" is their latest sign-in, finished lesson or mock interview. The CSV and "Copy all emails" use the current search.</p>`;
+    document.getElementById('q').oninput = (e) => { q = e.target.value; drawTable(); };
+    document.getElementById('dl').onclick = csv;
+    document.getElementById('copy').onclick = async (e) => {
+      const list = rows().map((u) => u.email).join(', ');
+      try { await navigator.clipboard.writeText(list); e.target.textContent = `Copied ${rows().length}`; } catch { prompt('Copy these emails:', list); }
+      setTimeout(() => (e.target.textContent = 'Copy all emails'), 2000);
+    };
+    drawTable();
+  }
+  app.addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-k]'); if (!th) return;
+    sort = sort[0] === th.dataset.k ? [sort[0], -sort[1]] : [th.dataset.k, th.dataset.k === 'name' ? 1 : -1]; drawTable();
+  });
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return; // the site-wide sign-in screen shows instead
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    gate('Loading…');
+    try { users = (await YTB.api('/api/admin/users')).users; } catch (e) { return gate(`<b>Couldn't load people</b><span>${esc(e.message)}${e.status === 404 ? ' — deploy the API first (npx wrangler deploy).' : ''}</span>`); }
+    draw();
+  })();
+</script>
+</body>
+</html>
