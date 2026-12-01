@@ -196,7 +196,8 @@
         </div>
       </a>`;
     }).join('');
-    const recent = attempts.slice(0, 6);
+    const seen1 = new Set(); // one card per problem: the latest attempt
+    const recent = attempts.filter((a) => !seen1.has(a.problem.slug) && seen1.add(a.problem.slug)).slice(0, 6);
     $('recent-all').innerHTML = recent.length ? `<div class="sec-h"><h2>Your recent interviews</h2></div><div class="recent">${recent.map(recentCard).join('')}</div>` : '';
   }
   function recentCard(a) {
@@ -252,7 +253,8 @@
     }).join('') + (cut ? `<button class="more-rows" type="button" data-show-all>Show all ${list.length} problems</button>` : '')
       || `<div class="empty">No ${track.toUpperCase()} problems match.${diff || q ? ' Try clearing the filters.' : ''}</div>`;
 
-    const recent = attempts.filter((a) => (a.problem.track || 'lld') === track).slice(0, 6);
+    const seen = new Set(); // one card per problem: the latest attempt (attempts come newest first)
+    const recent = attempts.filter((a) => (a.problem.track || 'lld') === track && !seen.has(a.problem.slug) && seen.add(a.problem.slug)).slice(0, 6);
     $('recent-wrap').innerHTML = recent.length ? `<div class="sec-h" style="margin-top:0"><h2>Your ${track.toUpperCase()} interviews</h2></div><div class="recent">${recent.map(recentCard).join('')}</div>` : '';
   }
 

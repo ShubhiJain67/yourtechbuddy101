@@ -143,6 +143,7 @@
     if (!YTB.user) { el.innerHTML = `<h2>Mock interviews</h2><p class="hint"><a href="../practice/">Try a mock interview</a>. Sign in and your attempts show up here.</p>`; return; }
     let list = [];
     try { list = (await YTB.api('/api/practice/attempts')).attempts || []; } catch { return; }
+    const seen = new Set(); list = list.filter((a) => !seen.has(a.problem.slug) && seen.add(a.problem.slug)); // latest attempt per problem
     const avg = (a) => { const v = Object.values(a.scores || {}).filter((x) => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : null; };
     el.innerHTML = `<h2>Mock interviews</h2>` + (list.length
       ? `<div class="rows">${list.slice(0, 6).map((a) => { const s = avg(a); return `<a class="row" href="../practice/session.html?id=${a.id}"><b>${esc(a.problem.title)}</b><span class="tg">${esc((a.problem.track || 'lld').toUpperCase())}</span><span class="m">${a.status === 'done' ? esc(a.signal || 'Finished') : `Step ${a.step} of ${a.steps || '?'}`}${s != null ? ` · avg ${s}/10` : ''}</span></a>`; }).join('')}</div>`

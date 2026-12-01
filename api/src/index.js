@@ -705,6 +705,11 @@ async function practiceRoutes(req, env, path, m, url) {
       const p = await env.DB.prepare('SELECT * FROM problems WHERE slug = ? AND published = 1').bind(str(b.slug, 60)).first();
       if (!p) throw httpError(404, 'Problem not found');
       const tr = trackOf(p);
+      // opening a problem again resumes the unfinished interview; only "Retry" (fresh) starts a new one
+      if (!b.fresh) {
+        const open = await env.DB.prepare("SELECT * FROM attempts WHERE user_id = ? AND problem_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1").bind(user.id, p.id).first();
+        if (open) return json({ attempt: attemptView(open, p), resumed: true });
+      }
       if (!user.isAdmin && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've already started today's ${SharedTracks.get(tr).label} interview. You get one interview of each type a day; a new one unlocks at 5:30 AM IST. You can keep working on the one you started.`);
       }

@@ -235,8 +235,9 @@
     try {
       if (q.get('id')) attempt = (await YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id')))).attempt;
       else if (q.get('p')) {
-        attempt = (await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p') } })).attempt;
-        YTB.track('mock-start', { problem: q.get('p') });
+        const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1' } });
+        attempt = r.attempt;
+        if (!r.resumed) YTB.track('mock-start', { problem: q.get('p') });
         history.replaceState(null, '', '?id=' + attempt.id);
       } else { location.href = './'; return; }
     } catch (e) {
@@ -521,7 +522,7 @@
         <div class="row no-print"><button class="btn primary" data-act="print">Print / save as PDF</button><span class="saved">Prints the report and the full summary below.</span></div>
         <div class="row btn-group">
           ${!R.complete ? '<button class="btn primary" data-act="resume">Continue the interview</button>' : ''}
-          <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}">Retry this problem</a>
+          <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}&new=1">Retry this problem</a>
           <a class="btn" id="ref-sol" hidden>See a reference solution (Java)</a>
           <a class="btn" href="./?track=${YTBTracks.get(attempt.problem.track).key}">Try another problem</a>
           ${YTBTracks.get(attempt.problem.track).course ? `<a class="btn" href="../courses/watch.html?c=${YTBTracks.get(attempt.problem.track).course}">Revise with the ${esc(YTBTracks.get(attempt.problem.track).label)} course</a>` : '<a class="btn" href="../courses/">Browse courses</a>'}
