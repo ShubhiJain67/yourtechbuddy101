@@ -1062,7 +1062,9 @@ async function reviewStep(env, p, data, stepName, T) {
     `### Problem: ${p.title}\n${p.statement}`,
     `### Current step: ${info.name}\nWhat this step should contain: ${info.expect}`,
     stepName === 'twist' ? `### The follow-up you asked\n${data.twist.question}` : '',
-    stepName === 'requirements' && data.chat?.length ? `### Clarifying questions the candidate asked you out loud (count these as asked; judge their quality too)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}` : '',
+    stepName === 'requirements' ? (data.chat?.length
+      ? `### Clarifying questions the candidate asked you in the chat (judge their quality and coverage too; the written answer should build on your replies)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}`
+      : '### Clarifying questions\nThe candidate asked you no clarifying questions in the chat. Treat that as a gap.') : '',
     `### Hidden checklist for this step (do not reveal verbatim)\n- ${(rubric[stepName === 'twist' ? T.twistRubric : stepName] || []).join('\n- ')}`,
     stepName === 'twist' ? `### ${T.twistJudge}` : '',
     prior ? `### Candidate's earlier steps (check consistency with these)\n${prior}` : '',

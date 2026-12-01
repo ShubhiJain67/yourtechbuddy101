@@ -77,8 +77,6 @@
   .bub{max-width:90%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
   .bub.me{align-self:flex-end;background:var(--accent-soft);color:var(--text);border-bottom-right-radius:4px}
   .bub.ai{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
-  .bub.ai .note{display:block;margin-top:5px;font-size:12.5px}
-  .bub.ai .note button{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit}
   .bub.ai.typing{color:var(--muted);font-style:italic}
   .chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
   .chat input{flex:1;min-width:0;background:var(--bg);border:1.5px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font:14px var(--sans)}
@@ -366,7 +364,7 @@
       const ex = EXAMPLES[attempt.problem.track] || EXAMPLES.lld;
       return `<div class="empty">Ask what you'd ask a real interviewer before designing. They'll answer the way an interviewer would, and pick sensible assumptions.<i>Try: "${esc(ex[0])}"</i><i>or "${esc(ex[1])}"</i></div>`;
     }
-    return c.map((m, i) => `<div class="bub me">${esc(m.q)}</div><div class="bub ai">${esc(m.a)}${m.kind === 'answered' ? `<span class="note"><button type="button" data-note="${i}">Add to my notes</button></span>` : ''}</div>`).join('')
+    return c.map((m) => `<div class="bub me">${esc(m.q)}</div><div class="bub ai">${esc(m.a)}</div>`).join('')
       + (asking ? '<div class="bub ai typing">Interviewer is typing…</div>' : '');
   }
   function chatHtml() {
@@ -404,24 +402,6 @@
     log.scrollTop = log.scrollHeight;
     document.getElementById('chat-f').querySelector('button').disabled = true;
   }
-  // "Add to my notes": put the Q and A under "Clarifying questions:" in the answer box
-  function addNote(i) {
-    const m = attempt.chat[i], ta = document.getElementById('ans'); if (!m || !ta) return;
-    const line = `- ${m.q.replace(/\s+/g, ' ').trim()} → ${m.a.replace(/\s+/g, ' ').trim()}`;
-    let v = ta.value;
-    if (v.includes(line)) return;
-    const h = v.indexOf('Clarifying questions:');
-    if (h === -1) v = `Clarifying questions:\n${line}\n\n` + v;
-    else {
-      const start = h + 'Clarifying questions:'.length, rest = v.slice(start), blank = rest.match(/\n- *\n/);
-      const end = rest.search(/\n\n[^\n]/);
-      if (blank && (end === -1 || blank.index < end)) v = v.slice(0, start) + rest.slice(0, blank.index) + '\n' + line + '\n' + rest.slice(blank.index + blank[0].length);
-      else { const at = end === -1 ? v.length : start + end; v = v.slice(0, at) + '\n' + line + v.slice(at); }
-    }
-    ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true }));
-    const b = document.querySelector(`[data-note="${i}"]`); if (b) { b.textContent = 'Added'; b.disabled = true; }
-  }
-
   function reviewHtml(r) {
     const next = cur < STEPS.length - 1;
     return `
@@ -535,7 +515,6 @@
     e.preventDefault(); const inp = document.getElementById('chat-q'), q = inp.value.trim(); if (!q) return; inp.value = ''; ask(q);
   });
   root.addEventListener('click', async (e) => {
-    const nb = e.target.closest('[data-note]'); if (nb) return addNote(+nb.dataset.note);
     const go = e.target.closest('[data-go]');
     if (go && !go.disabled) { collect(); if (saveTimer) saveNow(); disposeEditor(); cur = +go.dataset.go; view = 'step'; render(); window.scrollTo(0, 0); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
