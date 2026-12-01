@@ -83,7 +83,31 @@
   .chat input:focus{outline:none;border-color:var(--accent)}
   .chat .cerr{color:var(--err);font-size:13px;padding:0 14px 8px}
   @media (max-width:980px){ .req{grid-template-columns:minmax(0,1fr)} .chat{max-height:420px} }
+  /* diagram steps: whiteboard or Mermaid code */
+  .seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--r-sm);overflow:hidden;width:max-content}
+  .seg button{padding:7px 14px;background:var(--panel);border:0;color:var(--muted);font:500 13.5px var(--sans);cursor:pointer}
+  .seg button+button{border-left:1px solid var(--border-strong)}
+  .seg button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .dtip{font-size:13.5px;color:var(--muted);margin:0}
+  .board{position:relative;height:min(600px,70vh);border:1.5px solid var(--border);border-radius:6px;overflow:hidden;background:#fff}
+  .board #exc{position:absolute;inset:0}
+  /* hide the whiteboard's "Generate → Mermaid to Excalidraw" extra (not bundled; Code mode covers Mermaid) */
+  .board .dropdown-menu-container > div[style*="font-weight"], .board .dropdown-menu-container > div[style*="font-weight"] ~ *{display:none!important}
+  .board .bmsg{position:absolute;inset:0;display:grid;place-items:center;color:#666;font:13px var(--mono);text-align:center;padding:20px}
+  .fsbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .fsbar .sp{flex:1}
+  .pv{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .pv .preview{min-height:420px;max-height:70vh;justify-content:flex-start}
+  .pv .preview svg{flex:none}
+  .fs{position:fixed!important;inset:0;z-index:3000;height:100vh!important;max-height:none!important;border-radius:0!important;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:8px}
+  .fs .board{flex:1;height:auto}
+  .fs .preview{flex:1;max-height:none!important}
+  body.fs-open{overflow:hidden}
   .twistq{background:var(--panel);border:1.5px solid var(--accent);border-radius:6px;padding:14px 16px}
+  .tasklist{margin:4px 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+  .tasklist code{font:600 13.5px var(--mono);overflow-wrap:anywhere}
+  .tasklist span{display:block;color:var(--muted);font-size:13.5px}
+  .twistq small{color:var(--muted);font-size:13px}
   .twistq b{font:600 13px var(--mono);color:var(--accent);display:block;margin-bottom:6px}
 
   /* review */
@@ -105,6 +129,29 @@
 
   /* report */
   .report{display:grid;gap:18px;max-width:900px}
+  /* full summary (also what gets printed) */
+  .sum{display:grid;gap:14px}
+  .sum h2{margin:8px 0 0}
+  .sstep{border:1px solid var(--border);border-radius:6px;background:var(--panel);break-inside:avoid-page}
+  .sstep .sh{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+  .sstep .sh b{font-size:15px} .sstep .sh .s{margin-left:auto;font:600 14px var(--mono)}
+  .sstep .sb{padding:12px 14px;display:grid;gap:10px;font-size:14px}
+  .sstep pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 var(--mono);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px 12px}
+  .sstep .qa{display:grid;gap:4px} .sstep .qa p{margin:0} .sstep .qa .q{font-weight:600}
+  .sstep .rv{color:var(--muted)} .sstep .lab{font:600 12.5px var(--mono);color:var(--muted)}
+  .sdiag{background:#fff;border:1px solid var(--border);border-radius:6px;padding:8px;overflow:auto;text-align:center}
+  .sdiag svg{max-width:100%;height:auto}
+  .print-only{display:none}
+  @media print{
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important}
+    body > header,.sn,.sn-edge,.tabbar,.rail,.steps,details.stmt,.btn-group,.offer,.no-print,footer{display:none!important}
+    .app,.main{display:block!important;overflow:visible!important;height:auto!important}
+    .phead,.stage{max-width:none!important;padding:0!important}
+    .print-only{display:block}
+    .sstep,.box,.verdict{border-color:#999!important;background:#fff!important}
+    .sstep pre{background:#f6f6f6!important;border-color:#ccc!important;color:#000!important}
+    a{color:#000!important;text-decoration:none}
+  }
   .verdict{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
   .verdict .sig{font:700 clamp(28px,4vw,40px)/1.1 var(--sans);letter-spacing:-.02em}
   .verdict .avg{font:600 18px var(--mono);color:var(--muted)}
@@ -165,6 +212,7 @@
 <script src="../assets/ytb.js"></script>
 <script src="../assets/tracks.js"></script>
 <script src="../assets/lldcode.js"></script>
+<script src="../assets/drawtext.js"></script>
 <script>
   const { esc } = YTB;
   const root = document.getElementById('root');
@@ -224,11 +272,29 @@
     const p = (patterns || '').trim();
     return p ? `${diagram.trimEnd()}\n\n${mark}\n${p.split('\n').map((l) => '%% ' + l).join('\n')}` : diagram;
   }
+  /* Diagram steps keep the drawing (and any Mermaid code) in answers[<step>Draw]; answers[<step>] holds the text the reviewer reads. */
+  function drawState(st) {
+    const a = attempt.answers;
+    let d = null; try { d = JSON.parse(a[st.id + 'Draw'] || 'null'); } catch {}
+    if (d && d.mode) return { elements: [], ...d };
+    // older answers written as Mermaid stay in code mode; everything new starts on the whiteboard
+    const prev = splitUml(a[st.id] || '', st.mark).diagram.trim();
+    const wrote = prev && prev !== (st.template || '').trim();
+    return { mode: wrote ? 'code' : 'draw', elements: [], code: wrote ? prev : null };
+  }
   function collect() {
     const st = STEPS[cur], s = st.id, a = attempt.answers;
     if (st.kind === 'diagram') {
-      const d = document.getElementById('uml-d'), p = document.getElementById('uml-p');
-      if (d) a[s] = joinUml(d.value, p ? p.value : '', st.mark);
+      const d = drawState(st), p = document.getElementById('uml-p'), notes = p ? p.value : splitUml(a[s] || '', st.mark).patterns;
+      if (d.mode === 'draw') {
+        const els = board ? board.elements() : d.elements;
+        d.elements = YTBDrawText.slim(els);
+        a[s] = joinUml(YTBDrawText.toText(d.elements), notes, st.mark);
+      } else {
+        const t = document.getElementById('uml-d'); if (t) d.code = t.value;
+        a[s] = joinUml(d.code ?? '', notes, st.mark);
+      }
+      a[s + 'Draw'] = JSON.stringify(d);
     } else if (s === 'code') {
       if (monacoEd) a.code = monacoEd.getValue(); else { const t = document.getElementById('code-fb'); if (t) a.code = t.value; }
       const l = document.getElementById('lang'); if (l) a.lang = l.value;
@@ -266,7 +332,7 @@
           <nav class="plist-r" id="rail-probs" aria-label="${esc(YTBTracks.get(p.track).label)} problems"></nav>
           <div class="foot">
             ${usage ? `<span>AI reviews left today: ${Math.max(0, usage.limit - usage.used)}/${usage.limit}</span>` : ''}
-            ${Object.keys(attempt.reviews).length ? `<button class="btn" data-act="report">${attempt.report ? 'View report' : 'Finish & see report'}</button>` : ''}
+            ${Object.keys(attempt.reviews).length ? `<button class="btn" data-act="report">${attempt.report ? 'View summary' : 'Finish & see summary'}</button>` : ''}
           </div>
         </aside>
         <main class="main">
@@ -315,15 +381,31 @@
     const stage = document.getElementById('stage');
     let editor = '';
     if (s.kind === 'diagram') {
-      const u = splitUml(a[s.id] || s.template, s.mark);
+      const u = splitUml(a[s.id] || s.template, s.mark), d = drawState(s), mode = d.mode;
+      const tip = s.id === 'architecture'
+        ? 'Draw a box for each component (client, load balancer, services, databases, caches, queues) and connect them with arrows. Label arrows with what flows, like "read", "write" or "events".'
+        : 'Draw a box per class: name on the first line, then its fields and methods. Label arrows with the relationship: "has 1..*", "is-a", "implements", "uses".';
       editor = `
+        <div class="fsbar"><div class="seg" role="tablist" aria-label="How to make the diagram">
+          <button role="tab" data-mode="draw" aria-selected="${mode === 'draw'}">Draw</button><button role="tab" data-mode="code" aria-selected="${mode === 'code'}">Code (Mermaid)</button></div>
+          <span class="sp"></span>${mode === 'draw' ? '<button class="btn sm" data-fs="drawwrap">Full screen</button>' : ''}</div>
+        ${mode === 'draw' ? `
+          <p class="dtip">${tip}</p>
+          <div id="drawwrap"><div class="fsbar fs-only" hidden><b>${esc(s.name)}</b><span class="sp"></span><button class="btn sm" data-fs="drawwrap">Exit full screen</button></div>
+            <div class="board"><div id="exc"></div><div class="bmsg" id="bmsg">Loading the whiteboard…</div></div></div>`
+        : `
         <div class="split">
-          <div><span class="lbl">${s.diagramLabel}</span><textarea class="ed" id="uml-d" spellcheck="false" style="min-height:340px">${esc(u.diagram)}</textarea></div>
-          <div><span class="lbl">Preview</span><div class="preview" id="preview"><span class="msg">Rendering…</span></div></div>
-        </div>
+          <div><span class="lbl">${s.diagramLabel}</span><textarea class="ed" id="uml-d" spellcheck="false" style="min-height:420px">${esc(d.code ?? u.diagram)}</textarea></div>
+          <div class="pv" id="pvwrap"><div class="fsbar"><span class="lbl" style="margin:0">Preview</span><span class="sp"></span>
+            <button class="btn sm" data-zoom="-" aria-label="Zoom out">−</button><button class="btn sm" data-zoom="fit">Fit</button><button class="btn sm" data-zoom="+" aria-label="Zoom in">+</button><button class="btn sm" data-fs="pvwrap">Full screen</button></div>
+            <div class="preview" id="preview"><span class="msg">Rendering…</span></div></div>
+        </div>`}
         <div><span class="lbl">${s.notesLabel}</span><textarea class="ed" id="uml-p" spellcheck="false" style="min-height:110px" placeholder="${s.notesPh}">${esc(u.patterns)}</textarea></div>`;
+    } else if (s.id === 'code' && !attempt.codeTask) {
+      editor = `<div class="twistq"><b>Ready to code?</b>Like a real interviewer, they'll pick 2–3 methods from your design for you to implement. You only write those, plus the bare class skeleton they need.</div>
+        <div><button class="btn primary" data-act="task" ${busy ? 'disabled' : ''}>${busy ? 'Picking…' : 'Get the methods to implement'}</button></div>`;
     } else if (s.id === 'code') {
-      editor = `
+      editor = `<div class="twistq"><b>Implement these methods</b><ul class="tasklist">${attempt.codeTask.methods.map((m) => `<li><code>${esc(m.owner)}.${esc(m.signature)}</code><span>${esc(m.why)}</span></li>`).join('')}</ul><small>${esc(attempt.codeTask.note)}</small></div>
         <div class="row"><label class="lbl" for="lang" style="margin:0">Language</label>
           <select id="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === (a.lang || 'java') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div id="monaco"></div>
@@ -339,7 +421,7 @@
     } else {
       editor = `<textarea class="ed" id="ans" spellcheck="false">${esc(a[s.id] || s.template)}</textarea>`;
     }
-    const canSubmit = s.id !== 'twist' || attempt.twist;
+    const canSubmit = (s.id !== 'twist' || attempt.twist) && (s.id !== 'code' || attempt.codeTask);
     stage.innerHTML = `
       <div><h2>${cur + 1}. ${s.name}</h2><p class="hint">${s.hint}</p></div>
       ${editor}
@@ -350,8 +432,8 @@
       </div>` : ''}
       <div id="msg"></div>
       ${r ? reviewHtml(r) : ''}`;
-    if (s.kind === 'diagram') { renderMermaid(); }
-    if (s.id === 'code') { mountMonaco(); }
+    if (s.kind === 'diagram') { drawState(s).mode === 'draw' ? mountBoard(s) : renderMermaid(); }
+    if (s.id === 'code' && attempt.codeTask) { mountMonaco(); }
   }
 
   /* ---------- Ask the interviewer (clarifying questions) ---------- */
@@ -415,7 +497,7 @@
         <div class="ft">
           <span class="saved">${r.score >= 7 ? (next ? 'This should suffice. Move on to the next step.' : 'This should suffice. You can finish the interview.') : r.verdict === 'ready' ? 'Good enough to move on; the points above would make it stronger.' : 'Worth revising before moving on — or continue anyway.'}${r.attempts > 1 ? ` Reviewed ${r.attempts} times.` : ''}</span>
           <span style="flex:1"></span>
-          ${next ? `<button class="btn ${r.verdict === 'ready' ? 'primary' : ''}" data-go="${cur + 1}">Continue to ${STEPS[cur + 1].name}</button>` : `<button class="btn primary" data-act="report">Finish & see report</button>`}
+          ${next ? `<button class="btn ${r.verdict === 'ready' ? 'primary' : ''}" data-go="${cur + 1}">Continue to ${STEPS[cur + 1].name}</button>` : `<button class="btn primary" data-act="report">Finish & see summary</button>`}
         </div>
       </section>`;
   }
@@ -436,6 +518,7 @@
           <div class="box"><h3>Top things to improve</h3><ul>${R.improvements.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
         </div>
         ${YTB.offer(YTBTracks.get(attempt.problem.track).key === 'lld' ? 'mock-lld' : null, { title: 'Go deeper with a live mock', text: `Walk through ${attempt.problem.title} with me: I'll push on the weak spots above, like a real interviewer would.` })}
+        <div class="row no-print"><button class="btn primary" data-act="print">Print / save as PDF</button><span class="saved">Prints the report and the full summary below.</span></div>
         <div class="row btn-group">
           ${!R.complete ? '<button class="btn primary" data-act="resume">Continue the interview</button>' : ''}
           <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}">Retry this problem</a>
@@ -443,8 +526,56 @@
           <a class="btn" href="./?track=${YTBTracks.get(attempt.problem.track).key}">Try another problem</a>
           ${YTBTracks.get(attempt.problem.track).course ? `<a class="btn" href="../courses/watch.html?c=${YTBTracks.get(attempt.problem.track).course}">Revise with the ${esc(YTBTracks.get(attempt.problem.track).label)} course</a>` : '<a class="btn" href="../courses/">Browse courses</a>'}
         </div>
-      </div>`;
+      </div>
+      ${summaryHtml()}`;
     refSolution();
+    drawSummaryDiagrams();
+  }
+
+  /* Full interview summary: every step's answer, the interviewer's questions and the review, in one printable page */
+  function summaryHtml() {
+    const a = attempt.answers;
+    const steps = STEPS.map((s, i) => {
+      const r = attempt.reviews[s.id];
+      if (!r && !a[s.id] && !(s.kind === 'diagram' && a[s.id + 'Draw'])) return '';
+      const parts = [];
+      if (s.id === 'requirements' && (attempt.chat || []).length) {
+        parts.push(`<div class="lab">Questions you asked the interviewer</div><div class="qa">${attempt.chat.map((c) => `<p class="q">Q: ${esc(c.q)}</p><p>A: ${esc(c.a)}</p>`).join('')}</div>`);
+      }
+      if (s.kind === 'diagram') {
+        const u = splitUml(a[s.id] || '', s.mark), d = drawState(s);
+        parts.push(`<div class="sdiag" data-diag="${s.id}"><span class="saved">Drawing the diagram…</span></div>`);
+        if (d.mode === 'code' && (d.code || u.diagram)) parts.push(`<pre>${esc(d.code || u.diagram)}</pre>`);
+        if (u.patterns) parts.push(`<div class="lab">${esc(s.notesLabel)}</div><pre>${esc(u.patterns)}</pre>`);
+      } else if (s.id === 'code') {
+        if (attempt.codeTask) parts.push(`<div class="lab">Methods asked</div><pre>${esc(attempt.codeTask.methods.map((m) => `${m.owner}.${m.signature}`).join('\n'))}</pre>`);
+        if (a.code) parts.push(`<div class="lab">Your code (${esc(LANGS[a.lang] || a.lang || '')})</div><pre>${esc(a.code)}</pre>`);
+      } else if (s.id === 'twist') {
+        if (attempt.twist) parts.push(`<div class="lab">Interviewer's follow-up</div><p style="margin:0">${esc(attempt.twist.question)}</p>`);
+        if (a.twist) parts.push(`<div class="lab">Your answer</div><pre>${esc(a.twist)}</pre>`);
+      } else if (a[s.id]) parts.push(`<pre>${esc(a[s.id])}</pre>`);
+      if (r) parts.push(`<div class="rv"><b>Review:</b> ${esc(r.summary)}${(r.gaps || []).length ? ` <br><b>${r.score >= 7 ? 'Optional polish' : 'To improve'}:</b> ${(r.score >= 7 ? r.gaps.slice(0, 1) : r.gaps).map(esc).join(' · ')}` : ''}</div>`);
+      return `<section class="sstep"><div class="sh"><b>${i + 1}. ${esc(s.long || s.name)}</b><span class="s ${r ? cls(r.score) : ''}">${r ? r.score + '/10' : 'not reviewed'}</span></div><div class="sb">${parts.join('')}</div></section>`;
+    }).join('');
+    return `<div class="sum"><h2>Full summary</h2><p class="hint print-only">${esc(attempt.problem.title)} · YourTechBuddy mock interview · ${new Date((attempt.updated_at || Date.now() / 1000) * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>${steps}</div>`;
+  }
+  async function drawSummaryDiagrams() {
+    for (const box of document.querySelectorAll('[data-diag]')) {
+      const st = STEPS.find((s) => s.id === box.dataset.diag), d = drawState(st);
+      try {
+        if (d.mode === 'draw' && d.elements.length) {
+          const D = await loadBoardLib();
+          const svg = await D.toSvg(d.elements, 'light');
+          box.innerHTML = ''; box.appendChild(svg);
+        } else {
+          const code = (d.code || splitUml(attempt.answers[st.id] || '', st.mark).diagram || '').trim();
+          if (!code) { box.remove(); continue; }
+          if (!mermaidMod) mermaidMod = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
+          mermaidMod.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', fontFamily: 'IBM Plex Mono' });
+          box.innerHTML = (await mermaidMod.render('sum' + (++mermaidSeq), code)).svg;
+        }
+      } catch { box.innerHTML = '<span class="saved">The diagram could not be drawn here; your answer text is below.</span>'; }
+    }
   }
 
   function refSolution() {
@@ -453,6 +584,48 @@
   }
   const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   setInterval(() => { const c = document.getElementById('clock'); if (c && attempt && attempt.status !== 'done') c.textContent = fmt(Math.floor(Date.now() / 1000 - attempt.created_at)); }, 1000);
+
+  /* ---------------- whiteboard (Excalidraw, hosted with the site) ---------------- */
+  let board = null, boardLib = null;
+  const VENDOR = new URL('../assets/vendor/excalidraw/', location.href).href;
+  function loadBoardLib() {
+    if (boardLib) return boardLib;
+    window.EXCALIDRAW_ASSET_PATH = [VENDOR, 'https://esm.sh/@excalidraw/excalidraw@0.18.1/dist/prod/'];
+    if (!document.getElementById('exc-css')) { const l = document.createElement('link'); l.id = 'exc-css'; l.rel = 'stylesheet'; l.href = VENDOR + 'draw.css'; document.head.appendChild(l); }
+    boardLib = import(VENDOR + 'draw.js').then(() => window.YTBDraw).catch((e) => { boardLib = null; throw e; });
+    return boardLib;
+  }
+  async function mountBoard(st) {
+    const host = document.getElementById('exc'), msg = document.getElementById('bmsg');
+    if (!host) return;
+    try {
+      const D = await loadBoardLib();
+      if (!document.getElementById('exc') || STEPS[cur].id !== st.id) return; // moved on while loading
+      if (board) { board.unmount(); board = null; }
+      board = D.mount(host, { elements: drawState(st).elements, theme: YTB.theme === 'light' ? 'light' : 'dark', onChange: () => saveSoon() });
+      msg.remove();
+    } catch (e) {
+      msg.textContent = "The whiteboard couldn't load. Check your connection and reload, or switch to Code (Mermaid).";
+    }
+  }
+  function toggleFs(id) {
+    const el = document.getElementById(id); if (!el) return;
+    const on = !el.classList.contains('fs');
+    el.classList.toggle('fs', on); document.body.classList.toggle('fs-open', on);
+    el.querySelectorAll('.fs-only').forEach((x) => (x.hidden = !on));
+    document.querySelectorAll(`[data-fs="${id}"]`).forEach((b) => { if (!b.closest('.fs-only')) b.textContent = on ? 'Exit full screen' : 'Full screen'; });
+    window.dispatchEvent(new Event('resize')); // the whiteboard re-measures itself
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const f = document.querySelector('.fs'); if (f) toggleFs(f.id); } });
+
+  /* preview zoom for Mermaid */
+  let zoom = 1;
+  function applyZoom() {
+    const svg = document.querySelector('#preview svg'); if (!svg) return;
+    const vb = svg.viewBox && svg.viewBox.baseVal, base = vb && vb.width ? vb.width : svg.getBoundingClientRect().width;
+    if (zoom === 'fit') { svg.style.maxWidth = '100%'; svg.style.width = '100%'; svg.style.height = 'auto'; }
+    else { svg.style.maxWidth = 'none'; svg.style.width = Math.round(base * zoom) + 'px'; svg.style.height = 'auto'; }
+  }
 
   /* ---------------- mermaid preview ---------------- */
   let mermaidSeq = 0, mermaidTimer = null;
@@ -467,13 +640,13 @@
       const code = src.value.trim();
       if (!code) { box.innerHTML = `<span class="msg">${STEPS[cur].emptyMsg}</span>`; return; }
       const { svg } = await mermaidMod.render('m' + (++mermaidSeq), code);
-      box.innerHTML = svg;
+      box.innerHTML = svg; applyZoom();
     } catch (e) {
       box.innerHTML = `<span class="msg">${mermaidMod ? 'Diagram has a syntax error — keep typing.' : 'Preview unavailable offline. You can still submit.'}</span>`;
       document.querySelectorAll('[id^="dm"]').forEach((n) => n.remove());
     }
   }
-  window.addEventListener('ytb:theme', () => { if (STEPS[cur].kind === 'diagram') renderMermaid(); if (monacoEd) monaco.editor.setTheme(YTB.theme === 'light' ? 'vs' : 'vs-dark'); });
+  window.addEventListener('ytb:theme', () => { if (board) board.setTheme(YTB.theme === 'light' ? 'light' : 'dark'); if (STEPS[cur].kind === 'diagram' && !board) renderMermaid(); if (monacoEd) monaco.editor.setTheme(YTB.theme === 'light' ? 'vs' : 'vs-dark'); });
 
   /* ---------------- monaco ---------------- */
   const MONACO = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min';
@@ -515,15 +688,31 @@
     e.preventDefault(); const inp = document.getElementById('chat-q'), q = inp.value.trim(); if (!q) return; inp.value = ''; ask(q);
   });
   root.addEventListener('click', async (e) => {
+    const md = e.target.closest('[data-mode]');
+    if (md && STEPS[cur].kind === 'diagram') {
+      const st = STEPS[cur]; collect();
+      const d = drawState(st); if (d.mode === md.dataset.mode) return;
+      d.mode = md.dataset.mode; attempt.answers[st.id + 'Draw'] = JSON.stringify(d);
+      disposeEditor(); renderStep(); collect(); saveSoon(); return;
+    }
+    const fsb = e.target.closest('[data-fs]'); if (fsb) return toggleFs(fsb.dataset.fs);
+    const zb = e.target.closest('[data-zoom]');
+    if (zb) { const z = zb.dataset.zoom, cur0 = zoom === 'fit' ? 1 : zoom; zoom = z === 'fit' ? 'fit' : Math.max(0.25, Math.min(3, +(cur0 * (z === '+' ? 1.25 : 0.8)).toFixed(2))); applyZoom(); return; }
     const go = e.target.closest('[data-go]');
     if (go && !go.disabled) { collect(); if (saveTimer) saveNow(); disposeEditor(); cur = +go.dataset.go; view = 'step'; render(); window.scrollTo(0, 0); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'review') return submitReview();
     if (act === 'twist') return getTwist();
+    if (act === 'task') return getTask();
     if (act === 'report') return finish();
+    if (act === 'print') return window.print();
     if (act === 'resume') { view = 'step'; cur = Math.min(maxUnlocked(), STEPS.length) - 1; render(); }
   });
-  function disposeEditor() { if (monacoEd) { monacoEd.dispose(); monacoEd = null; } }
+  function disposeEditor() {
+    if (monacoEd) { monacoEd.dispose(); monacoEd = null; }
+    if (board) { board.unmount(); board = null; }
+    const f = document.querySelector('.fs'); if (f) { f.classList.remove('fs'); document.body.classList.remove('fs-open'); }
+  }
 
   function showError(msg) { const m = document.getElementById('msg'); if (m) m.innerHTML = `<p class="err">${esc(msg)}</p>`; }
   async function refreshUsage() { try { usage = await YTB.api('/api/practice/usage'); } catch {} }
@@ -532,6 +721,7 @@
     if (busy) return;
     collect(); clearTimeout(saveTimer);
     const st = STEPS[cur], val = st.kind === 'diagram' ? splitUml(attempt.answers[st.id], st.mark).diagram : (attempt.answers[st.id] || '');
+    if (st.kind === 'diagram' && drawState(st).mode === 'draw' && !drawState(st).elements.length) return showError('Draw your diagram first.');
     if (!val.trim() || (st.template && val.trim() === st.template.trim())) return showError('Write your own answer first — the starter text is just a guide.');
     busy = true; setBusyUi();
     try {
@@ -551,6 +741,16 @@
     busy = true; renderStep();
     try {
       const r = await YTB.api(`/api/practice/attempts/${attempt.id}/twist`, { method: 'POST' });
+      attempt = { ...attempt, ...r.attempt, answers: attempt.answers };
+      await refreshUsage();
+    } catch (e) { busy = false; renderStep(); return showError(e.message); }
+    busy = false; render();
+  }
+  async function getTask() {
+    if (busy) return;
+    busy = true; renderStep();
+    try {
+      const r = await YTB.api(`/api/practice/attempts/${attempt.id}/task`, { method: 'POST' });
       attempt = { ...attempt, ...r.attempt, answers: attempt.answers };
       await refreshUsage();
     } catch (e) { busy = false; renderStep(); return showError(e.message); }

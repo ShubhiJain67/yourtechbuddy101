@@ -8,3 +8,6 @@ api/.dev.vars
 .dev.vars
 secrets/
 
+
+# files waiting to be deleted by hand
+_to_delete/

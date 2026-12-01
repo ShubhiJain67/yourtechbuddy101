@@ -642,6 +642,7 @@ const TRACKS = Object.fromEntries(Object.entries(SharedTracks.TRACKS).map(([k, t
 }]));
 const trackOf = (p) => (TRACKS[p && p.track] ? p.track : 'lld');
 const ALL_STEP_IDS = [...new Set(Object.values(TRACKS).flatMap((t) => t.steps))];
+const DIAGRAM_STEP_IDS = [...new Set(SharedTracks.KEYS.flatMap((k) => SharedTracks.get(k).steps.filter((s) => s.kind === 'diagram').map((s) => s.id)))];
 const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
@@ -713,7 +714,7 @@ async function practiceRoutes(req, env, path, m, url) {
       return json({ attempt: attemptView(row, p) });
     }
   }
-  if ((mt = path.match(/^\/api\/practice\/attempts\/(\d+)(?:\/(review|twist|finish|ask))?$/))) {
+  if ((mt = path.match(/^\/api\/practice\/attempts\/(\d+)(?:\/(review|twist|finish|ask|task))?$/))) {
     const user = await requireUser(req, env);
     const id = Number(mt[1]);
     const row = await env.DB.prepare('SELECT * FROM attempts WHERE id = ? AND user_id = ?').bind(id, user.id).first();
@@ -741,6 +742,7 @@ async function practiceRoutes(req, env, path, m, url) {
       const idx = STEPS.indexOf(stepName) + 1;
       if (idx > maxStep(data, STEPS)) throw httpError(400, 'Finish the earlier steps first');
       if (stepName === 'twist' && !data.twist?.question) throw httpError(400, 'Get the follow-up question first');
+      if (stepName === 'code' && !data.codeTask) throw httpError(400, 'Get the methods to implement first');
       const answer = stepName === 'code' ? data.answers.code : data.answers[stepName];
       if (!String(answer || '').trim() || String(answer).trim().length < 20) throw httpError(400, 'Write a bit more before asking for a review');
       await spendQuota(env, user);
@@ -750,6 +752,18 @@ async function practiceRoutes(req, env, path, m, url) {
       data.reviews[stepName] = { ...review, at: now(), attempts: (data.reviews[stepName]?.attempts || 0) + 1 };
       const step = Math.max(row.step, Math.min(idx + 1, last));
       return json({ review: data.reviews[stepName], attempt: attemptView(await saveAttempt(env, id, data, step, row.status), p) });
+    }
+    if (action === 'task' && m === 'POST') {
+      // the interviewer picks 2-3 methods from the candidate's own design to implement
+      if (!STEPS.includes('code')) throw httpError(400, 'This interview has no coding step');
+      const before = STEPS[STEPS.indexOf('code') - 1];
+      if (!data.reviews[before]) throw httpError(400, `Get your ${T.info[before].name.toLowerCase()} reviewed first`);
+      if (!data.codeTask) {
+        await spendQuota(env, user);
+        try { data.codeTask = { ...(await makeCodeTask(env, p, data, T)), at: now() }; }
+        catch (e) { await refundQuota(env, user); throw e; }
+      }
+      return json({ codeTask: data.codeTask, attempt: attemptView(await saveAttempt(env, id, data, row.step, row.status), p) });
     }
     if (action === 'twist' && m === 'POST') {
       if (!data.reviews[STEPS[last - 2]]) throw httpError(400, `Get your ${T.info[STEPS[last - 2]].name.toLowerCase()} reviewed first`);
@@ -806,7 +820,7 @@ function publicProblem(p, admin) {
 function attemptView(row, p) {
   const d = parseJSON(row.data, {});
   return { id: row.id, step: row.step, status: row.status, created_at: row.created_at, updated_at: row.updated_at,
-    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [],
+    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [], codeTask: d.codeTask || null,
     problem: publicProblem(p, false) };
 }
 function maxStep(data, steps) {
@@ -819,6 +833,12 @@ function mergeAnswers(data, a) {
   if (!a || typeof a !== 'object') return;
   for (const k of ALL_STEP_IDS.filter((x) => x !== 'code')) if (typeof a[k] === 'string') data.answers[k] = a[k].slice(0, 8000);
   if (typeof a.code === 'string') data.answers.code = a.code.slice(0, 15000);
+  // whiteboard drawings for diagram steps (JSON of the board); too big a board is refused rather than cut mid-JSON
+  for (const k of DIAGRAM_STEP_IDS.map((x) => x + 'Draw')) {
+    if (typeof a[k] !== 'string') continue;
+    if (a[k].length > 400_000) throw httpError(413, 'This drawing is too big to save. Remove some shapes or images and try again.');
+    data.answers[k] = a[k];
+  }
   if (typeof a.lang === 'string') data.answers.lang = a.lang.slice(0, 20);
 }
 async function saveAttempt(env, id, data, step, status) {
@@ -1028,6 +1048,7 @@ async function aiJSON(env, system, user, schema, maxTokens = 900) {
 }
 
 function mockAI(schema, prompt) {
+  if (schema === TASK_SCHEMA) return { methods: [{ signature: 'makeMove(player: Player, row: int, col: int): MoveResult', owner: 'Game', why: 'Validates the move, updates the board and detects a win or draw.' }, { signature: 'checkWinner(row: int, col: int): boolean', owner: 'WinStrategy', why: 'Works in O(1) per move using counters.' }], note: 'Mock: implement only these two methods.' };
   if (schema === CHAT_SCHEMA) {
     const q = (prompt.split('### Candidate asks')[1] || '').trim();
     return /pattern|class|design|database/i.test(q) ? { answer: "That's your call. What would you pick, and why?", kind: 'your-call' } : { answer: `Mock interviewer: good question. Assume the simple case for "${q.slice(0, 40)}".`, kind: 'answered' };
@@ -1069,6 +1090,7 @@ async function reviewStep(env, p, data, stepName, T) {
       return later.length ? `### Later steps (NOT gaps here)\nThe candidate will cover these in later steps, so do not ask for them now and do not lower the score for their absence:\n${later.map((x) => `- ${T.info[x].name}: ${T.info[x].expect}`).join('\n')}${stepName === 'requirements' ? '\nIn the requirements step, judge WHAT the system must do and its scope, not HOW: no algorithms, class design, data structures or implementation of strategies.' : ''}${stepName === 'entities' ? '\nIn the entities step, judge ONLY whether the right classes, enums and interfaces are named (missing or unnecessary ones). The candidate is told to write names only: never ask for attributes, methods or relationships here, even if the hidden checklist mentions them.' : ''}` : '';
     })(),
     stepName === 'twist' ? `### The follow-up you asked\n${data.twist.question}` : '',
+    stepName === 'code' && data.codeTask ? `### You asked the candidate to implement ONLY these methods\n${data.codeTask.methods.map((m) => `- ${m.owner}.${m.signature}: ${m.why}`).join('\n')}\nJudge only these methods and the minimum skeleton they need. Never ask for other classes, other methods, getters/setters or boilerplate.` : '',
     stepName === 'requirements' ? (data.chat?.length
       ? `### Clarifying questions the candidate asked you in the chat (judge their quality and coverage too; the written answer should build on your replies)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}`
       : '### Clarifying questions\nThe candidate asked you no clarifying questions in the chat. Treat that as a gap.') : '',
@@ -1086,6 +1108,32 @@ async function reviewStep(env, p, data, stepName, T) {
     if (!/^this should suffice/i.test(summary)) summary = ('This should suffice. ' + summary).trim();
   }
   return { score, verdict: score >= 6 ? 'ready' : 'revise', summary, strengths: list(r.strengths).slice(0, 3), gaps, followUp: str(r.followUp, 300) };
+}
+
+const TASK_SCHEMA = {
+  type: 'object',
+  properties: {
+    methods: { type: 'array', items: { type: 'object', properties: { signature: { type: 'string' }, owner: { type: 'string' }, why: { type: 'string' } }, required: ['signature', 'owner', 'why'] } },
+    note: { type: 'string' },
+  },
+  required: ['methods', 'note'],
+};
+async function makeCodeTask(env, p, data, T) {
+  const rubric = parseJSON(p.rubric, {});
+  const a = data.answers;
+  const design = T.steps.filter((s) => ['requirements', 'entities', 'uml'].includes(s) && a[s]).map((s) => `${T.info[s].name}:\n${clip(a[s], 2500)}`).join('\n\n');
+  const user = [
+    `### Problem: ${p.title}\n${p.statement}`,
+    `### Candidate's design so far\n${design}`,
+    `### What good code for this problem shows (hidden, use it to pick)\n- ${(rubric.code || []).join('\n- ')}`,
+    `Pick the 2 or 3 methods from THE CANDIDATE'S OWN design that best show the core logic of this problem (for example the main flow and the tricky concurrency or edge-case part). Use their class and method names; if their design lacks an obvious method, name the one they would need.
+For each: signature (with parameters and return type), owner (the class it belongs to), why (one short sentence: what it must get right).
+note: one sentence telling the candidate to implement only these, with just enough class skeleton to compile, and no getters/setters/boilerplate.`,
+  ].join('\n\n');
+  const r = await aiJSON(env, interviewer(trackOf(p)), user, TASK_SCHEMA, 400);
+  const methods = (Array.isArray(r.methods) ? r.methods : []).map((m) => ({ signature: str(m.signature, 160), owner: str(m.owner, 60), why: str(m.why, 200) })).filter((m) => m.signature).slice(0, 3);
+  if (!methods.length) throw httpError(502, 'Could not pick the methods. Try again.');
+  return { methods, note: str(r.note, 300) || 'Implement only these methods, with just enough class skeleton for them to work.' };
 }
 
 async function makeTwist(env, p, data, T) {
