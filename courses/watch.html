@@ -38,6 +38,13 @@
   .player-wrap > div, .player-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .placeholder{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:var(--panel)}
   .placeholder.show{display:flex}
+  .placeholder .pay{display:none;flex-direction:column;align-items:center;gap:12px;max-width:440px}
+  .placeholder .soonbox{display:contents} .placeholder.paid .pay{display:flex} .placeholder.paid .soonbox{display:none}
+  .placeholder .price{font:700 30px var(--mono)} .placeholder .price small{font:500 14px var(--sans);color:var(--muted)}
+  .placeholder .fine{font-size:12.5px;color:var(--muted)}
+  .acc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .acc .btn{padding:5px 10px;font-size:12.5px}
+  .lesson .lk{font-size:12px;flex:none}
   .placeholder h3{margin:0;font-size:20px}
   .placeholder p{margin:0;color:var(--muted)}
   .crumb{font-size:13px;color:var(--muted);margin:18px 0 4px}
@@ -145,9 +152,12 @@
     <div class="player-wrap">
       <div id="player"></div>
       <div class="placeholder" id="placeholder">
-        <h3>🎬 Coming soon</h3>
-        <p>This lesson hasn't been published yet. Subscribe so you don't miss it.</p>
-        <a class="btn primary" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe on YouTube</a>
+        <div class="soonbox">
+          <h3>🎬 Coming soon</h3>
+          <p>This lesson hasn't been published yet. Subscribe so you don't miss it.</p>
+          <a class="btn primary" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe on YouTube</a>
+        </div>
+        <div class="pay" id="pay"></div>
       </div>
     </div>
 
@@ -179,6 +189,7 @@
       <div class="ah-top"><h2 id="course-title"></h2><button class="list-toggle" data-lessons-toggle aria-label="Hide lesson list" title="Hide lesson list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button></div>
       <div class="progress"><i id="bar" style="width:0%"></i></div>
       <div class="meta"><span id="done-count"></span><span id="pct"></span></div>
+      <div class="acc" id="acc"></div>
     </div>
     <div class="list" id="list"></div>
   </aside>
@@ -252,6 +263,37 @@
 
   document.title = `${course.title} — YourTechBuddy`;
   $('course-title').textContent = course.title;
+
+  /* ---------- Paid access: first module free, the rest unlocks for a year ---------- */
+  const A = course.access || null, hasLocked = lessons.some((l) => l.locked);
+  const price = A ? `₹${A.price}` : YTB.priceText();
+  const until = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  function drawAccess() {
+    const el = $('acc'); if (!el || !A) return;
+    if (A.admin) el.innerHTML = '';
+    else if (A.unlocked && A.expires_at) el.innerHTML = `<span>Full access until ${until(A.expires_at)}</span>`;
+    else if (hasLocked) el.innerHTML = `<span>First module free</span><button class="btn primary" data-buy>Unlock all · ${price}</button>`;
+    else el.innerHTML = '';
+  }
+  function drawPay() {
+    $('pay').innerHTML = `<h3>🔒 Part of the full course</h3>
+      <p>The first module is free. Unlock every lesson, module quiz and lesson code in ${esc(course.title)}.</p>
+      <div class="price">${price} <small>for 1 year</small></div>
+      <button class="btn primary lg" data-buy>Unlock the full course</button>
+      <span class="fine">Secure payment by Razorpay (UPI, cards, netbanking). Also unlocks unlimited mock interviews. No refunds: <a href="../refund.html">refund policy</a>.</span>
+      <span class="fine" id="pay-msg"></span>`;
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-buy]'); if (!b) return;
+    e.preventDefault();
+    b.disabled = true; const t = b.textContent; b.textContent = 'Opening payment…';
+    try {
+      const ok = await YTB.buyCourse(course.slug);
+      if (ok) { b.textContent = 'Unlocked! Loading…'; location.reload(); return; }
+    } catch (err) { const m = $('pay-msg'); if (m) m.textContent = err.message; else YTB.toast(err.message); }
+    b.disabled = false; b.textContent = t;
+  });
+  drawAccess();
   $('crumb-course').textContent = course.title;
 
   /* ---------- Sidebar ---------- */
@@ -274,15 +316,18 @@
         <div class="kids">`;
       s.items.forEach(([l, n]) => {
         const isDone = l.youtube && done.has(l.youtube);
-        const cls = ['lesson', n === idx && !quizOn ? 'current' : '', isDone ? 'done' : '', l.youtube ? '' : 'locked'].join(' ');
+        const cls = ['lesson', n === idx && !quizOn ? 'current' : '', isDone ? 'done' : '', l.youtube ? '' : 'locked', l.locked ? 'paid' : ''].join(' ');
         html += `<a class="${cls}" href="${urlFor(n)}" data-l="${n}">
           <span class="n">${isDone ? '✓' : n}</span>
           <span class="t">${esc(l.title)}${l.duration ? `<div class="d">${esc(l.duration)}</div>` : ''}</span>
-          ${l.youtube ? '' : '<span class="soon">soon</span>'}
+          ${l.locked ? '<span class="lk" title="Part of the full course">🔒</span>' : l.youtube ? '' : '<span class="soon">soon</span>'}
         </a>`;
       });
       const qm = quizFor(s.title);
-      if (qm) {
+      if (qm && s.items.some(([l]) => l.locked)) {
+        const first = s.items.find(([l]) => l.locked)[1];
+        html += `<a class="lesson quiz-row locked paid" href="${urlFor(first)}" data-l="${first}"><span class="n">?</span><span class="t">Module quiz<div class="d">Unlocks with the full course</div></span><span class="lk">🔒</span></a>`;
+      } else if (qm) {
         const best = quizBest(qm), passed = best && best.score / best.total * 100 >= passPct;
         html += `<a class="lesson quiz-row ${quizOn && quizOn.title === s.title ? 'current' : ''} ${passed ? 'passed' : ''}" href="?c=${course.slug}&quiz=${quizSlug(qm)}" data-quiz="${esc(s.title)}">
           <span class="n">${passed ? '✓' : '?'}</span>
@@ -406,7 +451,10 @@
   }
 
   function showVideo(id, autoplay) {
+    const lk = !id && !!lessons[idx - 1]?.locked;
     $('placeholder').classList.toggle('show', !id);
+    $('placeholder').classList.toggle('paid', lk);
+    if (lk) drawPay();
     if (!id) { if (player && player.pauseVideo) player.pauseVideo(); return; }
     if (!playerReady) { pendingId = id; return; }
     autoplay ? player.loadVideoById(id) : player.cueVideoById(id);
@@ -415,7 +463,7 @@
   function onEnded() {
     const l = lessons[idx - 1];
     if (l && l.youtube && !done.has(l.youtube)) { done.add(l.youtube); YTB.progress.set(course, l.youtube, true); }
-    const nextLive = lessons.findIndex((x, i) => i >= idx && x.youtube);
+    const nextLive = lessons.findIndex((x, i) => i >= idx && (x.youtube || x.locked)); // stop at the paywall rather than skip past it
     if (nextLive >= 0) go(nextLive + 1, true, true); else { renderText(); renderList(); }
   }
 

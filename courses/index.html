@@ -25,6 +25,7 @@
   .ccard .btn{pointer-events:none}
   a.ccard:hover .btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .draft{color:var(--warn)}
+  .tag.price{color:var(--accent);border-color:var(--accent)} .tag.own{color:var(--ok);border-color:var(--ok)}
 </style>
 </head>
 <body>
@@ -66,7 +67,7 @@
     };
     for (const c of courses) {
       const lessons = (c.sections || []).flatMap((s) => s.lessons);
-      const live = lessons.filter((l) => l.youtube);
+      const live = lessons.filter((l) => l.youtube || l.locked); // locked = published but part of the paid course
       const isPlaylist = !!c.playlist && !lessons.length;
       const liveCount = isPlaylist ? (read('ytb:count:' + c.slug) || 0) : live.length;
       const doneSet = prog[c.slug] || new Set();
@@ -79,7 +80,10 @@
       const secs = live.reduce((n, l) => n + String(l.duration || '').split(':').reduce((a, x) => a * 60 + (+x || 0), 0), 0);
       const hrs = secs ? (secs >= 3600 ? `${Math.round(secs / 360) / 10} hours` : `${Math.round(secs / 60)} min`) : '';
       const outcome = OUTCOMES[c.slug] || '';
-      const cover = (last && last.v) || live[0]?.youtube;
+      const cover = (last && last.v) || live.find((l) => l.youtube)?.youtube;
+      const A = c.access, paidLocked = lessons.some((l) => l.locked);
+      const until = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      const priceTag = !A || A.admin ? '' : A.unlocked && A.expires_at ? `<span class="tag own">Yours until ${until(A.expires_at)}</span>` : paidLocked ? `<span class="tag price">First module free · ₹${A.price}/year</span>` : '';
       const a = document.createElement('a');
       a.className = 'card ccard';
       a.href = `watch.html?c=${encodeURIComponent(c.slug)}${lastQ}`;
@@ -88,7 +92,7 @@
           <span class="dur">${liveCount ? liveCount + ' lessons' : 'coming soon'}</span>${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</div>
         <div class="body">
           <h3>${esc(c.title)}</h3>${outcome ? `<p class="outcome">${esc(outcome)}</p>` : c.tagline ? `<p>${esc(c.tagline)}</p>` : ''}
-          <div class="tags">${liveCount ? `<span class="tag">${liveCount} lessons</span>` : ''}${hrs ? `<span class="tag">${hrs}</span>` : ''}${c.level ? `<span class="tag">${esc(c.level)}</span>` : ''}${c.published === false ? '<span class="tag draft">draft</span>' : ''}</div>
+          <div class="tags">${liveCount ? `<span class="tag">${liveCount} lessons</span>` : ''}${hrs ? `<span class="tag">${hrs}</span>` : ''}${c.level ? `<span class="tag">${esc(c.level)}</span>` : ''}${c.published === false ? '<span class="tag draft">draft</span>' : ''}${priceTag}</div>
           <div class="meta"><span class="progress" title="${pct}% complete"><i style="width:${pct}%"></i></span><small>${done ? `${done}/${liveCount}` : ''}</small><span class="btn sm">${done ? 'Continue' : 'Start'}</span></div>
         </div>`;
       grid.appendChild(a);

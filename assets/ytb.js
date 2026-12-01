@@ -163,7 +163,7 @@
   }
   async function onCredential(resp) {
     try {
-      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential } });
+      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential, src: LS.get('ytb:src', null) } });
       session = r;
       LS.set('ytb:session', r);
       await mergeLocalProgress();
@@ -410,7 +410,7 @@
     header.prepend(sn);
     // the same footer on every page
     const foot = document.querySelector('body > footer');
-    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1</a>`;
+    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1</a>`;
     const auth = document.getElementById('auth');
     const slot = sn.querySelector('.sn-slot');
     if (auth) slot.replaceWith(auth); else slot.remove();
@@ -560,7 +560,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, buyCourse, priceText, bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -584,6 +584,35 @@
       g.querySelector('#ytb-gate-gsi').textContent = 'Google sign-in could not load. Check your connection and reload the page.';
     });
   }
+  /* ---------------- Buying a course (Razorpay Checkout) ----------------
+     Opens Razorpay's own payment window. The API creates the order and checks Razorpay's signature,
+     so a purchase can't be faked from the browser. Resolves true once the course is unlocked. */
+  async function buyCourse(slug) {
+    if (!session) { alertBox('Sign in first, then unlock the course.'); return false; }
+    const o = await api('/api/pay/order', { method: 'POST', body: { course: slug } });
+    await loadScript(CFG.razorpayCheckout || 'https://checkout.razorpay.com/v1/checkout.js');
+    track('checkout-open', { course: slug });
+    return new Promise((resolve, reject) => {
+      const rzp = new window.Razorpay({
+        key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
+        name: 'YourTechBuddy', description: `${o.course}: ${Math.round(o.days / 365) === 1 ? '1 year' : o.days + ' days'} access`,
+        prefill: { name: o.name, email: o.email }, notes: { course: slug },
+        theme: { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#13707E' },
+        handler: async (resp) => {
+          try {
+            await api('/api/pay/verify', { method: 'POST', body: resp });
+            track('purchase', { course: slug });
+            resolve(true);
+          } catch (e) { reject(e); }
+        },
+        modal: { ondismiss: () => resolve(false) },
+      });
+      rzp.on && rzp.on('payment.failed', (r) => alertBox('Payment failed: ' + ((r && r.error && r.error.description) || 'please try again.')));
+      rzp.open();
+    });
+  }
+  function priceText() { return `₹${CFG.coursePrice || 199}`; } // a function so it's ready before YTB is built
+
   /* Visitor stats with Umami (cookieless). Only counts the live domain, never localhost. */
   const statQ = [];
   function track(name, data) {
@@ -605,6 +634,19 @@
     }, true);
     try { if (sessionStorage.getItem('ytb:just-signed-in')) { sessionStorage.removeItem('ytb:just-signed-in'); track('sign-in'); } } catch {}
   }
-  function boot() { loadStats(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
+  /* Which YouTube video sent this visitor: links in video descriptions carry ?utm_source=youtube&utm_campaign=<video>.
+     The first one is remembered and saved to the account at sign-in (Umami reports the UTM tags on its own). */
+  function captureSource() {
+    try {
+      const q = new URLSearchParams(location.search);
+      const source = (q.get('utm_source') || (q.get('yt') ? 'youtube' : '')).toLowerCase();
+      if (!source) return;
+      const video = (q.get('utm_campaign') || q.get('yt') || '').slice(0, 80);
+      track('from-' + source.replace(/[^\w-]/g, ''), { video: video || '(unknown)' });
+      if (!LS.get('ytb:src', null)) LS.set('ytb:src', { source, video, page: location.pathname, at: Date.now() });
+      if (session) api('/api/me/source', { method: 'POST', body: { src: LS.get('ytb:src', null) } }).catch(() => {});
+    } catch {}
+  }
+  function boot() { loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

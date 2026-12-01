@@ -241,6 +241,26 @@
         history.replaceState(null, '', '?id=' + attempt.id);
       } else { location.href = './'; return; }
     } catch (e) {
+      if (e.status === 402) { // free mock interview used: offer the courses that unlock more
+        let p = null;
+        if (q.get('p')) { try { p = (await YTB.api('/api/practice/problems/' + encodeURIComponent(q.get('p')))).problem; } catch {} }
+        const courses = (await YTB.getCourses().catch(() => [])).filter((c) => c.access && !c.access.unlocked);
+        root.innerHTML = `<div class="gate wide">
+          <b>${p ? esc(p.title) : 'Unlock more mock interviews'}</b>
+          ${p ? `<span class="stmt-t">${esc(p.statement)}</span>` : ''}
+          <span>${esc(e.message)}</span>
+          <div class="gate-a">${courses.map((c) => `<button class="btn primary" data-buy="${esc(c.slug)}">Unlock with ${esc(c.title)} · ₹${c.access.price}</button>`).join('')}<a class="btn" href="../courses/">See the courses</a></div>
+          <span class="saved" id="pay-msg">Secure payment by Razorpay. No refunds: <a href="../refund.html">refund policy</a>.</span>
+        </div>`;
+        root.addEventListener('click', async (ev) => {
+          const b = ev.target.closest('[data-buy]'); if (!b) return;
+          b.disabled = true;
+          try { if (await YTB.buyCourse(b.dataset.buy)) { location.reload(); return; } }
+          catch (err) { document.getElementById('pay-msg').textContent = err.message; }
+          b.disabled = false;
+        });
+        return;
+      }
       if (e.status !== 429) return gate(`<b>Couldn't open this interview</b><span>${esc(e.message)}</span><a class="btn" href="./">Back to problems</a>`);
       // daily limit: still show the problem so they can think it through, plus a live option
       let p = null;

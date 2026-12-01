@@ -60,16 +60,19 @@ async function route(req, env) {
   if (path === '/api/health') return json({ ok: true });
   if (path === '/api/auth/google' && m === 'POST') return authGoogle(req, env);
   if (path === '/api/me' && m === 'GET') return json({ user: await requireUser(req, env) });
+  if (path === '/api/me/source' && m === 'POST') { const u = await requireUser(req, env); await saveSource(env, u.id, (await readJSON(req)).src); return json({ ok: true }); }
 
   if (path === '/api/videos/links' && m === 'GET') return videoLinks(env, url.searchParams.get('ids') || '');
 
   if (path === '/api/courses' && m === 'GET') {
-    const admin = url.searchParams.get('all') === '1' && (await optionalUser(req, env))?.isAdmin;
-    return json({ courses: await loadCourses(env, { includeDrafts: !!admin, admin: !!admin }) });
+    const viewer = await optionalUser(req, env);
+    const admin = url.searchParams.get('all') === '1' && viewer?.isAdmin;
+    return json({ courses: await loadCourses(env, { includeDrafts: !!admin, admin: !!admin, viewer }) });
   }
   if ((mt = path.match(/^\/api\/courses\/([a-z0-9-]+)$/)) && m === 'GET') {
-    const admin = (await optionalUser(req, env))?.isAdmin;
-    const [course] = await loadCourses(env, { slug: mt[1], includeDrafts: !!admin, admin: !!admin });
+    const viewer = await optionalUser(req, env);
+    const admin = viewer?.isAdmin;
+    const [course] = await loadCourses(env, { slug: mt[1], includeDrafts: !!admin, admin: !!admin, viewer });
     if (!course) throw httpError(404, 'Not found');
     return json({ course });
   }
@@ -88,6 +91,11 @@ async function route(req, env) {
     const user = await requireUser(req, env);
     if (m === 'GET') return resumeStatus(env, user);
     if (m === 'POST') return resumeSend(env, user, await readJSON(req, 3_500_000));
+  }
+
+  if (path.startsWith('/api/pay/')) {
+    const res = await payRoutes(req, env, path, m);
+    if (res) return res;
   }
 
   if (path === '/api/lp/review' && m === 'POST') {
@@ -164,10 +172,19 @@ const b64u = {
 
 /* ------------------------------ auth ------------------------------ */
 
+// first place a person came from (tracked YouTube links); only the first one is kept
+async function saveSource(env, userId, src) {
+  if (!src || typeof src !== 'object') return;
+  const s = [str(src.source, 20), str(src.video, 80)].filter(Boolean).join(':').replace(/[^\w:.-]/g, '').slice(0, 100);
+  if (!s) return;
+  try { await env.DB.prepare("UPDATE users SET source = ? WHERE id = ? AND source = ''").bind(s, userId).run(); }
+  catch {} // source column not added yet (migration 0008)
+}
+
 const adminList = (env) => (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
 async function authGoogle(req, env) {
-  const { credential } = await readJSON(req);
+  const { credential, src } = await readJSON(req);
   if (!credential) throw httpError(400, 'Missing credential');
   const g = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
   const t = now();
@@ -178,6 +195,7 @@ async function authGoogle(req, env) {
      RETURNING id`
   ).bind(g.sub, g.email, g.name || '', g.picture || '', t, t).first();
 
+  await saveSource(env, row.id, src);
   const user = {
     id: row.id,
     email: g.email,
@@ -266,7 +284,8 @@ async function verifyGoogleIdToken(token, clientId) {
 
 const LESSON_STATUSES = ['idea', 'scripted', 'shot', 'edited', 'published'];
 
-async function loadCourses(env, { slug = null, includeDrafts = false, admin = false } = {}) {
+async function loadCourses(env, { slug = null, includeDrafts = false, admin = false, viewer = null } = {}) {
+  const owned = viewer ? await activeCourses(env, viewer) : {}; // slug -> expires_at
   const where = [];
   const binds = [];
   if (slug) { where.push('slug = ?'); binds.push(slug); }
@@ -280,7 +299,11 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
   const sections = (await env.DB.prepare(`SELECT * FROM sections WHERE course_id IN (${qs}) ORDER BY position, id`).bind(...ids).all()).results;
   const lessons = (await env.DB.prepare(`SELECT * FROM lessons WHERE course_id IN (${qs}) ORDER BY position, id`).bind(...ids).all()).results;
 
-  return courses.map((c) => ({
+  const firstSection = {}; // the first module of each course is free to everyone
+  sections.forEach((s) => { if (!(s.course_id in firstSection)) firstSection[s.course_id] = s.id; });
+  return courses.map((c) => {
+    const full = admin || !!viewer?.isAdmin || !!owned[c.slug];
+    return {
     id: c.id,
     slug: c.slug,
     title: c.title,
@@ -291,6 +314,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
     published: !!c.published,
     position: c.position,
     ...(admin ? { show_upcoming: !!c.show_upcoming } : {}),
+    access: { price: coursePrice(env), days: accessDays(env), unlocked: full, expires_at: owned[c.slug] || null, admin: !!viewer?.isAdmin },
     sections: sections
       .filter((s) => s.course_id === c.id)
       .map((s) => ({
@@ -302,10 +326,13 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
           .filter((l) => admin || l.youtube || c.show_upcoming)
           .map((l) => admin
             ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes, description: l.description || '' }
-            : { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration }),
+            : full || s.id === firstSection[c.id] || !l.youtube
+              ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration }
+              : { id: l.id, title: l.title, youtube: '', duration: l.duration, locked: true }), // paid lesson: no video id until bought
       }))
       .filter((s) => admin || s.lessons.length),
-  }));
+    };
+  });
 }
 
 async function saveCourse(env, slugParam, b) {
@@ -710,6 +737,10 @@ async function practiceRoutes(req, env, path, m, url) {
         const open = await env.DB.prepare("SELECT * FROM attempts WHERE user_id = ? AND problem_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1").bind(user.id, p.id).first();
         if (open) return json({ attempt: attemptView(open, p), resumed: true });
       }
+      if (!user.isAdmin) {
+        const acc = (await mockAccess(env, user))[tr];
+        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${SharedTracks.get(tr).label} mock interview. Unlock unlimited mock interviews (one of each type a day) with any course: ₹${coursePrice(env)} for a year.`);
+      }
       if (!user.isAdmin && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've already started today's ${SharedTracks.get(tr).label} interview. You get one interview of each type a day; a new one unlocks at 5:30 AM IST. You can keep working on the one you started.`);
       }
@@ -974,9 +1005,18 @@ async function listUsers(env) {
           COALESCE((SELECT MAX(updated_at) FROM attempts a WHERE a.user_id = u.id), 0),
           COALESCE((SELECT MAX(completed_at) FROM progress p WHERE p.user_id = u.id), 0)) AS last_active
     FROM users u ORDER BY u.created_at DESC`;
-  let rows;
-  try { rows = (await env.DB.prepare(base.replace('%RESUME%', '(SELECT COUNT(*) FROM resume_requests r WHERE r.user_id = u.id) AS resumes,')).all()).results; }
-  catch { rows = (await env.DB.prepare(base.replace('%RESUME%', '0 AS resumes,')).all()).results; } // resume migration not applied yet
+  // optional tables (their migrations may not be applied yet)
+  const tables = new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map((r) => r.name));
+  const userCols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('users')").all()).results.map((r) => r.name));
+  const extra = [
+    userCols.has('source') ? 'u.source AS source,' : "'' AS source,",
+    tables.has('resume_requests') ? '(SELECT COUNT(*) FROM resume_requests r WHERE r.user_id = u.id) AS resumes,' : '0 AS resumes,',
+    tables.has('purchases')
+      ? `(SELECT GROUP_CONCAT(course_slug) FROM purchases x WHERE x.user_id = u.id AND x.status = 'paid' AND x.expires_at > ${now()}) AS courses,
+         (SELECT COALESCE(SUM(amount), 0) FROM purchases x WHERE x.user_id = u.id AND x.status = 'paid') AS paid,`
+      : "'' AS courses, 0 AS paid,",
+  ].join('\n      ');
+  const rows = (await env.DB.prepare(base.replace('%RESUME%', extra)).all()).results;
   const admins = new Set(adminList(env));
   return json({ users: rows.map((r) => ({ ...r, isAdmin: admins.has(String(r.email).toLowerCase()) })) });
 }
@@ -1029,6 +1069,103 @@ Rules:
   if (!answer) throw httpError(502, 'The interviewer did not answer. Try asking again.');
   return { answer, kind: ['answered', 'your-call', 'off-topic'].includes(r.kind) ? r.kind : 'answered' };
 }
+
+/* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
+const coursePrice = (env) => Number(env.COURSE_PRICE_INR) || 199;
+const accessDays = (env) => Number(env.COURSE_ACCESS_DAYS) || 365;
+const RZP = (env) => (env.RAZORPAY_API || 'https://api.razorpay.com/v1'); // RAZORPAY_API only for local testing
+async function activeCourses(env, user) {
+  try {
+    const rows = (await env.DB.prepare("SELECT course_slug, MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND status = 'paid' AND expires_at > ? GROUP BY course_slug").bind(user.id, now()).all()).results;
+    return Object.fromEntries(rows.map((r) => [r.course_slug, r.exp]));
+  } catch { return {}; } // purchases table not created yet (migration not applied)
+}
+async function hmacHex(secret, msg) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function sameString(a, b) { // constant-time compare for signatures
+  a = String(a || ''); b = String(b || '');
+  if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+async function markPaid(env, orderId, paymentId) {
+  const p = await env.DB.prepare('SELECT * FROM purchases WHERE razorpay_order_id = ?').bind(orderId).first();
+  if (!p) return null;
+  if (p.status === 'paid') return p; // already confirmed (browser and webhook can both arrive)
+  const t = now();
+  // a renewal bought before the old year ends adds a year on top of what's left
+  const cur = (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND course_slug = ? AND status = 'paid'").bind(p.user_id, p.course_slug).first())?.exp || 0;
+  const expires = Math.max(t, cur) + accessDays(env) * 86400;
+  return env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
+    .bind(str(paymentId, 60), t, expires, p.id).first();
+}
+async function payRoutes(req, env, path, m) {
+  if (path === '/api/pay/order' && m === 'POST') {
+    const user = await requireUser(req, env);
+    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw httpError(503, "Payments aren't set up yet. Please try again later.");
+    const b = await readJSON(req);
+    const course = await env.DB.prepare('SELECT slug, title FROM courses WHERE slug = ? AND published = 1').bind(str(b.course, 60)).first();
+    if (!course) throw httpError(404, 'Course not found');
+    const owned = await activeCourses(env, user);
+    if (owned[course.slug] && owned[course.slug] - now() > 30 * 86400) throw httpError(409, `You already have ${course.title} until ${new Date(owned[course.slug] * 1000).toDateString()}.`);
+    const amount = coursePrice(env) * 100;
+    const r = await fetch(`${RZP(env)}/orders`, {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, currency: 'INR', receipt: `u${user.id}-${course.slug}`.slice(0, 40), notes: { user_id: String(user.id), course: course.slug } }),
+    });
+    const o = await r.json().catch(() => ({}));
+    if (!r.ok || !o.id) { console.error('razorpay order failed', r.status, JSON.stringify(o).slice(0, 300)); throw httpError(502, "Couldn't start the payment. Please try again in a minute."); }
+    await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at) VALUES (?, ?, ?, 'INR', ?, 'created', ?)")
+      .bind(user.id, course.slug, amount, o.id, now()).run();
+    return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '' });
+  }
+  if (path === '/api/pay/verify' && m === 'POST') {
+    // the browser's proof of payment: Razorpay signs order_id|payment_id with our secret
+    const user = await requireUser(req, env);
+    const b = await readJSON(req);
+    const orderId = str(b.razorpay_order_id, 60), paymentId = str(b.razorpay_payment_id, 60);
+    const p = await env.DB.prepare('SELECT * FROM purchases WHERE razorpay_order_id = ? AND user_id = ?').bind(orderId, user.id).first();
+    if (!p) throw httpError(404, 'Order not found');
+    const expect = await hmacHex(env.RAZORPAY_KEY_SECRET || '', `${orderId}|${paymentId}`);
+    if (!sameString(expect, b.razorpay_signature)) throw httpError(400, "We couldn't confirm this payment. If money was taken, it will show up within a few minutes; otherwise contact us.");
+    const done = await markPaid(env, orderId, paymentId);
+    return json({ ok: true, course: done.course_slug, expires_at: done.expires_at });
+  }
+  if (path === '/api/pay/webhook' && m === 'POST') {
+    // backup for when the browser closes before /verify: Razorpay calls this directly
+    const raw = await req.text();
+    if (!env.RAZORPAY_WEBHOOK_SECRET) return json({ ok: false, error: 'webhook secret not set' }, 503);
+    const sig = await hmacHex(env.RAZORPAY_WEBHOOK_SECRET, raw);
+    if (!sameString(sig, req.headers.get('X-Razorpay-Signature'))) return json({ ok: false }, 400);
+    let ev = {}; try { ev = JSON.parse(raw); } catch {}
+    const pay = ev.payload?.payment?.entity || {};
+    const orderId = ev.payload?.order?.entity?.id || pay.order_id;
+    if ((ev.event === 'order.paid' || ev.event === 'payment.captured') && orderId) await markPaid(env, orderId, pay.id || '');
+    return json({ ok: true });
+  }
+  if (path === '/api/pay/access' && m === 'GET') {
+    const user = await requireUser(req, env);
+    return json({ courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user) });
+  }
+  return null;
+}
+// mock interviews: one free of each type, then unlocked by any active course purchase
+async function mockAccess(env, user) {
+  const out = {};
+  const paid = user.isAdmin || Object.keys(await activeCourses(env, user)).length > 0;
+  for (const tr of Object.keys(TRACKS)) {
+    const s = (await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE user_id = ? AND day LIKE ?").bind(user.id, `start:${tr}:%`).first()).n;
+    const a = (await env.DB.prepare("SELECT COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND COALESCE(p.track, 'lld') = ?").bind(user.id, tr).first()).n;
+    const used = Math.max(s, a);
+    out[tr] = { used, free: FREE_MOCKS, unlocked: paid, left: paid ? null : Math.max(0, FREE_MOCKS - used) };
+  }
+  return out;
+}
+const FREE_MOCKS = 1;
 
 async function aiJSON(env, system, user, schema, maxTokens = 900) {
   if (env.AI_MOCK) return mockAI(schema, user);

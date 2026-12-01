@@ -121,7 +121,7 @@
     <label>Notes<textarea id="d-notes" maxlength="5000" placeholder="Hook, outline, script link, B-roll ideas, thumbnail text…"></textarea></label>
     <div class="desc">
       <div class="desc-h"><span>YouTube description <span class="hint">— write it before you record; copy it when you upload</span></span>
-        <span class="desc-a"><button type="button" class="btn sm" id="d-tpl">Fill in my template</button><button type="button" class="btn sm" id="d-copy">Copy</button></span></div>
+        <span class="desc-a"><button type="button" class="btn sm" id="d-tpl">Fill in my template</button><button type="button" class="btn sm" id="d-copy">Copy</button><button type="button" class="btn sm" id="d-link" title="Website link for this video, tagged so you can see who it brings in">Copy tracked link</button></span></div>
       <textarea id="d-desc" maxlength="5000" spellcheck="true" placeholder="Click “Fill in my template” to start with your links, timestamps and gear."></textarea>
       <small class="desc-n" id="d-count">0 / 5000</small>
     </div>
@@ -348,12 +348,17 @@
       return window.LLDCode.github(vr ? vr.path : t.path);
     } catch { return null; }
   }
+  // website link that tells you which video sent the visitor (shows up in Umami and the People page)
+  const vidSlug = (t) => String(t || 'video').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'video';
+  function trackedLink(v, title, id) {
+    return `${SITE}/courses/watch.html?c=${encodeURIComponent(v.course.slug)}${id ? '&v=' + id : ''}&utm_source=youtube&utm_medium=video&utm_campaign=${vidSlug(title)}`;
+  }
   $('d-tpl').addEventListener('click', async () => {
     const v = editing; if (!v) return;
     if ($('d-desc').value.trim() && !confirm('Replace what you have written with the template?')) return;
     const title = $('d-name').value.trim() || v.title;
     const id = ytId($('d-yt').value.trim()) || v.youtube;
-    const page = `${SITE}/courses/watch.html?c=${encodeURIComponent(v.course.slug)}${id ? '&v=' + id : ''}`;
+    const page = trackedLink(v, title, id);
     const gh = await githubFor(v);
     const playlist = v.course.playlist ? `https://www.youtube.com/playlist?list=${v.course.playlist}` : '[playlist link]';
     $('d-desc').value = [
@@ -374,6 +379,11 @@
       ...GEAR.map(([k, u]) => `${k}: ${u}`),
     ].join('\n');
     countDesc(); $('d-desc').focus();
+  });
+  $('d-link').addEventListener('click', async () => {
+    const v = editing; if (!v) return;
+    const link = trackedLink(v, $('d-name').value.trim() || v.title, ytId($('d-yt').value.trim()) || v.youtube);
+    try { await navigator.clipboard.writeText(link); YTB.toast('Tracked link copied'); } catch { prompt('Copy this link:', link); }
   });
   $('d-copy').addEventListener('click', async () => {
     const text = $('d-desc').value;
