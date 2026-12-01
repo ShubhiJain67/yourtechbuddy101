@@ -405,7 +405,7 @@
       editor = `<div class="twistq"><b>Ready to code?</b>Like a real interviewer, they'll pick 2–3 methods from your design for you to implement. You only write those, plus the bare class skeleton they need.</div>
         <div><button class="btn primary" data-act="task" ${busy ? 'disabled' : ''}>${busy ? 'Picking…' : 'Get the methods to implement'}</button></div>`;
     } else if (s.id === 'code') {
-      editor = `<div class="twistq"><b>Implement these methods</b><ul class="tasklist">${attempt.codeTask.methods.map((m) => `<li><code>${esc(m.owner)}.${esc(m.signature)}</code><span>${esc(m.why)}</span></li>`).join('')}</ul><small>${esc(attempt.codeTask.note)}</small></div>
+      editor = `<div class="twistq"><b>Implement these methods</b><ul class="tasklist">${attempt.codeTask.methods.map((m) => `<li><code>${m.owner ? esc(m.owner) + '.' : ''}${esc(m.signature)}</code><span>${esc(m.why)}</span></li>`).join('')}</ul><small>${esc(attempt.codeTask.note)}</small></div>
         <div class="row"><label class="lbl" for="lang" style="margin:0">Language</label>
           <select id="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === (a.lang || 'java') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div id="monaco"></div>
@@ -548,7 +548,7 @@
         if (d.mode === 'code' && (d.code || u.diagram)) parts.push(`<pre>${esc(d.code || u.diagram)}</pre>`);
         if (u.patterns) parts.push(`<div class="lab">${esc(s.notesLabel)}</div><pre>${esc(u.patterns)}</pre>`);
       } else if (s.id === 'code') {
-        if (attempt.codeTask) parts.push(`<div class="lab">Methods asked</div><pre>${esc(attempt.codeTask.methods.map((m) => `${m.owner}.${m.signature}`).join('\n'))}</pre>`);
+        if (attempt.codeTask) parts.push(`<div class="lab">Methods asked</div><pre>${esc(attempt.codeTask.methods.map((m) => `${m.owner ? m.owner + '.' : ''}${m.signature}`).join('\n'))}</pre>`);
         if (a.code) parts.push(`<div class="lab">Your code (${esc(LANGS[a.lang] || a.lang || '')})</div><pre>${esc(a.code)}</pre>`);
       } else if (s.id === 'twist') {
         if (attempt.twist) parts.push(`<div class="lab">Interviewer's follow-up</div><p style="margin:0">${esc(attempt.twist.question)}</p>`);

@@ -1090,7 +1090,7 @@ async function reviewStep(env, p, data, stepName, T) {
       return later.length ? `### Later steps (NOT gaps here)\nThe candidate will cover these in later steps, so do not ask for them now and do not lower the score for their absence:\n${later.map((x) => `- ${T.info[x].name}: ${T.info[x].expect}`).join('\n')}${stepName === 'requirements' ? '\nIn the requirements step, judge WHAT the system must do and its scope, not HOW: no algorithms, class design, data structures or implementation of strategies.' : ''}${stepName === 'entities' ? '\nIn the entities step, judge ONLY whether the right classes, enums and interfaces are named (missing or unnecessary ones). The candidate is told to write names only: never ask for attributes, methods or relationships here, even if the hidden checklist mentions them.' : ''}` : '';
     })(),
     stepName === 'twist' ? `### The follow-up you asked\n${data.twist.question}` : '',
-    stepName === 'code' && data.codeTask ? `### You asked the candidate to implement ONLY these methods\n${data.codeTask.methods.map((m) => `- ${m.owner}.${m.signature}: ${m.why}`).join('\n')}\nJudge only these methods and the minimum skeleton they need. Never ask for other classes, other methods, getters/setters or boilerplate.` : '',
+    stepName === 'code' && data.codeTask ? `### You asked the candidate to implement ONLY these methods\n${data.codeTask.methods.map((m) => `- ${m.owner ? m.owner + '.' : ''}${m.signature}${m.why ? ': ' + m.why : ''}`).join('\n')}\nJudge only these methods and the minimum skeleton they need. Never ask for other classes, other methods, getters/setters or boilerplate.` : '',
     stepName === 'requirements' ? (data.chat?.length
       ? `### Clarifying questions the candidate asked you in the chat (judge their quality and coverage too; the written answer should build on your replies)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}`
       : '### Clarifying questions\nThe candidate asked you no clarifying questions in the chat. Treat that as a gap.') : '',
@@ -1130,10 +1130,43 @@ async function makeCodeTask(env, p, data, T) {
 For each: signature (with parameters and return type), owner (the class it belongs to), why (one short sentence: what it must get right).
 note: one sentence telling the candidate to implement only these, with just enough class skeleton to compile, and no getters/setters/boilerplate.`,
   ].join('\n\n');
-  const r = await aiJSON(env, interviewer(trackOf(p)), user, TASK_SCHEMA, 400);
-  const methods = (Array.isArray(r.methods) ? r.methods : []).map((m) => ({ signature: str(m.signature, 160), owner: str(m.owner, 60), why: str(m.why, 200) })).filter((m) => m.signature).slice(0, 3);
+  let r = {};
+  try { r = await aiJSON(env, interviewer(trackOf(p)), user, TASK_SCHEMA, 500); }
+  catch (e) { if (e.status === 429) throw e; console.error('code task AI failed', e.message); } // fall back below
+  let methods = normaliseMethods(r);
+  if (!methods.length) {
+    console.error('code task: unusable AI reply', JSON.stringify(r).slice(0, 500));
+    methods = methodsFromRubric(rubric.code); // the problem's own checklist names the key methods
+  }
   if (!methods.length) throw httpError(502, 'Could not pick the methods. Try again.');
-  return { methods, note: str(r.note, 300) || 'Implement only these methods, with just enough class skeleton for them to work.' };
+  return { methods, note: str(r && r.note, 300) || 'Implement only these methods, with just enough class skeleton for them to work. Skip getters, setters and boilerplate.' };
+}
+// The model doesn't always follow the schema: accept objects with other key names, plain strings, or one text blob.
+function normaliseMethods(r) {
+  let raw = r && (r.methods ?? r.method ?? r.tasks ?? r.items);
+  if (!raw && Array.isArray(r)) raw = r;
+  if (typeof raw === 'string') raw = raw.split(/\n|;(?![^(]*\))/);
+  if (!Array.isArray(raw)) return [];
+  const fromLine = (line) => {
+    const t = String(line).replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim();
+    if (!t) return null;
+    const m = t.match(/^(.*?\))\s*(?::\s*[\w<>\[\], ]+)?\s*(?:[-–—:]\s+(.*))?$/) || [null, t, ''];
+    return { signature: m[1], owner: '', why: m[2] || '' };
+  };
+  return raw.map((m) => {
+    if (!m) return null;
+    if (typeof m === 'string') return fromLine(m);
+    return { signature: m.signature || m.method || m.name || m.methodSignature || m.function || '', owner: m.owner || m.class || m.className || m.classname || '', why: m.why || m.reason || m.description || m.purpose || '' };
+  }).filter(Boolean).map((m) => {
+    let sig = str(m.signature, 160), owner = str(m.owner, 60);
+    const dot = sig.match(/^([A-Z]\w*)\.(\w+\s*\(.*)$/); // "Game.makeMove(...)" → owner Game
+    if (dot) { owner = owner || dot[1]; sig = dot[2]; }
+    return { signature: sig, owner, why: str(m.why, 200) };
+  }).filter((m) => /\w/.test(m.signature)).slice(0, 3);
+}
+function methodsFromRubric(items) {
+  return (items || []).map((t) => String(t).match(/\b([a-z]\w*\([^)]*\))\s*(.*)/)).filter(Boolean)
+    .map((m) => ({ signature: m[1], owner: '', why: str(m[2].replace(/^[-–—:,]\s*/, ''), 200) })).slice(0, 3);
 }
 
 async function makeTwist(env, p, data, T) {
