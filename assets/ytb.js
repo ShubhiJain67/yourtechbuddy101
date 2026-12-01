@@ -50,6 +50,10 @@
   }
 
   let session = authOn ? LS.get('ytb:session', null) : null; // { token, user }
+  try { // drop an expired login so the page treats the visitor as signed out
+    const exp = session && JSON.parse(atob(session.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
+    if (session && !(exp * 1000 > Date.now())) { session = null; LS.del('ytb:session'); }
+  } catch { session = null; }
 
   /* ---------------- API ---------------- */
   async function api(path, opts = {}) {
@@ -560,6 +564,24 @@
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
 
-  function boot() { buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); }
+  /* Sign-in wall (theme.js hides locked pages before paint). Logins not set up → nothing to sign in with, so show the page. */
+  function gate() {
+    const html = document.documentElement;
+    if (!html.classList.contains('ytb-locked')) return;
+    if (!authOn || session) { html.classList.remove('ytb-locked'); return; }
+    const g = document.createElement('main');
+    g.id = 'ytb-gate'; g.className = 'page';
+    g.innerHTML = `<div class="ytb-gate"><img src="${ROOT}assets/logo.png" alt="" width="56" height="56">
+      <h1>Sign in to continue</h1>
+      <p>Courses, algorithms, design patterns, company checklists and mock interviews are free. Sign in with Google to open them.</p>
+      <div id="ytb-gate-gsi"></div>
+      <a class="ytb-gate-home" href="${ROOT}">See what's inside first</a></div>`;
+    const header = document.querySelector('body > header');
+    header ? header.after(g) : document.body.prepend(g);
+    renderGoogleButton(g.querySelector('#ytb-gate-gsi'), { size: 'large' }).catch(() => {
+      g.querySelector('#ytb-gate-gsi').textContent = 'Google sign-in could not load. Check your connection and reload the page.';
+    });
+  }
+  function boot() { buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
