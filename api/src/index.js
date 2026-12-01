@@ -1066,7 +1066,7 @@ async function reviewStep(env, p, data, stepName, T) {
     `### Current step: ${info.name}\nWhat this step should contain: ${info.expect}`,
     (() => { // stop the reviewer asking for detail that belongs to a later step
       const later = T.steps.slice(T.steps.indexOf(stepName) + 1).filter((x) => x !== 'twist');
-      return later.length ? `### Later steps (NOT gaps here)\nThe candidate will cover these in later steps, so do not ask for them now and do not lower the score for their absence:\n${later.map((x) => `- ${T.info[x].name}: ${T.info[x].expect}`).join('\n')}${stepName === 'requirements' ? '\nIn the requirements step, judge WHAT the system must do and its scope, not HOW: no algorithms, class design, data structures or implementation of strategies.' : ''}` : '';
+      return later.length ? `### Later steps (NOT gaps here)\nThe candidate will cover these in later steps, so do not ask for them now and do not lower the score for their absence:\n${later.map((x) => `- ${T.info[x].name}: ${T.info[x].expect}`).join('\n')}${stepName === 'requirements' ? '\nIn the requirements step, judge WHAT the system must do and its scope, not HOW: no algorithms, class design, data structures or implementation of strategies.' : ''}${stepName === 'entities' ? '\nIn the entities step, judge ONLY whether the right classes, enums and interfaces are named (missing or unnecessary ones). The candidate is told to write names only: never ask for attributes, methods or relationships here, even if the hidden checklist mentions them.' : ''}` : '';
     })(),
     stepName === 'twist' ? `### The follow-up you asked\n${data.twist.question}` : '',
     stepName === 'requirements' ? (data.chat?.length
