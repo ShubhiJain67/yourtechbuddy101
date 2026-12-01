@@ -149,6 +149,7 @@
     try {
       const data = await toB64(file);
       const r = await YTB.api('/api/resume', { method: 'POST', body: { role, level: $('level').value, message: msg, file: { name: file.name, data } } });
+      YTB.track('resume-submit');
       main.innerHTML = `<div class="done"><span class="chip">Sent</span><h2>Your resume is on its way.</h2>
         <p>Suggestions will come back by email to <b>${esc(r.email)}</b>. Keep an eye on your inbox, and your spam folder just in case.</p>
         <a class="btn" href="../">Back to home</a></div>`;

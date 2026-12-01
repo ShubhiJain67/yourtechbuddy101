@@ -171,6 +171,7 @@
       if (q.get('id')) attempt = (await YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id')))).attempt;
       else if (q.get('p')) {
         attempt = (await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p') } })).attempt;
+        YTB.track('mock-start', { problem: q.get('p') });
         history.replaceState(null, '', '?id=' + attempt.id);
       } else { location.href = './'; return; }
     } catch (e) {
@@ -488,6 +489,7 @@
     collect(); if (saveTimer) await saveNow();
     try {
       const r = await YTB.api(`/api/practice/attempts/${attempt.id}/finish`, { method: 'POST' });
+      YTB.track('mock-finish');
       attempt = { ...attempt, ...r.attempt, answers: attempt.answers };
       disposeEditor(); view = 'report'; render();
     } catch (e) { showError(e.message); }

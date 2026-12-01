@@ -154,7 +154,10 @@
   }
 
   /* ---------- one company ---------- */
-  let co = null, track = 'dsa', starOnly = YTB.LS.get('ytb:co-staronly', true); // open on the must-dos
+  let co = null, track = 'dsa', starOnly = true;
+  // DSA/LLD/HLD open on the must-dos; leadership principles open with every question showing
+  const starKey = () => (track === 'lp' ? 'ytb:co-staronly:lp' : 'ytb:co-staronly');
+  const loadStar = () => { starOnly = YTB.LS.get(starKey(), track !== 'lp'); const b = document.getElementById('b-star'); if (b) { b.setAttribute('aria-pressed', starOnly); b.textContent = starOnly ? 'Show all' : '⭐ only'; } document.body.classList.toggle('staronly', starOnly); };
   function drawCompany() {
     document.title = `${co.name}: DSA, LLD and HLD checklist — YourTechBuddy`;
     root.innerHTML = `<div class="crumb"><a href="./">Prepare by company</a> / ${esc(co.name)}</div>
@@ -169,7 +172,7 @@
       <div id="list"></div>
       <div class="tips" id="lp-tips" hidden><b>How to practise leadership principles</b><ul><li>Write one real story per principle in STAR form. Say "I", not "we", and end with a number.</li><li>The same story can cover two principles, but have at least 8 different ones ready.</li><li>AI feedback uses your daily AI reviews, shared with mock interviews. Answers are saved in this browser only.</li></ul></div>
       <div class="tips" id="gen-tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed, one LLD and one HLD a day. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
-    document.getElementById('b-star').onclick = (e) => { starOnly = !starOnly; YTB.LS.set('ytb:co-staronly', starOnly); e.target.setAttribute('aria-pressed', starOnly); e.target.textContent = starOnly ? 'Show all' : '⭐ only'; document.body.classList.toggle('staronly', starOnly); };
+    document.getElementById('b-star').onclick = (e) => { starOnly = !starOnly; YTB.LS.set(starKey(), starOnly); e.target.setAttribute('aria-pressed', starOnly); e.target.textContent = starOnly ? 'Show all' : '⭐ only'; document.body.classList.toggle('staronly', starOnly); };
     document.getElementById('b-fold').onclick = (e) => {
       const ds = [...document.querySelectorAll('details.sec')], open = !ds.some((d) => d.open);
       ds.forEach((d) => (d.open = open)); e.target.textContent = open ? 'Collapse all' : 'Expand all';
@@ -180,7 +183,6 @@
       const st = store(co.key); Object.keys(st).forEach((k) => { if (k.startsWith(track + ':')) delete st[k]; });
       YTB.LS.set('ytb:co:' + co.key, st); drawTrack();
     };
-    document.body.classList.toggle('staronly', starOnly);
     drawTrack();
   }
   function drawTabs() {
@@ -215,6 +217,7 @@
       </div></li>`;
   }
   function drawTrack() {
+    loadStar();
     document.getElementById('list').innerHTML = C.items(co, track).map((g) => `<div class="grp">${esc(g.group)}</div>` +
       g.sections.map((s) => `<details class="sec" ${track === 'lp' ? '' : 'open'}><summary><span>${esc(s.name)}</span><span class="n"></span></summary>${s.gist ? `<p class="lp-about">${esc(s.gist)}<br><b>Interviewers listen for:</b> ${esc(s.look)}</p>` : ''}<ul class="items">${s.items.map((i) => (track === 'lp' ? lpItemHtml(i, s) : itemHtml(i))).join('')}</ul></details>`).join('')).join('');
     document.getElementById('lp-tips').hidden = track !== 'lp'; document.getElementById('gen-tips').hidden = track === 'lp';
@@ -271,6 +274,7 @@
     try {
       const { review } = await YTB.api('/api/lp/review', { method: 'POST', body: { lp: det.dataset.lp, question: q.name, answer } });
       lpSave(det.dataset.q, { a: answer, r: review });
+      YTB.track('lp-feedback', { principle: det.dataset.lp });
       det.querySelector('.fbw').innerHTML = fbHtml(review);
       det.querySelector('summary').innerHTML = `Your answer<span class="rv ${review.verdict}">${review.score}/10</span>`;
       if (review.verdict === 'ready') {

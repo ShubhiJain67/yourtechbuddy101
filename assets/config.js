@@ -4,6 +4,8 @@ window.YTB_CONFIG = {
   apiBase: 'https://yourtechbuddy-api.yourtechbuddy.workers.dev',
   // Google OAuth Web Client ID (same value as GOOGLE_CLIENT_ID in api/wrangler.toml)
   googleClientId: '191165526401-dd71tv54d0f1pn45ud2jtg22i2b35fvn.apps.googleusercontent.com',
+  // Umami visitor stats (cloud.umami.is → your website → Website ID). Leave empty to turn stats off.
+  umamiId: 'aea484f7-77fb-41c6-9d61-a5642e0a31c3',
 
   // 1:1 sessions, booked on Topmate. Prices show on the site: change them here when you change them on Topmate.
   topmate: 'https://topmate.io/shubhijain',

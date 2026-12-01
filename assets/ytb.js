@@ -167,6 +167,7 @@
       session = r;
       LS.set('ytb:session', r);
       await mergeLocalProgress();
+      try { sessionStorage.setItem('ytb:just-signed-in', '1'); } catch {} // counted on the next page load
       location.reload();
     } catch (e) {
       alertBox('Sign-in failed: ' + e.message);
@@ -559,7 +560,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -578,10 +579,32 @@
       <a class="ytb-gate-home" href="${ROOT}">See what's inside first</a></div>`;
     const header = document.querySelector('body > header');
     header ? header.after(g) : document.body.prepend(g);
+    track('sign-in-wall', { page: location.pathname.replace(ROOT, '/') });
     renderGoogleButton(g.querySelector('#ytb-gate-gsi'), { size: 'large' }).catch(() => {
       g.querySelector('#ytb-gate-gsi').textContent = 'Google sign-in could not load. Check your connection and reload the page.';
     });
   }
-  function boot() { buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
+  /* Visitor stats with Umami (cookieless). Only counts the live domain, never localhost. */
+  const statQ = [];
+  function track(name, data) {
+    try { if (window.umami && umami.track) umami.track(name, data); else if (CFG.umamiId) statQ.push([name, data]); } catch {}
+  }
+  function loadStats() {
+    if (!CFG.umamiId || document.getElementById('ytb-umami')) return;
+    const s = document.createElement('script');
+    s.id = 'ytb-umami'; s.defer = true; s.src = 'https://cloud.umami.is/script.js';
+    s.dataset.websiteId = CFG.umamiId; s.dataset.domains = 'yourtechbuddy101.com,www.yourtechbuddy101.com';
+    s.onload = () => { const t = setInterval(() => { if (window.umami) { clearInterval(t); statQ.splice(0).forEach(([n, d]) => track(n, d)); } }, 200); setTimeout(() => clearInterval(t), 5000); };
+    document.head.appendChild(s);
+    // clicks that matter for bookings, wherever the link is on the site
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]'); if (!a) return;
+      const where = location.pathname.replace(ROOT, '/') || '/';
+      if (/topmate\.io/.test(a.href)) track('book-1on1-click', { page: where });
+      else if (/youtube\.com\/@/.test(a.href)) track('youtube-channel-click', { page: where });
+    }, true);
+    try { if (sessionStorage.getItem('ytb:just-signed-in')) { sessionStorage.removeItem('ytb:just-signed-in'); track('sign-in'); } } catch {}
+  }
+  function boot() { loadStats(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
