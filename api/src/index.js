@@ -716,6 +716,9 @@ async function practiceRoutes(req, env, path, m, url) {
       const t = now();
       const row = await env.DB.prepare("INSERT INTO attempts (user_id, problem_id, data, step, status, created_at, updated_at) VALUES (?, ?, '{}', 1, 'active', ?, ?) RETURNING *")
         .bind(user.id, p.id, t, t).first();
+      // remember the start separately: removing the interview later must not unlock another one today
+      await env.DB.prepare('INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1')
+        .bind(user.id, `start:${tr}:${dayKey()}`).run();
       return json({ attempt: attemptView(row, p) });
     }
   }
@@ -861,6 +864,8 @@ async function startedToday(env, user) {
   ).bind(user.id, start).all()).results;
   const out = Object.fromEntries(Object.keys(TRACKS).map((k) => [k, false]));
   rows.forEach((r) => { if (r.track in out && r.n > 0) out[r.track] = true; });
+  const starts = (await env.DB.prepare("SELECT day FROM ai_usage WHERE user_id = ? AND day LIKE ? AND count > 0").bind(user.id, `start:%:${dayKey()}`).all()).results;
+  starts.forEach((r) => { const k = r.day.split(':')[1]; if (k in out) out[k] = true; });
   return out;
 }
 function dailyLimit(env, user) {
@@ -962,7 +967,7 @@ async function listUsers(env) {
       (SELECT COUNT(*) FROM progress p WHERE p.user_id = u.id) AS lessons,
       (SELECT COUNT(*) FROM attempts a WHERE a.user_id = u.id) AS mocks,
       (SELECT COUNT(*) FROM attempts a WHERE a.user_id = u.id AND a.status = 'done') AS mocks_done,
-      (SELECT COALESCE(SUM(count), 0) FROM ai_usage x WHERE x.user_id = u.id AND x.day NOT LIKE 'chat:%') AS ai_reviews,
+      (SELECT COALESCE(SUM(count), 0) FROM ai_usage x WHERE x.user_id = u.id AND x.day NOT LIKE '%:%') AS ai_reviews,
       (SELECT COALESCE(SUM(count), 0) FROM ai_usage x WHERE x.user_id = u.id AND x.day LIKE 'chat:%') AS questions,
       %RESUME%
       MAX(u.last_login,

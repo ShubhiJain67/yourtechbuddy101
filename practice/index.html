@@ -55,6 +55,9 @@
   .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
   .rc{padding:14px 16px;gap:10px}
   .rc .top{display:flex;align-items:center;gap:10px}
+  .rc{position:relative}
+  .rm{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid transparent;border-radius:var(--r-sm);background:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1}
+  .rm:hover,.rm:focus-visible{border-color:var(--err);color:var(--err);background:var(--panel)}
   .rc .top b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rc .bars{display:flex;gap:4px;height:28px;align-items:flex-end}
   .rc .bars i{flex:1;border-radius:3px 3px 0 0;background:var(--panel3);min-height:3px}
@@ -173,6 +176,20 @@
     show(); window.scrollTo(0, 0);
   }
   window.addEventListener('popstate', () => { mode = urlTrack() ? 'list' : 'choose'; track = urlTrack() || track; show(); });
+  // remove an interview you started (answers and reviews are deleted)
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = attempts.find((x) => String(x.id) === b.dataset.rm); if (!a) return;
+    const all = attempts.filter((x) => x.problem.slug === a.problem.slug); // the card stands for every attempt of this problem
+    if (!confirm(`Remove your ${a.problem.title} interview${all.length > 1 ? ` (and ${all.length - 1} older attempt${all.length > 2 ? 's' : ''})` : ''}?\n\nAnswers and reviews will be deleted. This can't be undone.`)) return;
+    b.disabled = true;
+    try {
+      for (const x of all) await YTB.api('/api/practice/attempts/' + x.id, { method: 'DELETE' });
+      attempts = attempts.filter((x) => x.problem.slug !== a.problem.slug);
+      if (mode === 'list') drawRows(); else drawChoose();
+    } catch (err) { b.disabled = false; YTB.toast("Couldn't remove it: " + err.message); }
+  }, true);
   document.addEventListener('click', (e) => {
     const n = e.target.closest('[data-nav]'); if (!n || e.metaKey || e.ctrlKey) return;
     e.preventDefault(); go(n.dataset.nav, n.dataset.t);
@@ -203,7 +220,7 @@
   function recentCard(a) {
     const T = TRACKS[a.problem.track] || TRACKS[YTBTracks.KEYS[0]], s = avg(a);
     return `<a class="card rc" href="session.html?id=${a.id}">
-      <div class="top"><b>${esc(a.problem.title)}</b><span class="chip">${(a.problem.track || 'lld').toUpperCase()}</span><span class="chip diff ${esc(a.problem.difficulty)}">${esc(a.problem.difficulty)}</span></div>
+      <div class="top"><b>${esc(a.problem.title)}</b><span class="chip">${(a.problem.track || 'lld').toUpperCase()}</span><span class="chip diff ${esc(a.problem.difficulty)}">${esc(a.problem.difficulty)}</span><button type="button" class="rm" data-rm="${a.id}" title="Remove this interview" aria-label="Remove ${esc(a.problem.title)} interview">×</button></div>
       <div class="bars" title="Score per step">${T.ids.map((id) => { const v = a.scores[id]; return `<i style="height:${v != null ? Math.max(12, v * 10) : 10}%;${v != null ? `background:var(--${v >= 7 ? 'ok' : v >= 5 ? 'warn' : 'err'})` : ''}"></i>`; }).join('')}</div>
       <div class="ft"><span class="sig">${a.status === 'done' ? esc(a.signal || 'Done') : `Step ${a.step} of ${a.steps || T.ids.length}`}</span><span>${s != null ? `avg ${s} · ` : ''}${ago(a.updated_at)}</span></div>
     </a>`;
