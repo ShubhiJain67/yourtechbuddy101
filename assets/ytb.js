@@ -255,7 +255,7 @@
           <div class="ytb-who"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>
           <a href="${ROOT}me/">📚 My courses</a>
           <a href="${ROOT}practice/">🧪 Mock interviews</a>
-          ${u.isAdmin ? `<a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
+          ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
           <button data-signout>Sign out</button>
         </div>
       </div>`;
@@ -400,13 +400,13 @@
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
       ${session ? item('me/', 'My learning', 'me') : ''}
-      ${admin ? `<div class="sn-label">Studio</div>${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
     // the admin "problems" link would also match "admin/"; keep only the most specific one active
     const ons = sn.querySelectorAll('.sn-item.on:not(.sn-sub)');
-    if (ons.length > 1) ons.forEach((a, i) => { if (i < ons.length - 1 && a.getAttribute('href').length < ons[ons.length - 1].getAttribute('href').length) a.classList.remove('on'); });
+    if (ons.length > 1) { const best = [...ons].sort((a, b) => b.getAttribute('href').length - a.getAttribute('href').length)[0]; ons.forEach((a) => { if (a !== best) a.classList.remove('on'); }); }
     header.prepend(sn);
     // the same footer on every page
     const foot = document.querySelector('body > footer');
@@ -461,7 +461,7 @@
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}patterns/?p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});

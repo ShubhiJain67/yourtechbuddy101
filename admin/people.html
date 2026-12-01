@@ -55,7 +55,7 @@
   const ago = (t) => { if (!t) return ''; const d = Math.floor((now() - t) / day); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : fmt(t); };
   const COLS = [
     ['name', 'Name'], ['created_at', 'Joined'], ['last_active', 'Last active'],
-    ['lessons', 'Lessons done', 1], ['mocks', 'Mocks started', 1], ['mocks_done', 'Mocks finished', 1], ['ai_reviews', 'AI reviews', 1], ['resumes', 'Resumes sent', 1],
+    ['lessons', 'Lessons done', 1], ['mocks', 'Mocks started', 1], ['mocks_done', 'Mocks finished', 1], ['ai_reviews', 'AI reviews', 1], ['questions', 'Questions asked', 1], ['resumes', 'Resumes sent', 1],
   ];
   let users = [], sort = ['created_at', -1], q = '';
 
@@ -72,10 +72,10 @@
     document.getElementById('shown').textContent = q ? `${r.length} of ${users.length}` : '';
   }
   function csv() {
-    const head = ['Name', 'Email', 'Joined', 'Last active', 'Lessons done', 'Mocks started', 'Mocks finished', 'AI reviews', 'Resumes sent'];
+    const head = ['Name', 'Email', 'Joined', 'Last active', 'Lessons done', 'Mocks started', 'Mocks finished', 'AI reviews', 'Questions asked', 'Resumes sent'];
     const iso = (t) => t ? new Date(t * 1000).toISOString().slice(0, 10) : '';
     const cell = (v) => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-    const lines = [head, ...rows().map((u) => [u.name, u.email, iso(u.created_at), iso(u.last_active), u.lessons, u.mocks, u.mocks_done, u.ai_reviews, u.resumes])].map((r) => r.map(cell).join(','));
+    const lines = [head, ...rows().map((u) => [u.name, u.email, iso(u.created_at), iso(u.last_active), u.lessons, u.mocks, u.mocks_done, u.ai_reviews, u.questions, u.resumes])].map((r) => r.map(cell).join(','));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
     a.download = `yourtechbuddy-people-${new Date().toISOString().slice(0, 10)}.csv`; a.click();

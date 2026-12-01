@@ -66,6 +66,25 @@
   .row .sp{flex:1}
   .saved{font:12.5px var(--mono);color:var(--muted)}
   select{background:var(--panel);border:1.5px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font:14px var(--mono)}
+  /* clarifying questions chat */
+  .req{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:14px;align-items:start}
+  .chat{background:var(--panel);border:1.5px solid var(--border);border-radius:6px;display:flex;flex-direction:column;max-height:520px;min-height:300px}
+  .chat .ch{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;gap:8px}
+  .chat .ch b{font-size:14px} .chat .ch small{margin-left:auto;font:12px var(--mono);color:var(--muted)}
+  .chat .log{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .chat .empty{color:var(--muted);font-size:13.5px;line-height:1.55}
+  .chat .empty i{display:block;font-style:normal;color:var(--text);margin-top:6px}
+  .bub{max-width:90%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bub.me{align-self:flex-end;background:var(--accent-soft);color:var(--text);border-bottom-right-radius:4px}
+  .bub.ai{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+  .bub.ai .note{display:block;margin-top:5px;font-size:12.5px}
+  .bub.ai .note button{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit}
+  .bub.ai.typing{color:var(--muted);font-style:italic}
+  .chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+  .chat input{flex:1;min-width:0;background:var(--bg);border:1.5px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--text);font:14px var(--sans)}
+  .chat input:focus{outline:none;border-color:var(--accent)}
+  .chat .cerr{color:var(--err);font-size:13px;padding:0 14px 8px}
+  @media (max-width:980px){ .req{grid-template-columns:minmax(0,1fr)} .chat{max-height:420px} }
   .twistq{background:var(--panel);border:1.5px solid var(--accent);border-radius:6px;padding:14px 16px}
   .twistq b{font:600 13px var(--mono);color:var(--accent);display:block;margin-bottom:6px}
 
@@ -317,6 +336,8 @@
            <textarea class="ed" id="ans" spellcheck="false">${esc(a.twist || s.template)}</textarea>`
         : `<div class="twistq"><b>Ready for the follow-up?</b>The interviewer will read your design and change a requirement, the way it happens in real interviews.</div>
            <div><button class="btn primary" data-act="twist" ${busy ? 'disabled' : ''}>${busy ? 'Thinking…' : 'Get the follow-up question'}</button></div>`;
+    } else if (s.id === 'requirements') {
+      editor = `<div class="req"><textarea class="ed" id="ans" spellcheck="false">${esc(a[s.id] || s.template)}</textarea>${chatHtml()}</div>`;
     } else {
       editor = `<textarea class="ed" id="ans" spellcheck="false">${esc(a[s.id] || s.template)}</textarea>`;
     }
@@ -333,6 +354,72 @@
       ${r ? reviewHtml(r) : ''}`;
     if (s.kind === 'diagram') { renderMermaid(); }
     if (s.id === 'code') { mountMonaco(); }
+  }
+
+  /* ---------- Ask the interviewer (clarifying questions) ---------- */
+  const CHAT_MAX = 20;
+  let asking = false;
+  const EXAMPLES = { lld: ['Which vehicle types do we support?', 'Do we need to handle payments?'], hld: ['How many daily active users should I plan for?', 'Is it read-heavy or write-heavy?'] };
+  function chatLog() {
+    const c = attempt.chat || [];
+    if (!c.length) {
+      const ex = EXAMPLES[attempt.problem.track] || EXAMPLES.lld;
+      return `<div class="empty">Ask what you'd ask a real interviewer before designing. They'll answer the way an interviewer would, and pick sensible assumptions.<i>Try: "${esc(ex[0])}"</i><i>or "${esc(ex[1])}"</i></div>`;
+    }
+    return c.map((m, i) => `<div class="bub me">${esc(m.q)}</div><div class="bub ai">${esc(m.a)}${m.kind === 'answered' ? `<span class="note"><button type="button" data-note="${i}">Add to my notes</button></span>` : ''}</div>`).join('')
+      + (asking ? '<div class="bub ai typing">Interviewer is typing…</div>' : '');
+  }
+  function chatHtml() {
+    const n = (attempt.chat || []).length;
+    return `<section class="chat" aria-label="Ask the interviewer"><div class="ch"><b>Ask the interviewer</b><small id="chat-n">${n}/${CHAT_MAX}</small></div>
+      <div class="log" id="chat-log" aria-live="polite">${chatLog()}</div><div class="cerr" id="chat-err"></div>
+      <form id="chat-f"><input id="chat-q" maxlength="500" placeholder="Ask a clarifying question" autocomplete="off" ${n >= CHAT_MAX ? 'disabled' : ''}><button class="btn primary sm" ${asking || n >= CHAT_MAX ? 'disabled' : ''}>Ask</button></form></section>`;
+  }
+  function drawChat() {
+    const log = document.getElementById('chat-log'); if (!log) return;
+    log.innerHTML = chatLog(); log.scrollTop = log.scrollHeight;
+    const n = (attempt.chat || []).length;
+    document.getElementById('chat-n').textContent = `${n}/${CHAT_MAX}`;
+    const f = document.getElementById('chat-f');
+    f.querySelector('button').disabled = asking || n >= CHAT_MAX; f.querySelector('input').disabled = n >= CHAT_MAX;
+  }
+  async function ask(q) {
+    if (asking || !q.trim()) return;
+    const err = document.getElementById('chat-err'); err.textContent = '';
+    asking = true; attempt.chat = [...(attempt.chat || []), { q, a: '', pending: true }];
+    drawChatPending(); // show the question straight away
+    try {
+      const r = await YTB.api(`/api/practice/attempts/${attempt.id}/ask`, { method: 'POST', body: { question: q } });
+      attempt.chat = r.chat;
+      YTB.track('mock-question');
+    } catch (e) {
+      attempt.chat = attempt.chat.filter((m) => !m.pending);
+      document.getElementById('chat-q').value = q; err.textContent = e.message;
+    } finally { asking = false; drawChat(); document.getElementById('chat-q')?.focus(); }
+  }
+  function drawChatPending() {
+    const log = document.getElementById('chat-log'), c = attempt.chat;
+    log.innerHTML = c.filter((m) => !m.pending).map((m) => `<div class="bub me">${esc(m.q)}</div><div class="bub ai">${esc(m.a)}</div>`).join('')
+      + `<div class="bub me">${esc(c[c.length - 1].q)}</div><div class="bub ai typing">Interviewer is typing…</div>`;
+    log.scrollTop = log.scrollHeight;
+    document.getElementById('chat-f').querySelector('button').disabled = true;
+  }
+  // "Add to my notes": put the Q and A under "Clarifying questions:" in the answer box
+  function addNote(i) {
+    const m = attempt.chat[i], ta = document.getElementById('ans'); if (!m || !ta) return;
+    const line = `- ${m.q.replace(/\s+/g, ' ').trim()} → ${m.a.replace(/\s+/g, ' ').trim()}`;
+    let v = ta.value;
+    if (v.includes(line)) return;
+    const h = v.indexOf('Clarifying questions:');
+    if (h === -1) v = `Clarifying questions:\n${line}\n\n` + v;
+    else {
+      const start = h + 'Clarifying questions:'.length, rest = v.slice(start), blank = rest.match(/\n- *\n/);
+      const end = rest.search(/\n\n[^\n]/);
+      if (blank && (end === -1 || blank.index < end)) v = v.slice(0, start) + rest.slice(0, blank.index) + '\n' + line + '\n' + rest.slice(blank.index + blank[0].length);
+      else { const at = end === -1 ? v.length : start + end; v = v.slice(0, at) + '\n' + line + v.slice(at); }
+    }
+    ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true }));
+    const b = document.querySelector(`[data-note="${i}"]`); if (b) { b.textContent = 'Added'; b.disabled = true; }
   }
 
   function reviewHtml(r) {
@@ -443,7 +530,12 @@
     if (e.key === 'Tab' && e.target.matches('textarea.ed')) { e.preventDefault(); document.execCommand('insertText', false, '  '); }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches('textarea.ed')) { e.preventDefault(); submitReview(); }
   });
+  root.addEventListener('submit', (e) => {
+    if (e.target.id !== 'chat-f') return;
+    e.preventDefault(); const inp = document.getElementById('chat-q'), q = inp.value.trim(); if (!q) return; inp.value = ''; ask(q);
+  });
   root.addEventListener('click', async (e) => {
+    const nb = e.target.closest('[data-note]'); if (nb) return addNote(+nb.dataset.note);
     const go = e.target.closest('[data-go]');
     if (go && !go.disabled) { collect(); if (saveTimer) saveNow(); disposeEditor(); cur = +go.dataset.go; view = 'step'; render(); window.scrollTo(0, 0); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
