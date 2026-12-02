@@ -113,7 +113,8 @@
 
 <main class="page">
   <div class="ph"><div><h1 id="title"></h1><p id="intro"></p></div></div>
-  <div class="pl">
+  <div id="ov" hidden></div>
+  <div class="pl" id="pl">
     <nav class="panel plist" id="plist" aria-label="Topics"></nav>
     <section class="panel view" aria-live="polite">
       <div class="vh">
@@ -289,10 +290,38 @@
   });
   $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (overviewOn || e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
   });
-  YTB.access().then((a) => { acc = a || acc; show(idx); });
+  // no chapter in the link: the Low level design overview, every chapter as a card
+  const BLURB = {
+    oop: 'Classes, the four pillars, interfaces vs abstract classes, and how objects relate.',
+    principles: 'SOLID, DRY, KISS, YAGNI and the Law of Demeter, with before and after code.',
+    patterns: 'All 23 Gang of Four patterns as interactive class diagrams with runnable code.',
+    concurrency: 'Threads, locks, atomics, deadlocks and the patterns that keep shared data safe.',
+  };
+  let overviewOn = false;
+  function drawOverview() {
+    overviewOn = true;
+    $('pl').hidden = true; $('ov').hidden = false;
+    $('title').textContent = 'Low level design';
+    $('intro').textContent = 'Everything you need for LLD rounds: OOP, design principles, all 23 design patterns and concurrency, then practise with mock interviews.';
+    document.title = 'Low level design notes — YourTechBuddy';
+    const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it, i) => ({ c, it, i, k: c.key + ':' + it.key })));
+    const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
+    const li = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
+    const next = flat.slice(li + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
+    $('ov').innerHTML = YTB.overview({
+      chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
+      cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
+      extra: [{ title: 'Mock interviews', blurb: 'Design a real system step by step with an AI interviewer: requirements, entities, class diagram, code and a twist.', href: '../practice/?track=lld' }],
+    });
+  }
+  YTB.access().then((a) => {
+    acc = a || acc;
+    if (!q.get('t') && !q.get('p')) return drawOverview();
+    show(idx);
+  });
 </script>
 </body>
 </html>

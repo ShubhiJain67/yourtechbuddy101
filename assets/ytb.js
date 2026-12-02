@@ -287,6 +287,24 @@
     .theme-toggle{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
     .theme-toggle:hover{border-color:var(--accent)}
     .theme-toggle svg{width:17px;height:17px}`;
+  // section overview pages (DSA, Low level design): chapter cards with progress
+  css += `
+    .ov-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 20px;margin-bottom:18px}
+    .ov-top .ov-p{flex:1;min-width:220px}
+    .ov-top b{font-size:15px} .ov-top small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+    .ov-bar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin-top:10px;max-width:420px}
+    .ov-bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+    .ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+    .ov-card{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r,10px);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s}
+    .ov-card:hover{border-color:var(--accent)}
+    .ov-card .ov-h{display:flex;align-items:baseline;gap:10px} .ov-card .ov-h b{font-size:16px;flex:1} .ov-card .ov-h span{font:500 12.5px var(--mono);color:var(--muted)}
+    .ov-card p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)}
+    .ov-card ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 6px}
+    .ov-card li{font-size:12.5px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--text)}
+    .ov-card li.d{background:color-mix(in srgb,var(--ok) 16%,var(--panel));} .ov-card li.l{color:var(--muted)}
+    .ov-card .ov-f{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px;font-size:12.5px;color:var(--muted)}
+    .ov-card .ov-f .ov-bar{flex:1;margin:0;height:6px}
+    .ov-card.extra{border-style:dashed;background:var(--panel2)}`;
   // the ₹299 pass paywall, shared by courses, notes, company checklists and mock interviews
   css += `
     .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
@@ -384,16 +402,16 @@
     const kid = (href, label, on) => `<a class="sn-item sn-sub ${on ? 'on' : ''}" href="${ROOT}${href}">${label}</a>`;
     // Topic sections: each has its own learning resources and mock interviews. Add a topic here.
     const SECTIONS = [
-      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/?c=sorting', course: 'dsa', on: () => isOn('dsa/'),
+      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
         // chapters, like Low level design: each opens the notes with its videos inside
         kids: () => {
           const D = window.YTBDSA, cats = D ? D.cats : ['Sorting', 'Searching', 'Building blocks', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Bit manipulation', 'Math', 'Problems', 'Rate limiters'];
-          const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : chSlug(cats[0])) : '';
+          const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : '') : '';
           return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
         } },
-      { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/?t=oop', course: 'lld',
+      { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
         // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
-        kids: () => { const t = isOn('lld/') ? qs.get('t') || 'oop' : '';
+        kids: () => { const t = isOn('lld/') ? qs.get('t') || '' : '';
           return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
             + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
@@ -404,7 +422,7 @@
       const kids = `<span data-course-slot="${s.course}"></span>` + s.kids();
       const on = /class="[^"]*\bon\b/.test(kids) || courseOn(s.course) || (pr && trackParam === s.key) || (s.on && s.on());
       return `<div class="sn-sec ${secOpen[s.key] !== false ? 'open' : ''} ${on ? 'has-on' : ''}" data-sec="${s.key}">
-        <div class="sn-grp-row"><a class="sn-item sn-sec-a" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
+        <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
           <button class="sn-grp-tog" data-sec-toggle="${s.key}" aria-label="Show ${s.label}" aria-expanded="${secOpen[s.key] !== false}">${icon('chev')}</button></div>
         <div class="sn-kids">${kids}</div></div>`;
     };
@@ -593,7 +611,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, buyCourse, buyPass, access, paywall, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -650,6 +668,22 @@
   }
   /* pages that change chapter in place (DSA, LLD notes) move the sidebar highlight with this */
   function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
+  /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */
+  function overview({ chapters, cont, extra = [] }) {
+    const all = chapters.flatMap((c) => c.items), done = all.filter((x) => x.done).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
+    const locked = all.filter((x) => x.locked).length;
+    return `<section class="panel ov-top"><div class="ov-p"><b>${done ? `${done} of ${all.length} topics read` : `${all.length} topics in ${chapters.length} chapters`}</b>
+        <small>${locked ? `${all.length - locked} free to start · the rest in the Premium package` : 'Topics count as read when you mark them as read.'}</small>
+        <div class="ov-bar" title="${pct}% read"><i style="width:${pct}%"></i></div></div>
+        ${cont ? `<a class="btn primary" href="${cont.href}">${esc(cont.label)}</a>` : ''}</section>
+      <div class="ov-grid">${chapters.map((c) => {
+        const d = c.items.filter((x) => x.done).length, show = c.items.slice(0, 6);
+        return `<a class="ov-card" href="${c.href}"><div class="ov-h"><b>${esc(c.title)}</b><span>${d ? d + '/' : ''}${c.items.length}</span></div>
+          <p>${esc(c.blurb || '')}</p>
+          <ul>${show.map((x) => `<li class="${x.done ? 'd' : ''} ${x.locked ? 'l' : ''}">${x.done ? '✓ ' : x.locked ? '🔒 ' : ''}${esc(x.name)}</li>`).join('')}${c.items.length > show.length ? `<li class="l">+${c.items.length - show.length} more</li>` : ''}</ul>
+          <div class="ov-f"><div class="ov-bar"><i style="width:${c.items.length ? Math.round(d / c.items.length * 100) : 0}%"></i></div><span>${d === c.items.length && d ? 'Done' : d ? 'Continue' : 'Start'} →</span></div></a>`;
+      }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
+  }
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
   function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
 

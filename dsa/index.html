@@ -116,7 +116,8 @@
 
 <main class="page">
   <div class="ph"><div><h1 id="title">DSA</h1><p id="intro">The building blocks of DSA: searching, sorting, array patterns, recursion, trees, graphs, dynamic programming and more. Learn each pattern, see it run, then practise it.</p></div></div>
-  <div class="pl">
+  <div id="ov" hidden></div>
+  <div class="pl" id="pl">
     <nav class="panel plist" id="plist" aria-label="Topics"></nav>
     <section class="panel view" aria-live="polite">
       <div class="vh">
@@ -342,6 +343,7 @@
   $('prev').addEventListener('click', () => move(-1));
   $('next').addEventListener('click', () => move(1));
   document.addEventListener('keydown', (e) => {
+    if (!cur) return; // overview page
     if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || '') && e.key === ' ') return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') move(1); else if (e.key === 'ArrowLeft') move(-1);
@@ -349,8 +351,42 @@
   });
   // ?t=topic, or ?c=chapter for its first topic
   const qp = new URLSearchParams(location.search);
-  const start = D.get(qp.get('t')) ? qp.get('t') : (CH.find((c) => c.key === qp.get('c')) || CH[0]).items[0].key;
-  YTB.access().then((a) => { acc = a || acc; go(start); });
+  // no chapter or topic in the link: the DSA overview, every chapter as a card
+  const BLURB = {
+    'Sorting': 'Seven classic sorts, step by step, and when each one is the right choice.',
+    'Searching': 'Linear and binary search, bounds, and binary search on the answer.',
+    'Building blocks': 'Two pointers, sliding windows, prefix sums, Kadane, hashing, merge and partition.',
+    'Linked lists': 'Fast and slow pointers, and reversing in place.',
+    'Stacks & queues': 'Monotonic stacks and deques for next-greater and window max questions.',
+    'Recursion & backtracking': 'Thinking recursively, subsets, permutations and pruning a search.',
+    'Trees': 'DFS and BFS traversals, BSTs, and DFS that returns values.',
+    'Heaps': 'Priority queues, top K, and two heaps for running medians.',
+    'Graphs': 'BFS, DFS, topological sort, union-find, MSTs and shortest paths.',
+    'Greedy': 'Interval scheduling and merging intervals.',
+    'Dynamic programming': 'Memoization, tabulation, knapsack, LCS, LIS and grid DP.',
+    'Strings': 'KMP, rolling hashes and tries.',
+    'Bit manipulation': 'Masks, XOR tricks and bitmask subsets.',
+    'Math': 'GCD, the sieve of Eratosthenes and fast exponentiation.',
+    'Problems': 'Classic problems built from the patterns above.',
+    'Rate limiters': 'Five rate-limiting algorithms, simulated request by request.',
+  };
+  function drawOverview() {
+    $('pl').hidden = true; $('ov').hidden = false;
+    $('title').textContent = 'DSA';
+    document.title = 'DSA: patterns and algorithms — YourTechBuddy';
+    const r = read(), lastKey = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
+    const li = lastKey ? list.findIndex((t) => t.key === lastKey) : -1;
+    const next = list.slice(li + 1).find((t) => !r[t.key]) || list.find((t) => !r[t.key]);
+    $('ov').innerHTML = YTB.overview({
+      chapters: CH.map((c) => ({ title: c.title, blurb: BLURB[c.title], href: `?c=${c.key}`, items: c.items.map((t) => ({ name: t.name, done: !!r[t.key], locked: isLocked(t) })) })),
+      cont: next && { href: `?c=${chOf(next).key}&t=${next.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.name} →` },
+    });
+  }
+  YTB.access().then((a) => {
+    acc = a || acc;
+    if (!qp.get('t') && !qp.get('c')) return drawOverview();
+    go(D.get(qp.get('t')) ? qp.get('t') : (CH.find((c) => c.key === qp.get('c')) || CH[0]).items[0].key);
+  });
 </script>
 </body>
 </html>
