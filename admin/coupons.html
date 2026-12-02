@@ -52,28 +52,26 @@
   const { esc } = YTB, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
   const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
   const SITE = 'https://yourtechbuddy101.com';
-  let coupons = [], price = 199, courses = [];
+  let coupons = [], price = 299, courses = [];
   const fmt = (t) => t ? new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const off = (c) => c.percent_off ? `${c.percent_off}%` : `₹${c.amount_off / 100}`;
   const finalPrice = (c) => { const f = Math.round(c.percent_off ? price * (100 - c.percent_off) / 100 : price - c.amount_off / 100); return f > 0 && f < 1 ? 1 : Math.max(f, 0); }; // same rounding as checkout
-  const linkFor = (c) => `${SITE}/${c.course_slug ? 'courses/watch.html?c=' + c.course_slug + '&' : '?'}coupon=${c.code}`;
+  const linkFor = (c) => `${SITE}/?coupon=${c.code}`;
 
   function draw() {
     app.innerHTML = `<div class="head"><h1>Coupons</h1></div>
-      <section class="card"><h2>New coupon</h2><p class="sub">Give each influencer their own code, so you can see exactly who brings in sales. A 100% code unlocks the course for free (good for giving the influencer access).</p>
+      <section class="card"><h2>New coupon</h2><p class="sub">Give each influencer their own code, so you can see exactly who brings in sales. Every code applies to the ₹${price}/year pass, which unlocks the whole site. A 100% code gives the pass for free (good for giving the influencer access).</p>
         <form id="f"><div class="grid">
           <label><b>Code</b><input id="f-code" required maxlength="30" placeholder="RAHUL20" autocomplete="off"></label>
           <label><b>Discount</b><select id="f-kind"><option value="pct">% off</option><option value="amt">₹ off</option></select></label>
           <label><b id="f-vl">% off</b><input id="f-val" type="number" min="1" max="100" required placeholder="20"></label>
-          <label><b>Course</b><select id="f-course"><option value="">Any course</option>${courses.map((c) => `<option value="${esc(c.slug)}">${esc(c.title)}</option>`).join('')}</select></label>
           <label><b>Max uses</b><input id="f-max" type="number" min="1" placeholder="Unlimited"></label>
           <label><b>Expires on</b><input id="f-exp" type="date"></label>
           <label style="grid-column:1/-1"><b>Who is it for?</b><input id="f-note" maxlength="120" placeholder="e.g. Rahul (Instagram, @rahulcodes)"></label>
         </div>
         <div class="row"><button class="btn primary">Create coupon</button><span class="msg" id="f-msg"></span></div></form></section>
-      <div class="tw"><table><thead><tr><th>Code</th><th>Discount</th><th class="n">Price after</th><th>For</th><th>Course</th><th class="n">Uses</th><th class="n">Revenue</th><th>Expires</th><th>Link</th><th></th></tr></thead>
+      <div class="tw"><table><thead><tr><th>Code</th><th>Discount</th><th class="n">Price after</th><th>For</th><th class="n">Uses</th><th class="n">Revenue</th><th>Expires</th><th>Link</th><th></th></tr></thead>
         <tbody>${coupons.map((c) => `<tr class="${c.active ? '' : 'off'}"><td><code>${esc(c.code)}</code></td><td>${off(c)}</td><td class="n">₹${finalPrice(c)}</td><td>${esc(c.note)}</td>
-          <td>${esc(c.course_slug ? (courses.find((x) => x.slug === c.course_slug)?.title || c.course_slug) : 'Any')}</td>
           <td class="n">${c.used_count}${c.max_uses != null ? ' / ' + c.max_uses : ''}</td><td class="n">₹${(c.revenue / 100).toLocaleString('en-IN')}</td>
           <td>${c.expires_at ? fmt(c.expires_at) : 'Never'}</td>
           <td><button class="lnk" data-copy="${esc(linkFor(c))}">Copy link</button></td>
@@ -86,7 +84,7 @@
       const msg = $('f-msg'); msg.className = 'msg'; msg.textContent = 'Saving…';
       const pct = $('f-kind').value === 'pct', v = $('f-val').value;
       try {
-        const r = await YTB.api('/api/admin/coupons', { method: 'POST', body: { code: $('f-code').value, percent_off: pct ? v : 0, amount_off_inr: pct ? 0 : v, max_uses: $('f-max').value, expires: $('f-exp').value, course_slug: $('f-course').value, note: $('f-note').value } });
+        const r = await YTB.api('/api/admin/coupons', { method: 'POST', body: { code: $('f-code').value, percent_off: pct ? v : 0, amount_off_inr: pct ? 0 : v, max_uses: $('f-max').value, expires: $('f-exp').value, note: $('f-note').value } });
         coupons = r.coupons; draw(); $('f-msg').textContent = 'Coupon created.';
       } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
     };

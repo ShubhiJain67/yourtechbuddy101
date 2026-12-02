@@ -166,7 +166,7 @@
   <div class="live-row">
     <section class="panel explorer" aria-label="Design patterns">
       <div class="top">
-        <h3>Design patterns</h3><a class="more-all" id="dg-all" href="patterns/">All 23 →</a>
+        <h3>Design patterns</h3><a class="more-all" id="dg-all" href="lld/?t=patterns">All 23 →</a>
         <div class="tabs ptabs" role="tablist" aria-label="Choose a design pattern">
           <button role="tab" data-pat="strategy" aria-selected="true">Strategy</button>
           <button role="tab" data-pat="observer" aria-selected="false">Observer</button>
@@ -218,7 +218,7 @@
   const explorer = PX.mount({ svg: document.getElementById('dg'), info: document.getElementById('dg-info'), onShow: async (p) => {
     document.querySelectorAll('.ptabs [data-pat]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pat === p.key)));
     document.getElementById('dg-run').href = `playground/#lang=python&code=${PX.b64url(p.code)}`;
-    document.getElementById('dg-all').href = `patterns/?p=${p.key}`;
+    document.getElementById('dg-all').href = `lld/?t=patterns&p=${p.key}`;
     const w = document.getElementById('dg-watch'), v = await PX.videoFor(p);
     if (explorer.current !== p) return;
     w.hidden = !v; if (v) w.href = `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`;

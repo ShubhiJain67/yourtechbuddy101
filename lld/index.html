@@ -6,8 +6,8 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>All 23 design patterns, interactive — YourTechBuddy</title>
-<meta name="description" content="OOP fundamentals, SOLID design principles and concurrency for low level design, with runnable Java examples and practice questions.">
+<title>Low level design notes — YourTechBuddy</title>
+<meta name="description" content="OOP fundamentals, SOLID design principles, all 23 design patterns and concurrency for low level design, with runnable Java examples and practice questions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,28 +36,17 @@
   .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
-  /* "watch the video instead": big and hard to miss */
-  .vbanner{position:relative;margin-top:8px;display:flex;align-items:center;gap:18px;padding:14px;border-radius:var(--r);color:#fff;text-decoration:none;
-    background:linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#000));box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 30%,transparent);transition:box-shadow .15s,transform .15s}
-  .vbanner:hover{box-shadow:0 12px 30px color-mix(in srgb,var(--accent) 45%,transparent);transform:translateY(-2px)}
-  .vbanner .vtag{position:absolute;top:-10px;left:14px;padding:3px 10px;border-radius:99px;font:700 11px var(--sans);letter-spacing:.06em;background:#ffd23f;color:#3a2a00;box-shadow:0 2px 6px #0003}
-  .vbanner[hidden]{display:none}
-  .vthumb{position:relative;flex:none;width:176px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#111 center/cover no-repeat;display:grid;place-items:center}
-  .vthumb.locked{background:#ffffff22;font-size:34px;border:1px solid #ffffff44}
-  .vplay{width:48px;height:34px;border-radius:9px;background:#f00;position:relative;box-shadow:0 2px 8px #0005}
-  .vplay::after{content:"";position:absolute;left:19px;top:10px;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}
-  .vthumb.locked .vplay{display:none}
-  .vtxt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-  .vtxt small{font:600 12.5px var(--sans);color:#ffffffcc}
-  .vtxt b{font-size:18px;line-height:1.3}
-  .vtxt span{font-size:13.5px;color:#ffffffd9}
-  .vtxt .vprice{font:700 15px var(--sans);color:#fff}
-  .vgo{flex:none;pointer-events:none;background:#fff!important;color:var(--accent)!important;border-color:#fff!important;font-weight:700;box-shadow:0 2px 8px #0002}
-  @media (max-width:640px){
-    .vbanner{flex-wrap:wrap}
-    .vthumb{width:100%}
-    .vgo{width:100%;justify-content:center}
-  }
+  /* the lesson video plays right in the topic */
+  .vid{display:flex;flex-direction:column;gap:8px}
+  .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
+  .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
+  .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .vcap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+  .vcap a{color:var(--muted)}
+  .vlock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
+  .tbody{display:flex;flex-direction:column;gap:16px}
+  .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
   .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
   .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
   .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
@@ -84,6 +73,26 @@
   .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
   .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
   .kbdhint{font-size:12.5px;color:var(--faint)}
+  /* design patterns: interactive class diagram */
+  .chip{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--mono);margin-bottom:8px}
+  .chip[hidden]{display:none}
+  .pat{display:flex;flex-direction:column;gap:10px}
+  .pat[hidden]{display:none}
+  .dgwrap{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:14px;overflow-x:auto}
+  .dgwrap svg{display:block;width:100%;min-width:560px;height:auto}
+  .info{min-height:46px;padding:10px 14px;background:var(--panel2);border-radius:var(--r-sm);font-size:14.5px;line-height:1.5}
+  .info b{font:600 14px var(--mono);color:var(--accent)}
+  .info .tip{color:var(--muted);background:none;padding:0;display:inline}
+  .when{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.55}
+  .when b{flex:none;font-weight:600}
+  .when span{color:var(--muted)}
+  .pts b{font-family:var(--mono);font-weight:600;font-size:13.5px}
+  .self-out[hidden]{display:none}
+  .self-out span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
+  .java{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+  .java[hidden]{display:none}
+  .java b{font-weight:600}
   @media (max-width:900px){
     .pl{grid-template-columns:minmax(0,1fr)}
     .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
@@ -106,22 +115,26 @@
     <nav class="panel plist" id="plist" aria-label="Topics"></nav>
     <section class="panel view" aria-live="polite">
       <div class="vh">
-        <div><h2 id="name"></h2><p id="line"></p></div>
+        <div><span class="chip" id="cat" hidden></span><h2 id="name"></h2><p id="line"></p></div>
         <span class="sp"></span>
         <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
       </div>
-      <a class="vbanner" id="watch-row" href="../courses/" hidden><span class="vtag" id="watch-tag"></span>
-        <span class="vthumb" id="watch-thumb"><span class="vplay" aria-hidden="true"></span></span>
-        <span class="vtxt"><small id="watch-kicker">Prefer video?</small><b id="watch-title"></b><span id="watch-sub"></span></span>
-        <span class="btn primary lg vgo" id="watch"></span>
-      </a>
+      <div class="vid" id="vid" hidden></div>
+      <div class="lockbox" id="lockbox" hidden></div>
+      <div class="tbody" id="tbody">
+      <div class="pat" id="pat" hidden>
+        <div class="dgwrap"><svg id="dg" viewBox="0 0 620 340" role="img"></svg></div>
+        <div class="info" id="dg-info"></div>
+        <div class="when"><b>Use it when</b><span id="when"></span></div>
+      </div>
       <ul class="pts" id="pts"></ul>
       <details class="code" open><summary id="code-t"></summary><pre id="code"></pre></details>
-      <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a></div>
+      <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a><span class="java" id="java" hidden><b>Java on GitHub:</b><span id="java-links"></span></span></div>
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
-      <div class="self"><b>Practise it yourself</b><p id="practice"></p>
+      <div class="self"><b>Practise it yourself</b><p id="practice"></p><div class="self-out" id="self-out" hidden><span>Aim for output like</span><pre id="self-e"></pre></div>
         <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><a class="btn" href="../practice/?track=lld">Try a mock interview</a></div></div>
       <div class="markrow" id="markrow"></div>
+      </div>
       <span class="kbdhint">Tip: use ← and → to move between topics.</span>
     </section>
   </div>
@@ -132,13 +145,28 @@
 <script src="../assets/config.js"></script>
 <script src="../assets/ytb.js"></script>
 <script src="../assets/lldtopics.js"></script>
+<script src="../assets/patterns.js"></script>
+<script src="../assets/lldcode.js"></script>
 <script>
-  const T = YTBLLDTopics, $ = (id) => document.getElementById(id), esc = YTB.esc;
+  const T = YTBLLDTopics, PX = YTBPatterns, $ = (id) => document.getElementById(id), esc = YTB.esc;
   const q = new URLSearchParams(location.search);
-  let sec = T.get(q.get('t')) || T.sections[0];
+  // all 23 patterns as a chapter, grouped Creational → Structural → Behavioral
+  const PATTERNS = {
+    key: 'patterns', title: 'Design patterns', lesson: [],
+    intro: 'All 23 Gang of Four patterns. Hover a class in the diagram to see its role, then run the code.',
+    items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name))
+      .map((p) => ({ key: p.key, name: p.name, line: p.intent, pattern: p })),
+  };
+  // chapters in the same order as the LLD video course
+  const CHAPTERS = [T.get('oop'), T.get('principles'), PATTERNS, T.get('concurrency')];
+  const getCh = (k) => CHAPTERS.find((c) => c.key === k) || null;
+  let sec = getCh(q.get('t')) || CHAPTERS[0];
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
-  // chapters in the same order as the LLD video course; design patterns has its own page
-  const CHAPTERS = [T.get('oop'), T.get('principles'), { key: 'patterns', title: 'Design patterns', href: '../patterns/' }, T.get('concurrency')];
+  const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
+  // the first few topics of each chapter are free; the rest are part of the ₹299 pass
+  const FREE = 3;
+  let acc = { unlocked: false, admin: false };
+  const isLocked = (i) => !acc.unlocked && i >= FREE;
   const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
   const openCh = new Set([sec.key]);
   const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -157,65 +185,79 @@
       } catch {}
     }
     const t = (x) => x.toLowerCase();
+    if (it.pattern) return lessons.find((l) => YTB.match(l.title, PX.list, (x) => [x.name, ...(x.aliases || [])]) === it.pattern) || null;
     const own = t(it.name.replace(/\(.*?\)/g, '').trim());
     return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
   }
 
   function drawList() {
     const r = read();
-    const total = CHAPTERS.filter((c) => c.items).reduce((n, c) => n + c.items.length, 0);
-    const done = CHAPTERS.filter((c) => c.items).reduce((n, c) => n + c.items.filter((it) => r[c.key + ':' + it.key]).length, 0);
+    const total = CHAPTERS.reduce((n, c) => n + c.items.length, 0);
+    const done = CHAPTERS.reduce((n, c) => n + c.items.filter((it) => r[c.key + ':' + it.key]).length, 0);
     $('plist').innerHTML = `<div class="ph2"><b>Low level design notes</b><span>${done} of ${total} topics read</span></div>` + CHAPTERS.map((c) => {
-      if (!c.items) return `<div class="grp"><a class="sec ext" href="${c.href}"><span class="chev">↗</span><span class="st">${esc(c.title)}</span><span class="cnt">23</span></a></div>`;
       const nDone = c.items.filter((it) => r[c.key + ':' + it.key]).length, open = openCh.has(c.key);
       return `<div class="grp ${open ? 'open' : ''} ${c === sec ? 'has-cur' : ''}">
         <button class="sec" data-ch="${c.key}" aria-expanded="${open}"><span class="chev">▾</span><span class="st">${esc(c.title)}</span><span class="cnt">${nDone ? nDone + '/' : ''}${c.items.length}</span></button>
-        <div class="kids">${c.items.map((it, i) => `<button type="button" class="topic ${c === sec && i === idx ? 'current' : ''} ${r[c.key + ':' + it.key] ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${r[c.key + ':' + it.key] ? '✓' : i + 1}</span><span>${esc(it.name)}</span></button>`).join('')}</div></div>`;
+        <div class="kids">${c.items.map((it, i) => `<button type="button" class="topic ${c === sec && i === idx ? 'current' : ''} ${r[c.key + ':' + it.key] ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${r[c.key + ':' + it.key] ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Part of the pass">🔒</span>' : ''}</button>`).join('')}</div></div>`;
     }).join('');
   }
   async function show(i) {
     // past the last topic of a chapter, carry on into the next chapter (like the course)
-    const chs = CHAPTERS.filter((c) => c.items);
+    const chs = CHAPTERS;
     if (i >= sec.items.length || i < 0) {
       const ci = chs.indexOf(sec), next = chs[(ci + (i < 0 ? -1 : 1) + chs.length) % chs.length];
       sec = next; i = i < 0 ? sec.items.length - 1 : 0; openCh.add(sec.key);
     }
     idx = i; heading();
     const it = sec.items[idx];
+    const locked = isLocked(idx);
+    $('tbody').hidden = locked; $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `${it.name} is part of the pass`, text: `The first ${FREE} topics of every chapter are free. The pass unlocks every notes topic with its video, all 23 design patterns, the company checklists and unlimited mock interviews.` });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
-    $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
-    $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
-    $('run').href = `../playground/#lang=java&code=${b64(it.code.java)}`;
-    $('tip').textContent = it.tip; $('practice').textContent = it.practice;
-    const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
-    $('self-go').href = `../playground/#lang=java&code=${b64(starter)}`;
+    const p = it.pattern;
+    $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
+    if (p) {
+      // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
+      $('cat').textContent = p.cat;
+      board.show(p.key);
+      $('when').textContent = p.when;
+      $('pts').innerHTML = Object.values(p.boxes).map((b) => `<li><b>${esc(b.name)}</b> ${esc(b.info || '')}</li>`).join('');
+      $('code-t').textContent = `Python: the ${p.name} pattern in code`; $('code').textContent = p.code;
+      $('run').href = `../playground/#lang=python&code=${b64(p.code)}`;
+      $('tip').textContent = p.tip;
+      const s = PX.practiceFor(p);
+      $('practice').textContent = s ? `${s.title}: ${s.ask}` : `Use the ${p.name} pattern in a small example of your own.`;
+      $('self-out').hidden = !s; if (s) $('self-e').textContent = s.expect.join('\n');
+      $('self-go').href = `../playground/#lang=python&code=${b64(PX.practiceCode(p) || `# Practise the ${p.name} pattern\n`)}`;
+      window.LLDCode && LLDCode.forPattern(p).then((jv) => {
+        if (sec.items[idx] !== it || !jv) return;
+        $('java-links').innerHTML = jv.variants.map((x) => `<a class="btn sm" href="${LLDCode.github(x.path || jv.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(' ');
+        $('java').hidden = false;
+      }).catch(() => {});
+    } else {
+      $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
+      $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
+      $('run').href = `../playground/#lang=java&code=${b64(it.code.java)}`;
+      $('tip').textContent = it.tip; $('practice').textContent = it.practice; $('self-out').hidden = true;
+      const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
+      $('self-go').href = `../playground/#lang=java&code=${b64(starter)}`;
+    }
     document.title = `${it.name} — ${sec.title} — YourTechBuddy`;
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
     drawList();
-    $('watch-row').hidden = true;
+    $('vid').hidden = true; $('vid').innerHTML = '';
+    if (locked) return;
     const v = await lessonFor(it);
-    if (sec.items[idx] !== it) return;
-    $('watch-row').hidden = !v;
-    if (v) {
-      $('watch-row').href = v.url;
-      // what the lesson really is for this viewer: locked (sell it), in their course, admin preview, or a free preview
-      const price = `₹${YTB.priceText ? YTB.priceText().replace('₹', '') : 199}`;
-      const kind = v.locked ? 'locked' : v.owned ? 'owned' : v.admin ? (v.paid ? 'admin-paid' : 'free') : 'free';
-      const C = {
-        locked: ['FULL COURSE', 'Learn it faster on video', '🔓 Unlock the full course', `<span class="vprice">${price} for 1 year</span> · every lesson, quiz and code in ${esc(v.course)}`],
-        owned: ['IN YOUR COURSE', 'Prefer video?', '▶ Watch the video', `${esc(v.course)} · included with your course`],
-        'admin-paid': ['FULL COURSE', 'Admin view: locked for visitors', '▶ Watch the video', `Visitors see this as locked and are asked to pay ${price}. Change it with the 🔒 button in Courses admin.`],
-        free: ['FREE VIDEO', 'Prefer video?', '▶ Watch free', `${esc(v.course)} · free preview of the course`],
-      }[kind];
-      $('watch-tag').textContent = C[0]; $('watch-kicker').textContent = C[1]; $('watch').textContent = C[2];
-      $('watch-title').textContent = v.title; $('watch-sub').innerHTML = C[3];
-      const th = $('watch-thumb');
-      th.classList.toggle('locked', !v.id);
-      th.style.backgroundImage = v.id ? `url(https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg)` : '';
-      th.firstChild.nodeType === 3 && th.firstChild.remove();
-      if (!v.id) th.insertAdjacentText('afterbegin', '🔒');
+    if (sec.items[idx] !== it || !v) return;
+    // the lesson's video plays here, above the notes
+    if (v.id) {
+      $('vid').innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?rel=0" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+        <div class="vcap"><span>▶ ${esc(v.title)}</span><span>·</span><a href="${v.url}">Open in the ${esc(v.course)} course</a>${v.admin && v.paid ? '<span>· Admin view: visitors need the pass for this video</span>' : ''}</div>`;
+    } else {
+      $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the pass</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Unlock everything</button></div>`;
     }
+    $('vid').hidden = false;
   }
   // reading progress only changes when the reader says so
   const keyOf = () => sec.key + ':' + sec.items[idx].key;
@@ -237,7 +279,7 @@
     const ch = e.target.closest('[data-ch]');
     if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
     const b = e.target.closest('[data-i]'); if (!b) return;
-    sec = T.get(b.dataset.c) || sec; openCh.add(sec.key);
+    sec = getCh(b.dataset.c) || sec; openCh.add(sec.key);
     show(+b.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
@@ -245,7 +287,7 @@
     if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
   });
-  show(idx);
+  YTB.access().then((a) => { acc = a || acc; show(idx); });
 </script>
 </body>
 </html>

@@ -13,9 +13,9 @@ ALLOWED_ORIGINS = "https://yourtechbuddy101.com,https://www.yourtechbuddy101.com
 # Where resume review requests are emailed. With Resend's free plan and no domain set up, this must be the email you signed up to Resend with.
 RESUME_TO = "yourtechbuddy101@gmail.com"
 GOOGLE_CLIENT_ID = "191165526401-dd71tv54d0f1pn45ud2jtg22i2b35fvn.apps.googleusercontent.com"
-# Course payments (Razorpay). The Key ID is public; switch rzp_test_ → rzp_live_ to take real money.
+# Payments (Razorpay): one site-wide pass. The Key ID is public; switch rzp_test_ → rzp_live_ to take real money.
 RAZORPAY_KEY_ID = "rzp_live_U73LYqw0gZbJ2F"
-COURSE_PRICE_INR = "199"
+PASS_PRICE_INR = "299"
 COURSE_ACCESS_DAYS = "365"
 
 # Secrets (NOT in this file — set with `npx wrangler secret put NAME`):

@@ -293,7 +293,7 @@ async function verifyGoogleIdToken(token, clientId) {
 const LESSON_STATUSES = ['idea', 'scripted', 'shot', 'edited', 'published'];
 
 async function loadCourses(env, { slug = null, includeDrafts = false, admin = false, viewer = null } = {}) {
-  const owned = viewer ? await activeCourses(env, viewer) : {}; // slug -> expires_at
+  const pass = viewer ? await passExpiry(env, viewer) : 0; // one site-wide pass unlocks every course
   const where = [];
   const binds = [];
   if (slug) { where.push('slug = ?'); binds.push(slug); }
@@ -310,7 +310,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
   const firstSection = {}; // the first module of each course is free to everyone
   sections.forEach((s) => { if (!(s.course_id in firstSection)) firstSection[s.course_id] = s.id; });
   return courses.map((c) => {
-    const full = admin || !!viewer?.isAdmin || !!owned[c.slug];
+    const full = admin || !!viewer?.isAdmin || !!pass;
     return {
     id: c.id,
     slug: c.slug,
@@ -322,7 +322,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
     published: !!c.published,
     position: c.position,
     ...(admin ? { show_upcoming: !!c.show_upcoming } : {}),
-    access: { price: coursePrice(env), days: accessDays(env), unlocked: full, expires_at: owned[c.slug] || null, admin: !!viewer?.isAdmin },
+    access: { price: coursePrice(env), days: accessDays(env), unlocked: full, expires_at: pass || null, admin: !!viewer?.isAdmin },
     sections: sections
       .filter((s) => s.course_id === c.id)
       .map((s) => ({
@@ -749,7 +749,7 @@ async function practiceRoutes(req, env, path, m, url) {
       }
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
-        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${SharedTracks.get(tr).label} mock interview. Unlock unlimited mock interviews (one of each type a day) with any course: ₹${coursePrice(env)} for a year.`);
+        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${SharedTracks.get(tr).label} mock interview. Unlock unlimited mock interviews (one of each type a day) with the YourTechBuddy pass: ₹${coursePrice(env)} for a year, everything on the site.`);
       }
       if (!user.isAdmin && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've already started today's ${SharedTracks.get(tr).label} interview. You get one interview of each type a day; a new one unlocks at 5:30 AM IST. You can keep working on the one you started.`);
@@ -1081,7 +1081,15 @@ Rules:
 }
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
-const coursePrice = (env) => Number(env.COURSE_PRICE_INR) || 199;
+// One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 299;
+const PASS = 'pass'; // purchases.course_slug for a site-wide pass
+async function passExpiry(env, user) {
+  if (!user) return 0;
+  try {
+    return (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND status = 'paid' AND expires_at > ?").bind(user.id, now()).first())?.exp || 0;
+  } catch { return 0; } // purchases table not created yet (migration not applied)
+}
 const accessDays = (env) => Number(env.COURSE_ACCESS_DAYS) || 365;
 const RZP = (env) => (env.RAZORPAY_API || 'https://api.razorpay.com/v1'); // RAZORPAY_API only for local testing
 async function activeCourses(env, user) {
@@ -1107,7 +1115,7 @@ async function markPaid(env, orderId, paymentId) {
   if (p.status === 'paid') return p; // already confirmed (browser and webhook can both arrive)
   const t = now();
   // a renewal bought before the old year ends adds a year on top of what's left
-  const cur = (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND course_slug = ? AND status = 'paid'").bind(p.user_id, p.course_slug).first())?.exp || 0;
+  const cur = (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND status = 'paid'").bind(p.user_id).first())?.exp || 0;
   const expires = Math.max(t, cur) + accessDays(env) * 86400;
   const done = await env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
     .bind(str(paymentId, 60), t, expires, p.id).first();
@@ -1128,7 +1136,6 @@ async function quote(env, slug, couponIn) {
   if (!c || !c.active) return bad(`${code} is not a valid coupon code.`);
   if (c.expires_at && c.expires_at < now()) return bad(`${code} has expired.`);
   if (c.max_uses != null && c.used_count >= c.max_uses) return bad(`${code} has been used up.`);
-  if (c.course_slug && c.course_slug !== slug) return bad(`${code} doesn't apply to this course.`);
   let discount = c.percent_off ? Math.round(price * Math.min(100, c.percent_off) / 100) : Math.min(price, c.amount_off || 0);
   let final = Math.round((price - discount) / 100) * 100; // whole rupees: 20% off ₹199 is ₹159, not ₹159.20
   discount = price - final;
@@ -1151,7 +1158,7 @@ async function saveCoupon(env, b) {
   const max = b.max_uses === '' || b.max_uses == null ? null : Math.max(1, Math.round(Number(b.max_uses)));
   const exp = b.expires ? Math.floor(new Date(b.expires + 'T23:59:59+05:30').getTime() / 1000) : null;
   if (exp && !Number.isFinite(exp)) throw httpError(400, 'Expiry date is not valid');
-  const course = str(b.course_slug, 60) || null;
+  const course = null; // coupons apply to the site-wide pass
   try {
     await env.DB.prepare('INSERT INTO coupons (code, percent_off, amount_off, max_uses, expires_at, course_slug, note, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)')
       .bind(code, pct, amt, max, exp, course, str(b.note, 120), now()).run();
@@ -1166,16 +1173,15 @@ async function payRoutes(req, env, path, m) {
     // price for a course with an optional coupon, shown before paying
     await requireUser(req, env);
     const b = await readJSON(req);
-    return json(await quote(env, str(b.course, 60), b.coupon));
+    return json(await quote(env, PASS, b.coupon));
   }
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
     const b = await readJSON(req);
-    const course = await env.DB.prepare('SELECT slug, title FROM courses WHERE slug = ? AND published = 1').bind(str(b.course, 60)).first();
-    if (!course) throw httpError(404, 'Course not found');
-    const owned = await activeCourses(env, user);
-    if (owned[course.slug] && owned[course.slug] - now() > 30 * 86400) throw httpError(409, `You already have ${course.title} until ${new Date(owned[course.slug] * 1000).toDateString()}.`);
-    const q = await quote(env, course.slug, b.coupon);
+    const course = { slug: PASS, title: 'YourTechBuddy pass' }; // one pass unlocks the whole site
+    const has = await passExpiry(env, user);
+    if (has && has - now() > 30 * 86400) throw httpError(409, `You already have full access until ${new Date(has * 1000).toDateString()}.`);
+    const q = await quote(env, PASS, b.coupon);
     if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
     if (q.final === 0) {
       // 100% off: no payment needed, unlock straight away
@@ -1229,14 +1235,15 @@ async function payRoutes(req, env, path, m) {
   }
   if (path === '/api/pay/access' && m === 'GET') {
     const user = await requireUser(req, env);
-    return json({ courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user) });
+    const pass = user.isAdmin ? null : await passExpiry(env, user);
+    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user) });
   }
   return null;
 }
-// mock interviews: one free of each type, then unlocked by any active course purchase
+// mock interviews: one free of each type, then unlocked by the pass
 async function mockAccess(env, user) {
   const out = {};
-  const paid = user.isAdmin || Object.keys(await activeCourses(env, user)).length > 0;
+  const paid = user.isAdmin || !!(await passExpiry(env, user));
   for (const tr of Object.keys(TRACKS)) {
     const s = (await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE user_id = ? AND day LIKE ?").bind(user.id, `start:${tr}:%`).first()).n;
     const a = (await env.DB.prepare("SELECT COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND COALESCE(p.track, 'lld') = ?").bind(user.id, tr).first()).n;

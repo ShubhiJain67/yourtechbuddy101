@@ -287,6 +287,18 @@
     .theme-toggle{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
     .theme-toggle:hover{border-color:var(--accent)}
     .theme-toggle svg{width:17px;height:17px}`;
+  // the ₹299 pass paywall, shared by courses, notes, company checklists and mock interviews
+  css += `
+    .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
+    .pw h3{margin:0;font-size:20px} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--text)}
+    .pw ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:14px;color:var(--muted)}
+    .pw ul li::before{content:"✓ ";color:var(--ok)}
+    .pw .pw-price{font:700 30px var(--sans)} .pw .pw-price small{font-size:14px;font-weight:500;color:var(--muted)}
+    .pw .pw-cpn{display:flex;flex-direction:column;align-items:center;gap:6px}
+    .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}
+    .pw .pw-link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+    .pw .fine{font-size:12.5px;color:var(--muted)} .pw .fine a{color:inherit}
+    .pw .pw-msg:empty{display:none}`;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
@@ -372,11 +384,11 @@
     const SECTIONS = [
       { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
         kids: () => kid('dsa/', 'Algorithms', isOn('dsa/')) },
-      { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'courses/watch.html?c=lld', course: 'lld',
+      { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/?t=oop', course: 'lld',
         // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
         kids: () => { const t = isOn('lld/') ? qs.get('t') || 'oop' : '';
           return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
-            + kid('patterns/', 'Design patterns', isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
+            + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
         kids: () => sub('hld', 'Mock interviews') },
     ];
@@ -444,6 +456,7 @@
     // a topic's video course shows up under it as soon as the course exists
     getCourses().then((cs) => cs.forEach((c) => {
       const slot = sn.querySelector(`[data-course-slot="${c.slug}"]`); if (!slot) return;
+      if (c.slug === 'lld') { slot.remove(); return; } // LLD videos play inside each notes topic, so no separate link
       slot.outerHTML = kid(`courses/watch.html?c=${encodeURIComponent(c.slug)}`, 'Video course', courseOn(c.slug));
     })).catch(() => {});
   }
@@ -456,7 +469,7 @@
       { g: 'Pages', t: 'All courses', u: ROOT + 'courses/', ic: 'courses' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
       { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },
-      { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'patterns/', ic: 'pattern' },
+      { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'lld/?t=patterns', ic: 'pattern' },
       { g: 'Pages', t: 'Concurrency', u: ROOT + 'lld/?t=concurrency', ic: 'layers' },
       { g: 'Pages', t: 'DSA: sorting algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
@@ -472,7 +485,7 @@
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
-    (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}patterns/?p=${p.key}`, ic: 'pattern' }));
+    (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}lld/?t=patterns&p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
     (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} leadership principles`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
@@ -569,7 +582,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, buyCourse, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, buyCourse, buyPass, access, paywall, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -583,7 +596,7 @@
     g.id = 'ytb-gate'; g.className = 'page';
     g.innerHTML = `<div class="ytb-gate"><img src="${ROOT}assets/logo.png" alt="" width="56" height="56">
       <h1>Sign in to continue</h1>
-      <p>Courses, algorithms, design patterns, company checklists and mock interviews are free. Sign in with Google to open them.</p>
+      <p>Sign in with Google to open the courses, notes, algorithms, company checklists and mock interviews. Lots of it is free; one pass unlocks the rest.</p>
       <div id="ytb-gate-gsi"></div>
       <a class="ytb-gate-home" href="${ROOT}">See what's inside first</a></div>`;
     const header = document.querySelector('body > header');
@@ -593,14 +606,15 @@
       g.querySelector('#ytb-gate-gsi').textContent = 'Google sign-in could not load. Check your connection and reload the page.';
     });
   }
-  /* ---------------- Buying a course (Razorpay Checkout) ----------------
-     Opens Razorpay's own payment window. The API creates the order and checks Razorpay's signature,
-     so a purchase can't be faked from the browser. Resolves true once the course is unlocked. */
-  async function buyCourse(slug, coupon) {
-    if (!session) { alertBox('Sign in first, then unlock the course.'); return false; }
+  /* ---------------- Buying the pass (Razorpay Checkout) ----------------
+     One ₹299 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
+     order and checks Razorpay's signature, so a purchase can't be faked from the browser. Resolves true once unlocked. */
+  async function buyPass(coupon) {
+    const slug = 'pass';
+    if (!session) { alertBox('Sign in first, then unlock everything.'); return false; }
     const code = coupon === undefined ? LS.get('ytb:coupon', '') : coupon;
-    const o = await api('/api/pay/order', { method: 'POST', body: { course: slug, coupon: code || '' } });
-    if (o.free) { track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
+    const o = await api('/api/pay/order', { method: 'POST', body: { coupon: code || '' } });
+    if (o.free) { accessP = null; track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
     await loadScript(CFG.razorpayCheckout || 'https://checkout.razorpay.com/v1/checkout.js');
     track('checkout-open', { course: slug });
     return new Promise((resolve, reject) => {
@@ -612,6 +626,7 @@
         handler: async (resp) => {
           try {
             await api('/api/pay/verify', { method: 'POST', body: resp });
+            accessP = null;
             track('purchase', { course: slug, coupon: o.coupon || '' });
             resolve(true);
           } catch (e) { reject(e); }
@@ -622,7 +637,62 @@
       rzp.open();
     });
   }
-  function priceText() { return `₹${CFG.coursePrice || 199}`; } // a function so it's ready before YTB is built
+  function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
+  function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
+
+  /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }. Cached per page. */
+  let accessP = null;
+  function access() {
+    if (!session || !apiOn) return Promise.resolve({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 });
+    if (!accessP) accessP = api('/api/pay/access').catch(() => ({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 }));
+    return accessP;
+  }
+
+  /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
+  const PERKS = ['Every video lesson', 'All LLD notes and patterns', 'Company checklists', 'Unlimited mock interviews'];
+  function paywall({ title = 'Unlock everything on YourTechBuddy', text = '' } = {}) {
+    const c = LS.get('ytb:coupon', '');
+    if (c) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), c)), 0);
+    return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      <ul>${PERKS.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <div class="pw-price">${priceText()} <small>for 1 year</small></div>
+      <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
+        <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
+        <span class="fine pw-cmsg"></span></div>
+      <button class="btn primary lg" data-pw-buy>Unlock everything</button>
+      <span class="fine">One payment, the whole site for a year. Secure payment by Razorpay (UPI, cards, netbanking). No refunds: <a href="${ROOT}refund.html">refund policy</a>.</span>
+      <span class="fine pw-msg"></span></div>`;
+  }
+  async function applyPwCoupon(box, code) {
+    const msg = box.querySelector('.pw-cmsg'), pr = box.querySelector('.pw-price');
+    const plain = `${priceText()} <small>for 1 year</small>`;
+    code = (code || '').trim().toUpperCase();
+    if (!code) { LS.del('ytb:coupon'); pr.innerHTML = plain; msg.textContent = ''; return; }
+    msg.textContent = 'Checking…';
+    try {
+      const q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
+      if (!q.coupon) { LS.del('ytb:coupon'); msg.textContent = q.message || 'That code is not valid.'; pr.innerHTML = plain; return; }
+      LS.set('ytb:coupon', q.coupon);
+      pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year</small>`;
+      msg.textContent = `✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`;
+    } catch (err) { msg.textContent = err.message; }
+  }
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('.pw-cpn form'); if (!f) return;
+    e.preventDefault(); applyPwCoupon(f.closest('.pw'), f.querySelector('input').value);
+  });
+  document.addEventListener('click', async (e) => {
+    const o = e.target.closest('[data-pw-cpn]');
+    if (o) { const f = o.parentNode.querySelector('form'); f.hidden = false; o.remove(); f.querySelector('input').focus(); return; }
+    const b = e.target.closest('[data-pw-buy]'); if (!b) return;
+    e.preventDefault();
+    const t = b.textContent, msg = b.closest('.pw')?.querySelector('.pw-msg');
+    b.disabled = true; b.textContent = 'Opening payment…';
+    try {
+      if (await buyPass()) { b.textContent = 'Unlocked! Loading…'; location.reload(); return; }
+    } catch (err) { if (msg) msg.textContent = err.message; else alertBox(err.message); }
+    b.disabled = false; b.textContent = t;
+  });
 
   /* Visitor stats with Umami (cookieless). Only counts the live domain, never localhost. */
   const statQ = [];

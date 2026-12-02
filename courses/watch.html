@@ -38,7 +38,7 @@
   .player-wrap > div, .player-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .placeholder{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:var(--panel)}
   .placeholder.show{display:flex}
-  .placeholder .pay{display:none;flex-direction:column;align-items:center;gap:12px;max-width:440px}
+  .placeholder .pay{display:none;flex-direction:column;align-items:stretch;gap:12px;max-width:540px;width:100%}
   .placeholder .soonbox{display:contents} .placeholder.paid .pay{display:flex} .placeholder.paid .soonbox{display:none}
   .placeholder .price{font:700 30px var(--mono)} .placeholder .price small{font:500 14px var(--sans);color:var(--muted)}
   .placeholder .fine{font-size:12.5px;color:var(--muted)}
@@ -267,7 +267,7 @@
   document.title = `${course.title} — YourTechBuddy`;
   $('course-title').textContent = course.title;
 
-  /* ---------- Paid access: first module free, the rest unlocks for a year ---------- */
+  /* ---------- Paid access: first module free, the rest unlocks with the site-wide pass ---------- */
   const A = course.access || null, hasLocked = lessons.some((l) => l.locked);
   const price = A ? `₹${A.price}` : YTB.priceText();
   const until = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -275,37 +275,12 @@
     const el = $('acc'); if (!el || !A) return;
     if (A.admin) el.innerHTML = '';
     else if (A.unlocked && A.expires_at) el.innerHTML = `<span>Full access until ${until(A.expires_at)}</span>`;
-    else if (hasLocked) el.innerHTML = `<span>First module free</span><button class="btn primary" data-buy>Unlock all · ${price}</button>`;
+    else if (hasLocked) el.innerHTML = `<span>First module free</span><button class="btn primary" data-buy>Unlock everything · ${price}/year</button>`;
     else el.innerHTML = '';
   }
   function drawPay() {
-    setTimeout(() => { if (YTB.coupon() && $('cpn-in')) applyCoupon(YTB.coupon()); }, 0); // a code from an influencer link shows its price straight away
-    $('pay').innerHTML = `<h3>🔒 Part of the full course</h3>
-      <p>The first module is free. Unlock every lesson, module quiz and lesson code in ${esc(course.title)}.</p>
-      <div class="price" id="pay-price">${price} <small>for 1 year</small></div>
-      <div class="cpn" id="cpn">${YTB.coupon() ? '' : '<button type="button" class="linkbtn" data-cpn-open>Have a coupon code?</button>'}
-        <form id="cpn-f" ${YTB.coupon() ? '' : 'hidden'}><input id="cpn-in" maxlength="30" placeholder="Coupon code" value="${esc(YTB.coupon())}" autocomplete="off"><button class="btn sm">Apply</button></form>
-        <span id="cpn-msg" class="fine"></span></div>
-      <button class="btn primary lg" data-buy>Unlock the full course</button>
-      <span class="fine">Secure payment by Razorpay (UPI, cards, netbanking). Also unlocks unlimited mock interviews. No refunds: <a href="../refund.html">refund policy</a>.</span>
-      <span class="fine" id="pay-msg"></span>`;
+    $('pay').innerHTML = YTB.paywall({ title: 'Part of the YourTechBuddy pass', text: `The first module of ${course.title} is free. One pass unlocks every lesson, quiz and lesson code on the site, plus the notes, company checklists and mock interviews.` });
   }
-  /* coupon codes: check the price before paying; a valid code is remembered for checkout */
-  async function applyCoupon(code) {
-    const msg = $('cpn-msg'), pr = $('pay-price');
-    code = (code || '').trim().toUpperCase();
-    if (!code) { YTB.setCoupon(''); pr.innerHTML = `${price} <small>for 1 year</small>`; msg.textContent = ''; return; }
-    msg.textContent = 'Checking…';
-    try {
-      const q = await YTB.api('/api/pay/quote', { method: 'POST', body: { course: course.slug, coupon: code } });
-      if (!q.coupon) { YTB.setCoupon(''); msg.textContent = q.message || 'That code is not valid.'; pr.innerHTML = `${price} <small>for 1 year</small>`; return; }
-      YTB.setCoupon(q.coupon);
-      pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year</small>`;
-      msg.textContent = `✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`;
-    } catch (err) { msg.textContent = err.message; }
-  }
-  document.addEventListener('submit', (e) => { if (e.target.id === 'cpn-f') { e.preventDefault(); applyCoupon($('cpn-in').value); } });
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-cpn-open]')) { $('cpn-f').hidden = false; e.target.closest('[data-cpn-open]').remove(); $('cpn-in').focus(); } });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-buy]'); if (!b) return;
     e.preventDefault();
