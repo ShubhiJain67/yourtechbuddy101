@@ -24,6 +24,7 @@
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
   .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+  .topic .sv-mark{margin-left:auto;flex:none;font:600 10.5px var(--mono);color:var(--ok);padding:1px 6px;border:1px solid var(--ok);border-radius:99px;margin-top:2px}
   .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
@@ -40,12 +41,6 @@
   .when span{color:var(--muted)}
   .acts{display:flex;gap:8px;flex-wrap:wrap}
   .kbdhint{font-size:12.5px;color:var(--faint)}
-  .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
-  .self-h{display:flex;align-items:center;gap:10px}
-  .self h3{margin:0;font:600 18px/1.3 var(--sans)}
-  .self p{margin:0;line-height:1.55;max-width:70ch}
-  .self-out span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-  .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
   .vid{display:flex;flex-direction:column;gap:10px}
   .vid b{font-weight:600}
   .yt{position:relative;display:block;width:100%;max-width:720px;aspect-ratio:16/9;padding:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:#000;cursor:pointer}
@@ -164,14 +159,8 @@
       </details>
 
       <div class="acts" id="runrow" hidden><a class="btn primary" id="run" href="../playground/">▶ Run this code</a></div>
-      <div class="self" id="self">
-        <div class="self-h"><b>Practise it yourself</b></div>
-        <h3 id="self-t"></h3>
-        <p id="self-q"></p>
-        <div class="self-out"><span>Aim for output like</span><pre id="self-e"></pre></div>
-        <div class="acts"><a class="btn primary" id="self-go">Solve it in the playground</a></div>
-      </div>
-      <div class="lc" id="lc" hidden><div class="lc-h"><b>Practice questions</b><span>Free problems that use this pattern</span></div><ol id="lc-list"></ol></div>
+      <div id="solver" hidden></div>
+      <div class="lc" id="lc" hidden><div class="lc-h"><b>More practice on LeetCode</b><span>Free problems that use this pattern</span></div><ol id="lc-list"></ol></div>
       <p class="stuck" id="stuck"></p>
       <div class="markrow" id="markrow"></div>
       </div>
@@ -186,6 +175,8 @@
 <script src="../assets/ytb.js"></script>
 <script src="../assets/dsa.js"></script>
 <script src="../assets/codeview.js"></script>
+<script src="../assets/judge.js"></script>
+<script src="../assets/solver.js"></script>
 <script>
   const D = YTBDSA, esc = YTB.esc, $ = (id) => document.getElementById(id);
   const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
@@ -199,6 +190,7 @@
   let acc = { unlocked: false, admin: false };
   const isLocked = (t) => !acc.unlocked && chOf(t).items.indexOf(t) >= FREE;
   const READ = 'ytb:dsa-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
+  let solved = {}; // topics whose practice problem passed every test (saved to the learner's account)
 
   /* ---------- visualizer (shared player in assets/dsa.js) ---------- */
   const viz = D.player({ bars: $('bars'), note: $('vnote'), play: $('play'), step: $('stepb'), shuffle: $('shuffle'), speed: $('speed') });
@@ -277,12 +269,6 @@
     } catch { if (cur === t) $('codeview').innerHTML = `<p class="note">Couldn't load the code right now. <a href="${esc(url)}" target="_blank" rel="noopener">View it on GitHub ↗</a></p>`; }
   }
 
-  /* ---------- practise it yourself (Java, in the playground) ---------- */
-  function starter(t) {
-    const p = t.practice, wrap = (s) => s.match(/.{1,74}(\s|$)/g).map((l) => '// ' + l.trim()).join('\n');
-    return `// Practise: ${p.title}\n//\n${wrap(p.ask)}\n//\n// When you press Run, aim for output like:\n${p.expect.map((l) => '//   ' + l).join('\n')}\n\nimport java.util.*;\n\nclass Main {\n    // write your solution here\n\n    public static void main(String[] args) {\n        // try it out here\n    }\n}\n`;
-  }
-
   /* ---------- page ---------- */
   function show(key) {
     cur = list.find((t) => t.key === key) || list[0];
@@ -311,8 +297,7 @@
     drawVideo(t);
     $('lc').hidden = !(t.links && t.links.length);
     $('lc-list').innerHTML = (t.links || []).map((l) => `<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`).join('');
-    $('self-t').textContent = t.practice.title; $('self-q').textContent = t.practice.ask; $('self-e').textContent = t.practice.expect.join('\n');
-    $('self-go').href = `../playground/#lang=java&code=${YTB.b64url(starter(t))}`;
+    YTBSolver.mount($('solver'), t.key, { onSolved: (k) => { solved[k] = true; drawList(); } });
     const ms = YTB.sess('mock-dsa');
     $('stuck').innerHTML = ms ? `Stuck? <a href="${YTB.esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a DSA mock with me · ${YTB.inr(ms.price)} ↗</a>` : '';
     drawList(); drawCode(t);
@@ -320,8 +305,8 @@
   }
   function drawList() {
     const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
-    $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read</span></div><div class="kids">`
-      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`).join('') + '</div>';
+    $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read · ${ch.items.filter((t) => solved[t.key]).length} solved</span></div><div class="kids">`
+      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : solved[t.key] ? '<span class="sv-mark" title="Practice problem solved">solved</span>' : ''}</button>`).join('') + '</div>';
     const pl = $('plist'), c = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (c && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, c.offsetTop - pl.clientHeight / 2);
   }
@@ -398,6 +383,7 @@
     acc = a || acc;
     if (!qp.get('t') && !qp.get('c')) return drawOverview();
     go(D.get(qp.get('t')) ? qp.get('t') : (CH.find((c) => c.key === qp.get('c')) || CH[0]).items[0].key);
+    YTBSolver.solved().then((m) => { solved = m; if (cur && !isLocked(cur)) drawList(); });
   });
 </script>
 </body>
