@@ -217,7 +217,8 @@
             const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
             return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
           }).join('') + '</div>');
-      }).join('');
+      }).join('')
+      + `<a class="ch-row" href="../practice/?track=lld"><span>Mock interviews</span><small>AI-scored</small><i aria-hidden="true">›</i></a>`;
     const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
   }
@@ -329,6 +330,7 @@
     $('ov').innerHTML = YTB.overview({
       chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
       cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
+      extra: [{ title: 'Mock interviews', blurb: 'Put it to the test: design a real system step by step with an AI interviewer, from requirements to code and a twist.', href: '../practice/?track=lld' }],
     });
   }
   // drawn from the address; sidebar chapters and overview cards switch in place (YTB.inPage), no reload

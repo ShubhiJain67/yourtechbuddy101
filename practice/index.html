@@ -67,13 +67,6 @@
 
   /* chooser */
   .choose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-  .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-  .tool{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);text-decoration:none;color:var(--text);transition:border-color .12s}
-  .tool:hover{border-color:var(--accent)}
-  .tool .big{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
-  .tool .big svg{width:22px;height:22px}
-  .tool b{display:block;font-size:15px} .tool small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
-  @media (max-width:760px){ .tools{grid-template-columns:minmax(0,1fr)} }
   .round{padding:24px;gap:16px;text-align:left;border:1px solid var(--border);font:inherit;background:var(--panel);position:relative}
   .round .hd{display:flex;align-items:center;gap:14px}
   .round .big{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
@@ -117,21 +110,15 @@
 
 <main class="page">
   <section id="v-choose" hidden>
-    <div class="ph"><div><h1>Practice</h1><p>Take a design round scored step by step by an AI interviewer, or write and run code in the playground.</p></div></div>
+    <div class="ph"><div><h1>Mock interviews</h1><p>Practise a real interview round, one step at a time. An AI interviewer scores every step, points out what's missing and throws in a follow-up twist.</p></div></div>
 
-    <div class="sec-h"><h2>Mock interviews</h2></div>
     <div class="choose" id="rounds"></div>
 
-    <div class="sec-h"><h2>Tools</h2></div>
-    <div class="tools">
-      <a class="tool" href="../playground/"><span class="big" data-ic="code"></span><span><b>Playground</b><small>Write and run Java, Python, C++, Go and more in your browser</small></span></a>
-      <a class="tool" href="../resume/"><span class="big" data-ic="doc"></span><span><b>Resume review</b><small>Your top 3 fixes by email, free once a day</small></span></a>
-    </div>
     <div id="recent-all"></div>
   </section>
 
   <section id="v-list" hidden>
-    <div class="crumb"><a href="./" data-nav="choose">‹ Mock interviews</a><span>/</span><span id="crumb-t">LLD</span></div>
+    <div class="crumb" id="crumb"><a href="./" data-nav="choose">‹ Mock interviews</a><span>/</span><span id="crumb-t">LLD</span></div>
     <div class="ph">
       <div><h1 id="title">Mock interviews</h1><p id="sub"></p></div>
       <span class="sp"></span>
@@ -179,7 +166,7 @@
   function show() {
     $('v-choose').hidden = mode !== 'choose'; $('v-list').hidden = mode !== 'list';
     setSidebar();
-    if (mode === 'choose') { document.title = 'Practice — YourTechBuddy'; drawChoose(); }
+    if (mode === 'choose') { document.title = 'Mock interviews — YourTechBuddy'; drawChoose(); }
     else { drawHead(); drawRows(); }
   }
   function go(m, t) {
@@ -207,7 +194,6 @@
     e.preventDefault(); go(n.dataset.nav, n.dataset.t);
   });
 
-  document.querySelectorAll('#v-choose [data-ic]').forEach((el) => (el.innerHTML = YTB.icon(el.dataset.ic)));
   function drawChoose() {
     $('rounds').innerHTML = YTBTracks.KEYS.map((t) => {
       const M = TRACK_META[t], T = TRACKS[t];
@@ -249,8 +235,8 @@
   function drawHead() {
     const T = TRACKS[track];
     $('track').innerHTML = YTBTracks.KEYS.map((k) => `<button role="tab" data-track="${k}">${esc(YTBTracks.get(k).label)} · ${esc(YTBTracks.get(k).tag.split(' · ')[1] || '')}</button>`).join('');
-    $('crumb-t').textContent = track.toUpperCase();
     $('title').textContent = T.title; $('sub').textContent = T.sub;
+    $('crumb').innerHTML = track === 'lld' ? '<a href="../lld/">‹ Low level design</a><span>/</span><span>Mock interviews</span>' : '<span>System design</span><span>/</span><span>Mock interviews</span>';
     document.title = `${T.title} — YourTechBuddy`;
     $('track').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.track === track)));
     $('flow').innerHTML = `<b>${T.steps.length} steps:</b> ${T.steps.map(esc).join(' → ')}`;

@@ -265,6 +265,8 @@
           <div class="ytb-who"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>
           <a href="${ROOT}me/">📚 My learning</a>
           <a href="${ROOT}practice/">🧪 Mock interviews</a>
+          <a href="${ROOT}playground/">⌨️ Playground</a>
+          <a href="${ROOT}resume/">📄 Resume review</a>
           ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/coupons.html">🏷 Coupons</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
           <button data-signout>Sign out</button>
         </div>
@@ -404,18 +406,17 @@
     const header = document.querySelector('body > header');
     if (!header || document.body.dataset.shell === 'off') return;
     const admin = !!(session && session.user && session.user.isAdmin);
-    // A top bar, like a product site: four places to go, search, Premium and your account.
-    // Learn = the notes (DSA, LLD); Practice = mock interviews, playground, resume review.
-    const practiceOn = isOn('practice/') || isOn('playground/') || isOn('resume/');
+    // A top bar organised by topic: each topic holds its notes, videos and mock interviews together.
     const NAV = [
-      ['learn/', 'Learn', isOn('learn/') || ((isOn('dsa/') || isOn('lld/') || isOn('courses/')) && !practiceOn)],
-      ['practice/', 'Practice', practiceOn],
+      ['dsa/', 'DSA', isOn('dsa/')],
+      ['lld/', 'Low level design', isOn('lld/') || (isOn('practice/') && trackParam === 'lld')],
+      ['practice/?track=hld', 'System design', isOn('practice/') && trackParam === 'hld'],
       ['companies/', 'Companies', isOn('companies/')],
       ['pricing/', 'Pricing', isOn('pricing/')],
     ];
     const link = ([path, label, on]) => `<a class="${on ? 'on' : ''}" href="${ROOT}${path}"${on ? ' aria-current="page"' : ''}>${label}</a>`;
     const more = [
-      session ? ['me/', 'My learning'] : null, ['playground/', 'Playground'], ['resume/', 'Resume review'], ['feedback/', 'Send feedback'],
+      session ? ['me/', 'My learning'] : null, ['practice/', 'Mock interviews'], ['playground/', 'Playground'], ['resume/', 'Resume review'], ['feedback/', 'Send feedback'],
     ].filter(Boolean);
     const tb = document.createElement('div');
     tb.className = 'tb';
@@ -435,7 +436,7 @@
     // the same footer on every page (full-screen tools opt out with <body data-footer="off">)
     let foot = document.querySelector('body > footer');
     if (!foot && document.body.dataset.footer !== 'off') { foot = document.createElement('footer'); const sc = document.querySelector('body > script'); sc ? document.body.insertBefore(foot, sc) : document.body.appendChild(foot); }
-    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}feedback/">Feedback</a>`;
+    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}playground/">Playground</a> · <a href="${ROOT}resume/">Resume review</a> · <a href="${ROOT}feedback/">Feedback</a>`;
     const auth = document.getElementById('auth');
     const slot = tb.querySelector('.tb-slot');
     if (auth) slot.appendChild(auth);
@@ -483,8 +484,6 @@
     if (cmdkItems) return cmdkItems;
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
-      { g: 'Pages', t: 'Learn', s: 'DSA, low level design, company guides', u: ROOT + 'learn/', ic: 'layers' },
-      { g: 'Pages', t: 'Practice', s: 'Mock interviews, playground, resume review', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'Pricing', s: 'Free vs the Premium package', u: ROOT + 'pricing/', ic: 'tag' },
       { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
