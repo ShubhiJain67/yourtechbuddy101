@@ -166,6 +166,278 @@
       when: "Large-scale limiting (Cloudflare-style): almost as smooth as the log with O(1) memory. The estimate assumes the previous window\u2019s requests were evenly spread.",
       cx: { time: 'O(1)', space: 'O(1): two counters', bursts: "Smoothed; small error from the estimate" }, java: "// Sliding window counter: keep only two counters, this window and the previous one.\n// Estimate the last WINDOW as previous * (part of it still inside) + current.\n// Nearly as smooth as the log, with O(1) memory. The estimate assumes the previous window was evenly spread.\nclass SlidingCounterLimiter {\n    private final int limit;\n    private final long windowMs;\n    private long currentStart = 0;\n    private int current, previous;\n\n    SlidingCounterLimiter(int limit, long windowMs) { this.limit = limit; this.windowMs = windowMs; }\n\n    synchronized boolean allow(long now) {\n        long start = now / windowMs * windowMs;\n        if (start != currentStart) {             // moved into a new window\n            previous = (start - currentStart == windowMs) ? current : 0; // older than one window: forget it\n            current = 0;\n            currentStart = start;\n        }\n        double overlap = 1.0 - (double) (now - start) / windowMs; // share of the previous window still in view\n        double estimate = previous * overlap + current;\n        if (estimate < limit) { current++; return true; }\n        return false;\n    }\n}\n\nclass Main {\n    public static void main(String[] args) {\n        double[] seconds = {0.5, 2, 3.5, 6.4, 6.8, 7.2, 7.6, 8, 8.4, 8.8, 9.2, 12, 13, 14, 14.5, 16.5, 17, 19, 21, 22, 22.5, 23};\n        SlidingCounterLimiter limiter = new SlidingCounterLimiter(4, 8000); // about 4 requests in any 8 s\n        int allowed = 0;\n        for (double s : seconds) {\n            boolean ok = limiter.allow(Math.round(s * 1000));\n            if (ok) allowed++;\n            System.out.println(s + (ok ? \" ok\" : \" REJECTED\"));\n        }\n        System.out.println(\"Allowed \" + allowed + \" of \" + seconds.length);\n    }\n}\n",
       practice: { title: "Sliding window counter", ask: "Limit 4 per 10 s. Requests at t = 1, 2, 3, 4 (window 0\u201310), then 13, 14, 15. Use previous \u00d7 overlap + current and allow while the estimate is under 4. Print true or false for each.", expect: ["true true true true true true false"] } },
+    /* ---------- Building blocks of everything: searching, array patterns, linked lists, stacks, recursion,
+       trees, heaps, more graphs, greedy, DP, strings, bits and math. Patterns and algorithms only, no problems. ---------- */
+    { key: "linear-search", name: "Linear Search", cat: "Searching", viz: "linear", videos: {}, code: null,
+      intent: "Check every element from left to right until you find the target or run out of elements.",
+      when: "Unsorted data, tiny arrays, or a one-off search where sorting first would cost more than it saves.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Find every index", ask: "Print every index where 7 appears in {4, 7, 1, 7, 9, 7}, then how many times it appears.", expect: ["indexes: [1, 3, 5]", "count: 3"] },
+      java: "public class Main {\n    // returns the first index of target, or -1\n    static int linearSearch(int[] a, int target) {\n        for (int i = 0; i < a.length; i++) {\n            if (a[i] == target) return i;\n        }\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        int[] a = {8, 3, 5, 1, 9, 2};\n        System.out.println(\"index of 9: \" + linearSearch(a, 9));\n        System.out.println(\"index of 4: \" + linearSearch(a, 4));\n    }\n}" },
+    { key: "binary-search", name: "Binary Search", cat: "Searching", viz: "binary", videos: {}, code: null,
+      intent: "On sorted data, look at the middle: if it is too small throw away the left half, if too big throw away the right half. Repeat.",
+      when: "Any sorted array or any yes/no question that flips once (false, false, true, true). It turns n steps into log n.",
+      cx: { time: "O(log n)", space: "O(1)" },
+      practice: { title: "Count the steps", ask: "Search for 37 in {2, 5, 8, 12, 16, 23, 37, 56, 72, 91} with binary search. Print the middle index you check at each step and the final index.", expect: ["checked: [4, 7, 5, 6]", "found at: 6"] },
+      java: "public class Main {\n    static int binarySearch(int[] a, int target) {\n        int lo = 0, hi = a.length - 1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;   // avoids int overflow of (lo + hi)\n            if (a[mid] == target) return mid;\n            if (a[mid] < target) lo = mid + 1;   // target is on the right\n            else hi = mid - 1;                   // target is on the left\n        }\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        int[] a = {1, 3, 5, 7, 9, 11, 13};\n        System.out.println(\"index of 11: \" + binarySearch(a, 11));\n        System.out.println(\"index of 4: \" + binarySearch(a, 4));\n    }\n}" },
+    { key: "lower-upper-bound", name: "Lower and Upper Bound", cat: "Searching", viz: "lowerBound", videos: {}, code: null,
+      intent: "Lower bound is the first index whose value is at least x; upper bound is the first index whose value is greater than x. Same binary search, one changed comparison.",
+      when: "Counting occurrences, finding where to insert, and \"first or last position\" questions on sorted data.",
+      cx: { time: "O(log n)", space: "O(1)" },
+      practice: { title: "Count with two bounds", ask: "In {1, 2, 2, 2, 3, 5, 5, 8} use lower and upper bound to print the first and last index of 2, and how many 5s there are.", expect: ["first 2: 1, last 2: 3", "count of 5: 2"] },
+      java: "public class Main {\n    // first index with a[i] >= x (a.length if none)\n    static int lowerBound(int[] a, int x) {\n        int lo = 0, hi = a.length;\n        while (lo < hi) {\n            int mid = (lo + hi) >>> 1;\n            if (a[mid] < x) lo = mid + 1; else hi = mid;\n        }\n        return lo;\n    }\n    // first index with a[i] > x\n    static int upperBound(int[] a, int x) {\n        int lo = 0, hi = a.length;\n        while (lo < hi) {\n            int mid = (lo + hi) >>> 1;\n            if (a[mid] <= x) lo = mid + 1; else hi = mid;\n        }\n        return lo;\n    }\n\n    public static void main(String[] args) {\n        int[] a = {1, 3, 3, 3, 6, 9};\n        System.out.println(\"lower bound of 3: \" + lowerBound(a, 3));\n        System.out.println(\"upper bound of 3: \" + upperBound(a, 3));\n        System.out.println(\"how many 3s: \" + (upperBound(a, 3) - lowerBound(a, 3)));\n        System.out.println(\"insert 5 at: \" + lowerBound(a, 5));\n    }\n}" },
+    { key: "binary-search-answer", name: "Binary Search on the Answer", cat: "Searching", viz: null, videos: {}, code: null,
+      intent: "When you can check \"is answer X good enough?\" and the checks flip once from no to yes, binary search over the possible answers instead of the array.",
+      when: "\"Minimum largest\", \"smallest speed\", \"least days\" style questions: shipping capacity, eating speed, splitting work fairly.",
+      cx: { time: "O(n log range)", space: "O(1)" },
+      practice: { title: "Smallest daily capacity", ask: "Packages {3, 2, 2, 4, 1, 4} must ship in order within 3 days. Binary search the smallest daily capacity that works.", expect: ["capacity: 6"] },
+      java: "public class Main {\n    // can all jobs be done by `workers` people if nobody does more than `limit` hours (jobs stay in order)?\n    static boolean fits(int[] hours, int workers, int limit) {\n        int used = 1, load = 0;\n        for (int h : hours) {\n            if (load + h > limit) { used++; load = 0; }\n            load += h;\n        }\n        return used <= workers;\n    }\n\n    public static void main(String[] args) {\n        int[] hours = {7, 2, 5, 10, 8};\n        int workers = 2;\n        int lo = 0, hi = 0;\n        for (int h : hours) { lo = Math.max(lo, h); hi += h; }   // the answer lies in [max job, sum of jobs]\n        while (lo < hi) {\n            int mid = (lo + hi) / 2;\n            if (fits(hours, workers, mid)) hi = mid;   // works: try smaller\n            else lo = mid + 1;                         // too small: go bigger\n        }\n        System.out.println(\"smallest max load: \" + lo);\n    }\n}" },
+    { key: "two-pointers", name: "Two Pointers", cat: "Building blocks", viz: "twoPointers", videos: {}, code: null,
+      intent: "Keep one index at each end (or two moving the same way) and move the one that brings you closer to the goal. Each step rules out a whole row of pairs.",
+      when: "Sorted arrays and pair or triplet sums, reversing, removing duplicates in place, and comparing from both ends.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Remove duplicates in place", ask: "Use a slow and a fast pointer to remove duplicates from the sorted array {1, 1, 2, 3, 3, 3, 4} in place. Print the new length and the first part.", expect: ["length: 4", "[1, 2, 3, 4]"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        // sorted array: is there a pair adding up to target?\n        int[] a = {1, 3, 4, 6, 8, 11};\n        int target = 10;\n        int left = 0, right = a.length - 1;\n        while (left < right) {\n            int sum = a[left] + a[right];\n            if (sum == target) {\n                System.out.println(\"pair: \" + a[left] + \" + \" + a[right]);\n                break;\n            }\n            if (sum < target) left++;   // need a bigger sum\n            else right--;               // need a smaller sum\n        }\n    }\n}" },
+    { key: "sliding-window-fixed", name: "Sliding Window (Fixed Size)", cat: "Building blocks", viz: "windowFixed", videos: {}, code: null,
+      intent: "For every block of k neighbours, add the element that enters on the right and subtract the one that leaves on the left, instead of re-adding all k.",
+      when: "\"Every subarray of size k\" questions: best average, maximum sum, counting something in each window.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Best average of 4", ask: "Find the largest average of any 4 neighbouring numbers in {1, 12, -5, -6, 50, 3}. Print it with two decimals.", expect: ["best average: 12.75"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int[] a = {2, 1, 5, 1, 3, 2};\n        int k = 3;\n        int window = 0;\n        for (int i = 0; i < k; i++) window += a[i];   // first window\n        int best = window;\n        for (int i = k; i < a.length; i++) {\n            window += a[i] - a[i - k];   // add the new one, drop the old one\n            best = Math.max(best, window);\n        }\n        System.out.println(\"max sum of \" + k + \": \" + best);\n    }\n}" },
+    { key: "sliding-window-variable", name: "Sliding Window (Variable Size)", cat: "Building blocks", viz: "windowVar", videos: {}, code: null,
+      intent: "Grow the window with the right pointer; while it breaks the rule, shrink it from the left. Both pointers only move forward.",
+      when: "\"Longest or shortest subarray or substring that...\" questions: at most k distinct, no repeats, sum at least S.",
+      cx: { time: "O(n)", space: "O(k)" },
+      practice: { title: "Longest without repeats", ask: "Find the length of the longest substring of \"abcabcbb\" with no repeated letter.", expect: ["length: 3"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        // shortest subarray with sum >= 7\n        int[] a = {2, 3, 1, 2, 4, 3};\n        int target = 7, left = 0, sum = 0, best = Integer.MAX_VALUE;\n        for (int right = 0; right < a.length; right++) {\n            sum += a[right];                 // grow\n            while (sum >= target) {          // valid: try to shrink\n                best = Math.min(best, right - left + 1);\n                sum -= a[left++];\n            }\n        }\n        System.out.println(\"shortest length: \" + best);\n    }\n}" },
+    { key: "prefix-sum", name: "Prefix Sum", cat: "Building blocks", viz: "prefix", videos: {}, code: null,
+      intent: "Store running totals once, then the sum of any range i..j is prefix[j + 1] - prefix[i], in constant time.",
+      when: "Many range-sum queries, \"subarray sums to k\" (with a hash map), and 2D versions for matrix regions.",
+      cx: { time: "O(n) build, O(1) per query", space: "O(n)" },
+      practice: { title: "Subarrays that sum to k", ask: "Count the subarrays of {1, 2, 3, -1, 1, 2} whose sum is 3, using prefix sums and a hash map.", expect: ["count: 4"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int[] a = {3, 1, 4, 1, 5, 9, 2};\n        int[] prefix = new int[a.length + 1];\n        for (int i = 0; i < a.length; i++) prefix[i + 1] = prefix[i] + a[i];\n\n        // sum of a[2..5] without looping again\n        int i = 2, j = 5;\n        System.out.println(\"sum of a[2..5]: \" + (prefix[j + 1] - prefix[i]));\n        System.out.println(\"sum of everything: \" + prefix[a.length]);\n    }\n}" },
+    { key: "kadane", name: "Kadane's Algorithm", cat: "Building blocks", viz: "kadane", videos: {}, code: null,
+      intent: "Walk once, keeping the best sum of a subarray that ends here: either extend the previous one or start fresh at this element.",
+      when: "Maximum subarray sum, and the idea behind many \"best run ending here\" dynamic programming solutions.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Which subarray?", ask: "Find the maximum subarray sum of {-2, 1, -3, 4, -1, 2, 1, -5, 4} and print its start and end index.", expect: ["max sum: 6", "from 3 to 6"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int[] a = {5, -9, 6, -2, 3};\n        int endingHere = a[0], best = a[0];\n        for (int i = 1; i < a.length; i++) {\n            endingHere = Math.max(a[i], endingHere + a[i]);   // extend, or start again here\n            best = Math.max(best, endingHere);\n        }\n        System.out.println(\"max subarray sum: \" + best);\n    }\n}" },
+    { key: "hashing", name: "Hashing (Frequency Map)", cat: "Building blocks", viz: null, videos: {}, code: null,
+      intent: "Use a HashMap or HashSet to remember what you have seen, so \"have I seen X?\" and \"how many X?\" cost O(1) instead of another loop.",
+      when: "Counting, duplicates, anagrams, \"pair with sum k\" on unsorted data, and caching results.",
+      cx: { time: "O(n)", space: "O(n)" },
+      practice: { title: "Most frequent word", ask: "In \"the cat and the hat and the bat\" find the most frequent word and how often it appears.", expect: ["the: 3"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {4, 7, 1, 7, 4, 4};\n        Map<Integer, Integer> count = new HashMap<>();\n        for (int x : a) count.merge(x, 1, Integer::sum);\n        System.out.println(\"counts: \" + new TreeMap<>(count));\n\n        // pair with sum 8 in one pass: remember what we have seen\n        Set<Integer> seen = new HashSet<>();\n        for (int x : new int[]{5, 2, 9, 6}) {\n            if (seen.contains(8 - x)) System.out.println(\"pair: \" + (8 - x) + \" + \" + x);\n            seen.add(x);\n        }\n    }\n}" },
+    { key: "fast-slow-pointers", name: "Fast and Slow Pointers", cat: "Linked lists", viz: null, videos: {}, code: null,
+      intent: "Move one pointer one step and another two steps. If there is a loop they meet; when the fast one reaches the end, the slow one is in the middle.",
+      when: "Cycle detection, finding the middle node, and the start of a cycle, all with O(1) extra space.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Where does the loop start?", ask: "Build 1 -> 2 -> 3 -> 4 -> 5 and point 5 back to 3. Use fast and slow pointers to print the value where the loop starts.", expect: ["loop starts at: 3"] },
+      java: "public class Main {\n    static class Node { int val; Node next; Node(int v) { val = v; } }\n\n    public static void main(String[] args) {\n        Node head = new Node(1);\n        Node cur = head;\n        for (int v = 2; v <= 5; v++) { cur.next = new Node(v); cur = cur.next; }\n\n        // middle: when fast reaches the end, slow is halfway\n        Node slow = head, fast = head;\n        while (fast != null && fast.next != null) { slow = slow.next; fast = fast.next.next; }\n        System.out.println(\"middle: \" + slow.val);\n\n        // make a loop 5 -> 2 and detect it\n        cur.next = head.next;\n        slow = head; fast = head;\n        boolean loop = false;\n        while (fast != null && fast.next != null) {\n            slow = slow.next; fast = fast.next.next;\n            if (slow == fast) { loop = true; break; }\n        }\n        System.out.println(\"has loop: \" + loop);\n    }\n}" },
+    { key: "reverse-linked-list", name: "Reverse a Linked List", cat: "Linked lists", viz: null, videos: {}, code: null,
+      intent: "Walk the list once with three references: previous, current and next. Point each node back at the previous one.",
+      when: "The building block for reversing in groups, checking palindromes, and adding numbers stored as lists.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Reverse the middle", ask: "Reverse only positions 2 to 4 of 1 -> 2 -> 3 -> 4 -> 5 (counting from 1) and print the list.", expect: ["1 -> 4 -> 3 -> 2 -> 5"] },
+      java: "public class Main {\n    static class Node { int val; Node next; Node(int v) { val = v; } }\n\n    static Node reverse(Node head) {\n        Node prev = null, cur = head;\n        while (cur != null) {\n            Node next = cur.next;   // remember the rest\n            cur.next = prev;        // flip the arrow\n            prev = cur;\n            cur = next;\n        }\n        return prev;   // the old tail is the new head\n    }\n\n    static void print(Node n) {\n        StringBuilder sb = new StringBuilder();\n        for (; n != null; n = n.next) sb.append(n.val).append(n.next != null ? \" -> \" : \"\");\n        System.out.println(sb);\n    }\n\n    public static void main(String[] args) {\n        Node head = new Node(1); head.next = new Node(2); head.next.next = new Node(3); head.next.next.next = new Node(4);\n        print(head);\n        print(reverse(head));\n    }\n}" },
+    { key: "monotonic-stack", name: "Monotonic Stack", cat: "Stacks & queues", viz: "monoStack", videos: {}, code: null,
+      intent: "Keep a stack whose values only go down (or only up). When a new value breaks the order, everything it pops has just found its \"next greater\" element.",
+      when: "Next greater or smaller element, stock span, daily temperatures, largest rectangle in a histogram.",
+      cx: { time: "O(n)", space: "O(n)" },
+      practice: { title: "Days until warmer", ask: "For temperatures {73, 74, 75, 71, 69, 72, 76, 73}, print how many days each one waits for a warmer day (0 if never).", expect: ["[1, 1, 4, 2, 1, 1, 0, 0]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {4, 5, 2, 10, 8};\n        int[] nextGreater = new int[a.length];\n        Arrays.fill(nextGreater, -1);\n        Deque<Integer> stack = new ArrayDeque<>();   // indexes, values decreasing\n        for (int i = 0; i < a.length; i++) {\n            while (!stack.isEmpty() && a[stack.peek()] < a[i]) {\n                nextGreater[stack.pop()] = a[i];     // a[i] is the answer for everything it pops\n            }\n            stack.push(i);\n        }\n        System.out.println(\"next greater: \" + Arrays.toString(nextGreater));\n    }\n}" },
+    { key: "monotonic-deque", name: "Monotonic Queue (Deque)", cat: "Stacks & queues", viz: null, videos: {}, code: null,
+      intent: "Keep indexes in a double-ended queue with values in decreasing order. The front is always the maximum of the current window; drop it when it slides out.",
+      when: "Maximum or minimum of every sliding window in O(n), and DP speed-ups that need \"best in the last k\".",
+      cx: { time: "O(n)", space: "O(k)" },
+      practice: { title: "Window minimums", ask: "Print the minimum of every window of size 3 in {4, 2, 12, 3, 8, 1, 7}.", expect: ["[2, 2, 3, 1, 1]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {1, 3, -1, -3, 5, 3, 6, 7};\n        int k = 3;\n        Deque<Integer> dq = new ArrayDeque<>();   // indexes, values decreasing from front to back\n        List<Integer> maxes = new ArrayList<>();\n        for (int i = 0; i < a.length; i++) {\n            if (!dq.isEmpty() && dq.peekFirst() <= i - k) dq.pollFirst();      // slid out of the window\n            while (!dq.isEmpty() && a[dq.peekLast()] <= a[i]) dq.pollLast();  // can never be the max again\n            dq.offerLast(i);\n            if (i >= k - 1) maxes.add(a[dq.peekFirst()]);\n        }\n        System.out.println(\"window maxes: \" + maxes);\n    }\n}" },
+    { key: "recursion-basics", name: "Recursion", cat: "Recursion & backtracking", viz: null, videos: {}, code: null,
+      intent: "A function that solves a problem by calling itself on a smaller version, with a base case that stops it. Trust that the smaller call works.",
+      when: "Anything defined in terms of itself: trees, divide and conquer, backtracking, and top-down dynamic programming.",
+      cx: { time: "Depends on the calls (often O(n))", space: "O(depth) call stack" },
+      practice: { title: "Sum of digits", ask: "Write a recursive function that returns the sum of the digits of 98765, and one that prints \"hello\" reversed.", expect: ["sum of digits: 35", "olleh"] },
+      java: "public class Main {\n    static long factorial(int n) {\n        if (n <= 1) return 1;            // base case stops the calls\n        return n * factorial(n - 1);     // smaller version of the same problem\n    }\n\n    static int power(int base, int exp) {\n        if (exp == 0) return 1;\n        return base * power(base, exp - 1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"5! = \" + factorial(5));\n        System.out.println(\"2^10 = \" + power(2, 10));\n    }\n}" },
+    { key: "subsets", name: "Subsets (Pick or Skip)", cat: "Recursion & backtracking", viz: null, videos: {}, code: null,
+      intent: "For each element make two choices, take it or leave it, and recurse on the rest. The leaves of this choice tree are all 2^n subsets.",
+      when: "Generating subsets or combinations, and as the brute force that dynamic programming later speeds up.",
+      cx: { time: "O(n · 2^n)", space: "O(n)" },
+      practice: { title: "Subsets that sum to 6", ask: "Print every subset of {1, 2, 3, 4, 5} whose sum is 6, in pick-or-skip order.", expect: ["[1, 2, 3]", "[1, 5]", "[2, 4]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static void subsets(int[] a, int i, List<Integer> cur) {\n        if (i == a.length) { System.out.println(cur); return; }\n        cur.add(a[i]);              // pick a[i]\n        subsets(a, i + 1, cur);\n        cur.remove(cur.size() - 1); // undo the choice\n        subsets(a, i + 1, cur);     // skip a[i]\n    }\n\n    public static void main(String[] args) {\n        subsets(new int[]{1, 2, 3}, 0, new ArrayList<>());\n    }\n}" },
+    { key: "permutations", name: "Permutations", cat: "Recursion & backtracking", viz: null, videos: {}, code: null,
+      intent: "Fill positions one at a time; at each position try every element that is not used yet, recurse, then undo.",
+      when: "Every ordering of items: arrangements, schedules, and the brute force behind \"try every order\" questions.",
+      cx: { time: "O(n · n!)", space: "O(n)" },
+      practice: { title: "Count arrangements", ask: "Generate every permutation of \"abcd\" and print how many there are and the 10th one (counting from 1, in the order your recursion produces them, swapping in place is not needed).", expect: ["count: 24", "10th: bcda"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static void permute(int[] a, boolean[] used, List<Integer> cur) {\n        if (cur.size() == a.length) { System.out.println(cur); return; }\n        for (int i = 0; i < a.length; i++) {\n            if (used[i]) continue;\n            used[i] = true; cur.add(a[i]);         // choose\n            permute(a, used, cur);                  // explore\n            used[i] = false; cur.remove(cur.size() - 1);   // un-choose\n        }\n    }\n\n    public static void main(String[] args) {\n        int[] a = {1, 2, 3};\n        permute(a, new boolean[a.length], new ArrayList<>());\n    }\n}" },
+    { key: "backtracking", name: "Backtracking with Pruning", cat: "Recursion & backtracking", viz: null, videos: {}, code: null,
+      intent: "Build a solution step by step and abandon a path the moment it cannot lead to a valid answer, instead of finishing it first.",
+      when: "Constraint puzzles and searches: combination sum, N-Queens, Sudoku, word search, placing items under rules.",
+      cx: { time: "Exponential in the worst case, far less with good pruning", space: "O(depth)" },
+      practice: { title: "Combination sum", ask: "Using numbers from {2, 3, 5} as many times as you like, print every combination (in non-decreasing order) that adds up to 8.", expect: ["[2, 2, 2, 2]", "[2, 3, 3]", "[3, 5]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    // pick k numbers from 1..9 that add up to target (each number once)\n    static void search(int start, int k, int target, List<Integer> cur) {\n        if (cur.size() == k && target == 0) { System.out.println(cur); return; }\n        if (cur.size() == k || target <= 0) return;            // prune: this path can't work\n        for (int x = start; x <= 9; x++) {\n            if (x > target) break;                              // prune: numbers only get bigger\n            cur.add(x);\n            search(x + 1, k, target - x, cur);\n            cur.remove(cur.size() - 1);\n        }\n    }\n\n    public static void main(String[] args) {\n        search(1, 3, 9, new ArrayList<>());\n    }\n}" },
+    { key: "tree-traversals", name: "Tree Traversals (DFS)", cat: "Trees", viz: null, videos: {}, code: null,
+      intent: "Visit every node depth first. Preorder handles a node before its children, inorder between them, postorder after them.",
+      when: "Copying or printing trees (pre), sorted order of a BST (in), and anything that needs children answered first, like deleting or sizes (post).",
+      cx: { time: "O(n)", space: "O(height)" },
+      practice: { title: "All three orders", ask: "For the tree with root 1, children 2 and 3, and 4 and 5 as children of 2, print the preorder, inorder and postorder.", expect: ["pre: [1, 2, 4, 5, 3]", "in: [4, 2, 5, 1, 3]", "post: [4, 5, 2, 3, 1]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static class Node { int val; Node left, right; Node(int v) { val = v; } }\n\n    static void inorder(Node n, List<Integer> out) {\n        if (n == null) return;\n        inorder(n.left, out);\n        out.add(n.val);        // between the two children\n        inorder(n.right, out);\n    }\n\n    public static void main(String[] args) {\n        // a binary search tree:      8\n        //                          /   \\\n        //                         3     10\n        //                        / \\      \\\n        //                       1   6      14\n        Node root = new Node(8);\n        root.left = new Node(3); root.right = new Node(10);\n        root.left.left = new Node(1); root.left.right = new Node(6);\n        root.right.right = new Node(14);\n        List<Integer> out = new ArrayList<>();\n        inorder(root, out);\n        System.out.println(\"inorder (sorted for a BST): \" + out);\n    }\n}" },
+    { key: "level-order", name: "Level Order Traversal (BFS)", cat: "Trees", viz: null, videos: {}, code: null,
+      intent: "Visit the tree level by level with a queue. Take the queue size first, so you know exactly which nodes belong to the current level.",
+      when: "Anything per level: right side view, average per level, zigzag order, minimum depth, connecting nodes on the same level.",
+      cx: { time: "O(n)", space: "O(width)" },
+      practice: { title: "Right side view", ask: "For the tree with root 1, children 2 and 3, 5 as the right child of 2 and 4 as the right child of 3, print the last node of each level.", expect: ["[1, 3, 4]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static class Node { int val; Node left, right; Node(int v) { val = v; } }\n\n    public static void main(String[] args) {\n        Node root = new Node(3);\n        root.left = new Node(9); root.right = new Node(20);\n        root.right.left = new Node(15); root.right.right = new Node(7);\n\n        Queue<Node> q = new ArrayDeque<>();\n        q.add(root);\n        while (!q.isEmpty()) {\n            int size = q.size();                 // everything in the queue now is one level\n            List<Integer> level = new ArrayList<>();\n            for (int i = 0; i < size; i++) {\n                Node n = q.poll();\n                level.add(n.val);\n                if (n.left != null) q.add(n.left);\n                if (n.right != null) q.add(n.right);\n            }\n            System.out.println(level);\n        }\n    }\n}" },
+    { key: "bst-operations", name: "Binary Search Tree Operations", cat: "Trees", viz: null, videos: {}, code: null,
+      intent: "Smaller keys go left, larger go right. Search, insert and delete walk one path from the root, so they cost O(height).",
+      when: "Ordered data with fast lookups: floor and ceiling, k-th smallest, range queries. Java's TreeMap is a balanced one.",
+      cx: { time: "O(height): O(log n) balanced, O(n) worst", space: "O(height)" },
+      practice: { title: "Floor and ceiling", ask: "Insert 50, 30, 70, 20, 40, 60, 80 into a BST. Print the largest key at most 65 and the smallest key at least 65.", expect: ["floor of 65: 60", "ceiling of 65: 70"] },
+      java: "public class Main {\n    static class Node { int val; Node left, right; Node(int v) { val = v; } }\n\n    static Node insert(Node n, int key) {\n        if (n == null) return new Node(key);\n        if (key < n.val) n.left = insert(n.left, key);\n        else if (key > n.val) n.right = insert(n.right, key);\n        return n;\n    }\n\n    static boolean contains(Node n, int key) {\n        while (n != null) {\n            if (key == n.val) return true;\n            n = key < n.val ? n.left : n.right;   // one path down, never both\n        }\n        return false;\n    }\n\n    public static void main(String[] args) {\n        Node root = null;\n        for (int k : new int[]{8, 3, 10, 1, 6, 14}) root = insert(root, k);\n        System.out.println(\"has 6: \" + contains(root, 6));\n        System.out.println(\"has 7: \" + contains(root, 7));\n    }\n}" },
+    { key: "tree-dfs-values", name: "Tree DFS Returning Values", cat: "Trees", viz: null, videos: {}, code: null,
+      intent: "Let each call return something about its subtree (height, size, sum) and combine the left and right answers at the parent, updating a global best on the way.",
+      when: "Height, diameter, balanced check, maximum path sum, lowest common ancestor: most \"tree\" interview questions.",
+      cx: { time: "O(n)", space: "O(height)" },
+      practice: { title: "Is it balanced?", ask: "Root 1 with left child 2 and right child 3; 2 has left child 4; 4 has left child 5. Print the height (in nodes) and whether every node's subtrees differ in height by at most 1.", expect: ["height: 4", "balanced: false"] },
+      java: "public class Main {\n    static class Node { int val; Node left, right; Node(int v) { val = v; } }\n\n    static int diameter = 0;\n\n    // returns the height; updates the longest path seen through any node\n    static int height(Node n) {\n        if (n == null) return 0;\n        int l = height(n.left), r = height(n.right);\n        diameter = Math.max(diameter, l + r);   // path through n, in edges\n        return 1 + Math.max(l, r);\n    }\n\n    public static void main(String[] args) {\n        Node root = new Node(1);\n        root.left = new Node(2); root.right = new Node(3);\n        root.left.left = new Node(4); root.left.right = new Node(5);\n        System.out.println(\"height: \" + height(root));\n        System.out.println(\"diameter (edges): \" + diameter);\n    }\n}" },
+    { key: "heap-operations", name: "Heap (Priority Queue)", cat: "Heaps", viz: null, videos: {}, code: null,
+      intent: "A complete binary tree stored in an array where every parent is smaller (min-heap) than its children. Add and remove-min fix one path, so both cost O(log n).",
+      when: "Always needing the current smallest or largest: scheduling, Dijkstra, merging sorted lists, running medians.",
+      cx: { time: "O(log n) add and remove, O(1) peek", space: "O(n)" },
+      practice: { title: "Merge sorted lists", ask: "Merge {1, 4, 7}, {2, 5, 8} and {0, 9} into one sorted list using a min-heap that holds one element from each list.", expect: ["[0, 1, 2, 4, 5, 7, 8, 9]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        PriorityQueue<Integer> minHeap = new PriorityQueue<>();\n        for (int x : new int[]{5, 1, 8, 3, 2}) minHeap.add(x);\n        System.out.println(\"smallest: \" + minHeap.peek());\n\n        StringBuilder order = new StringBuilder();\n        while (!minHeap.isEmpty()) order.append(minHeap.poll()).append(' ');   // always the current smallest\n        System.out.println(\"removed in order: \" + order.toString().trim());\n\n        PriorityQueue<Integer> maxHeap = new PriorityQueue<>(Comparator.reverseOrder());\n        maxHeap.addAll(List.of(5, 1, 8, 3, 2));\n        System.out.println(\"largest: \" + maxHeap.peek());\n    }\n}" },
+    { key: "top-k", name: "Top K with a Heap", cat: "Heaps", viz: null, videos: {}, code: null,
+      intent: "Keep a min-heap of size k. Push each element; if the heap grows past k, pop the smallest. What is left are the k largest.",
+      when: "K largest or smallest, k most frequent, k closest points, without sorting everything.",
+      cx: { time: "O(n log k)", space: "O(k)" },
+      practice: { title: "K most frequent", ask: "Print the 2 most frequent numbers in {1, 1, 1, 2, 2, 3, 4, 4, 4, 4}, most frequent first.", expect: ["[4, 1]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {3, 2, 1, 5, 6, 4};\n        int k = 2;\n        PriorityQueue<Integer> heap = new PriorityQueue<>();   // min-heap of the k largest so far\n        for (int x : a) {\n            heap.add(x);\n            if (heap.size() > k) heap.poll();   // drop the smallest of the k + 1\n        }\n        System.out.println(\"k-th largest (k = \" + k + \"): \" + heap.peek());\n    }\n}" },
+    { key: "two-heaps", name: "Two Heaps", cat: "Heaps", viz: null, videos: {}, code: null,
+      intent: "Keep the smaller half in a max-heap and the larger half in a min-heap, balanced in size. The middle is always at one of the two tops.",
+      when: "Running median of a stream, and splitting items into a \"low\" and \"high\" group that stays balanced.",
+      cx: { time: "O(log n) per number, O(1) median", space: "O(n)" },
+      practice: { title: "Median after each number", ask: "Add 5, 15, 1, 3, 8 one at a time and print the median after each (use .1 decimals).", expect: ["[5.0, 10.0, 5.0, 4.0, 5.0]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static PriorityQueue<Integer> low = new PriorityQueue<>(Comparator.reverseOrder()); // max-heap\n    static PriorityQueue<Integer> high = new PriorityQueue<>();                         // min-heap\n\n    static void add(int x) {\n        low.add(x);\n        high.add(low.poll());                            // keep every low <= every high\n        if (high.size() > low.size()) low.add(high.poll()); // low may have one extra\n    }\n\n    static double median() {\n        return low.size() > high.size() ? low.peek() : (low.peek() + high.peek()) / 2.0;\n    }\n\n    public static void main(String[] args) {\n        for (int x : new int[]{2, 3, 4}) {\n            add(x);\n            System.out.println(\"after \" + x + \": median \" + median());\n        }\n    }\n}" },
+    { key: "floyd-warshall", name: "Floyd-Warshall", cat: "Graphs", viz: null, videos: {}, code: null,
+      intent: "Shortest paths between every pair of nodes: for each node k, check whether going through k makes the path from i to j shorter.",
+      when: "Small graphs (a few hundred nodes) where you need all pairs, or to check reachability between everything.",
+      cx: { time: "O(V³)", space: "O(V²)" },
+      practice: { title: "Through a hub", ask: "Edges (directed, with weights): A->B 3, B->C 1, A->C 7, C->D 2. Print the shortest distance from A to C and from A to D.", expect: ["A to C: 4", "A to D: 6"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        final int INF = 1_000_000;\n        int n = 4;\n        int[][] d = new int[n][n];\n        for (int[] row : d) Arrays.fill(row, INF);\n        for (int i = 0; i < n; i++) d[i][i] = 0;\n        int[][] edges = {{0, 1, 5}, {0, 3, 10}, {1, 2, 3}, {2, 3, 1}};\n        for (int[] e : edges) d[e[0]][e[1]] = e[2];\n\n        for (int k = 0; k < n; k++)              // allow k as a stop in between\n            for (int i = 0; i < n; i++)\n                for (int j = 0; j < n; j++)\n                    if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];\n\n        System.out.println(\"0 to 3: \" + d[0][3]);\n        System.out.println(\"0 to 2: \" + d[0][2]);\n    }\n}" },
+    { key: "grid-bfs", name: "Grid BFS (Multi-source)", cat: "Graphs", viz: null, videos: {}, code: null,
+      intent: "Treat each cell as a node with up to four neighbours. Put every starting cell in the queue at once, and BFS spreads from all of them together.",
+      when: "Shortest steps in a maze, rotting oranges, distance to the nearest exit or 0, flood fill.",
+      cx: { time: "O(rows · cols)", space: "O(rows · cols)" },
+      practice: { title: "Rotting oranges", ask: "Grid rows: {2, 1, 1}, {1, 1, 0}, {0, 1, 1}. 2 is rotten, 1 fresh, 0 empty. Each minute rot spreads to up, down, left, right. Print the minutes until no fresh orange is left.", expect: ["minutes: 4"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        // 0 = open, 1 = wall. Steps from top-left to bottom-right.\n        int[][] g = {\n            {0, 0, 1, 0},\n            {1, 0, 1, 0},\n            {0, 0, 0, 0},\n            {0, 1, 1, 0}};\n        int rows = g.length, cols = g[0].length;\n        int[][] dist = new int[rows][cols];\n        for (int[] r : dist) Arrays.fill(r, -1);\n        Deque<int[]> q = new ArrayDeque<>();\n        q.add(new int[]{0, 0}); dist[0][0] = 0;\n        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};\n        while (!q.isEmpty()) {\n            int[] cur = q.poll();\n            for (int[] d : dirs) {\n                int r = cur[0] + d[0], c = cur[1] + d[1];\n                if (r < 0 || c < 0 || r >= rows || c >= cols || g[r][c] == 1 || dist[r][c] != -1) continue;\n                dist[r][c] = dist[cur[0]][cur[1]] + 1;\n                q.add(new int[]{r, c});\n            }\n        }\n        System.out.println(\"steps to the corner: \" + dist[rows - 1][cols - 1]);\n    }\n}" },
+    { key: "interval-scheduling", name: "Greedy: Interval Scheduling", cat: "Greedy", viz: null, videos: {}, code: null,
+      intent: "To fit the most non-overlapping intervals, sort by end time and always take the one that finishes first. Finishing early leaves the most room.",
+      when: "Meeting rooms, activity selection, minimum arrows or removals to make intervals not overlap.",
+      cx: { time: "O(n log n)", space: "O(1)" },
+      practice: { title: "Fewest to remove", ask: "Remove the fewest intervals from {[1,2], [2,3], [3,4], [1,3]} so the rest do not overlap (touching at an end is fine). Print how many you remove.", expect: ["remove: 1"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] meetings = {{1, 4}, {3, 5}, {0, 6}, {5, 7}, {8, 9}, {5, 9}};\n        Arrays.sort(meetings, Comparator.comparingInt(m -> m[1]));   // earliest finish first\n        int count = 0, lastEnd = Integer.MIN_VALUE;\n        for (int[] m : meetings) {\n            if (m[0] >= lastEnd) {          // starts after the last one we took ends\n                count++;\n                lastEnd = m[1];\n                System.out.println(\"take \" + Arrays.toString(m));\n            }\n        }\n        System.out.println(\"most meetings: \" + count);\n    }\n}" },
+    { key: "merge-intervals", name: "Merge Intervals", cat: "Greedy", viz: null, videos: {}, code: null,
+      intent: "Sort by start time, then walk once: if the next interval starts before the current one ends, stretch the current one; otherwise start a new one.",
+      when: "Combining overlapping time ranges, inserting an interval, free time between meetings, calendar clashes.",
+      cx: { time: "O(n log n)", space: "O(n)" },
+      practice: { title: "Free time", ask: "Busy times {[1,3], [2,4], [6,8], [9,10]} within the day 0 to 12. Merge them and print the free slots.", expect: ["[0, 1] [4, 6] [8, 9] [10, 12]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[][] a = {{1, 3}, {8, 10}, {2, 6}, {15, 18}};\n        Arrays.sort(a, Comparator.comparingInt(x -> x[0]));\n        List<int[]> merged = new ArrayList<>();\n        for (int[] cur : a) {\n            if (!merged.isEmpty() && cur[0] <= merged.get(merged.size() - 1)[1]) {\n                int[] last = merged.get(merged.size() - 1);\n                last[1] = Math.max(last[1], cur[1]);   // overlaps: stretch it\n            } else merged.add(cur);                     // gap: a new interval\n        }\n        for (int[] m : merged) System.out.print(Arrays.toString(m) + \" \");\n        System.out.println();\n    }\n}" },
+    { key: "memoization", name: "Memoization (Top-down DP)", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Write the plain recursion, then save each answer the first time you compute it. Every subproblem is solved once, so exponential becomes polynomial.",
+      when: "When a recursion keeps solving the same smaller problems again. The quickest way to turn a brute force into DP.",
+      cx: { time: "O(number of states × work per state)", space: "O(number of states)" },
+      practice: { title: "Climbing stairs", ask: "You can climb 1 or 2 steps at a time. Using memoized recursion, print how many ways there are to climb 10 steps and 40 steps.", expect: ["10 steps: 89", "40 steps: 165580141"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static Map<Integer, Long> memo = new HashMap<>();\n\n    static long fib(int n) {\n        if (n <= 1) return n;\n        if (memo.containsKey(n)) return memo.get(n);   // already solved\n        long ans = fib(n - 1) + fib(n - 2);\n        memo.put(n, ans);                              // remember it\n        return ans;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"fib(50) = \" + fib(50));   // instant; plain recursion would take minutes\n    }\n}" },
+    { key: "tabulation", name: "Tabulation (Bottom-up DP)", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Fill a table from the smallest subproblems up, so every value you need is already there. No recursion, and often you can keep only the last row.",
+      when: "Once you know the recurrence: it avoids stack overflow and makes space optimisation easy.",
+      cx: { time: "O(number of states × work per state)", space: "O(states), often O(1) or one row" },
+      practice: { title: "House robber", ask: "Houses hold {2, 7, 9, 3, 1}. You cannot rob two neighbours. Fill a table bottom-up and print the most you can take.", expect: ["best: 12"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        // fewest coins to make 11 from {1, 2, 5}\n        int[] coins = {1, 2, 5};\n        int amount = 11;\n        int[] dp = new int[amount + 1];\n        java.util.Arrays.fill(dp, Integer.MAX_VALUE);\n        dp[0] = 0;\n        for (int x = 1; x <= amount; x++)               // small amounts first\n            for (int c : coins)\n                if (c <= x && dp[x - c] != Integer.MAX_VALUE)\n                    dp[x] = Math.min(dp[x], dp[x - c] + 1);\n        System.out.println(\"fewest coins for 11: \" + dp[amount]);\n    }\n}" },
+    { key: "knapsack-01", name: "0/1 Knapsack", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "For each item and each capacity, choose the better of skipping the item or taking it once: dp[c] = max(dp[c], dp[c - weight] + value).",
+      when: "Pick-or-skip with a budget: subset sum, equal partition, target sum, budgeted choices.",
+      cx: { time: "O(n · capacity)", space: "O(capacity)" },
+      practice: { title: "Equal halves", ask: "Can {1, 5, 11, 5} be split into two groups with the same sum? Use a subset-sum (0/1 knapsack) table.", expect: ["can split: true"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int[] weight = {1, 3, 4, 5};\n        int[] value  = {1, 4, 5, 7};\n        int cap = 7;\n        int[] dp = new int[cap + 1];   // dp[c] = best value with capacity c\n        for (int i = 0; i < weight.length; i++)\n            for (int c = cap; c >= weight[i]; c--)   // backwards so each item is used at most once\n                dp[c] = Math.max(dp[c], dp[c - weight[i]] + value[i]);\n        System.out.println(\"best value: \" + dp[cap]);\n    }\n}" },
+    { key: "unbounded-knapsack", name: "Unbounded Knapsack", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Same as 0/1 knapsack, but each item can be used again, so loop the capacity forwards and reuse the row you are filling.",
+      when: "Coin change (ways or fewest coins), rod cutting, any \"use as many as you like\" budget question.",
+      cx: { time: "O(n · capacity)", space: "O(capacity)" },
+      practice: { title: "Ways to make change", ask: "How many different ways can you make 5 using coins {1, 2, 5} (order does not matter)?", expect: ["ways: 4"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        // rod cutting: best price for a rod of length 8\n        int[] price = {0, 1, 5, 8, 9, 10, 17, 17, 20};   // price[len]\n        int n = 8;\n        int[] dp = new int[n + 1];\n        for (int len = 1; len <= n; len++)\n            for (int cut = 1; cut <= len; cut++)          // pieces can repeat\n                dp[len] = Math.max(dp[len], price[cut] + dp[len - cut]);\n        System.out.println(\"best price: \" + dp[n]);\n    }\n}" },
+    { key: "lcs", name: "Longest Common Subsequence", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Compare two strings with a 2D table: if the characters match, take the diagonal plus one; otherwise take the better of dropping one character from either string.",
+      when: "The template for two-sequence DP: edit distance, diff tools, shortest common supersequence, matching DNA.",
+      cx: { time: "O(n · m)", space: "O(n · m), or O(m) with one row" },
+      practice: { title: "Edit distance", ask: "Using the same kind of 2D table, print the fewest inserts, deletes or replacements to turn \"horse\" into \"ros\".", expect: ["edits: 3"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        String a = \"abcde\", b = \"ace\";\n        int[][] dp = new int[a.length() + 1][b.length() + 1];\n        for (int i = 1; i <= a.length(); i++)\n            for (int j = 1; j <= b.length(); j++)\n                dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1)\n                        ? dp[i - 1][j - 1] + 1                    // match: extend the diagonal\n                        : Math.max(dp[i - 1][j], dp[i][j - 1]);   // drop a char from one side\n        System.out.println(\"LCS length: \" + dp[a.length()][b.length()]);\n    }\n}" },
+    { key: "lis", name: "Longest Increasing Subsequence", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Keep tails[k] = the smallest possible last value of an increasing subsequence of length k + 1. Binary search where each new number fits.",
+      when: "Longest increasing run (not necessarily together), stacking boxes or envelopes, patience sorting.",
+      cx: { time: "O(n log n)", space: "O(n)" },
+      practice: { title: "LIS length", ask: "Print the length of the longest strictly increasing subsequence of {0, 8, 4, 12, 2, 10, 6, 14, 1, 9}.", expect: ["length: 4"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int[] a = {10, 9, 2, 5, 3, 7, 101, 18};\n        List<Integer> tails = new ArrayList<>();\n        for (int x : a) {\n            int i = Collections.binarySearch(tails, x);\n            if (i < 0) i = -(i + 1);                  // where x would be inserted\n            if (i == tails.size()) tails.add(x);      // longer than anything so far\n            else tails.set(i, x);                     // a smaller tail for this length\n        }\n        System.out.println(\"LIS length: \" + tails.size());\n    }\n}" },
+    { key: "grid-dp", name: "DP on Grids", cat: "Dynamic programming", viz: null, videos: {}, code: null,
+      intent: "Each cell's answer comes from the cells you could have arrived from (usually above and left), so fill the grid row by row.",
+      when: "Unique paths, minimum path sum, paths with obstacles, largest square of 1s.",
+      cx: { time: "O(rows · cols)", space: "O(cols) with one row" },
+      practice: { title: "Cheapest path", ask: "Moving only right or down in grid {1, 3, 1}, {1, 5, 1}, {4, 2, 1}, print the smallest sum from top-left to bottom-right.", expect: ["min path sum: 7"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        // paths from top-left to bottom-right of a 3 x 7 grid, moving right or down\n        int rows = 3, cols = 7;\n        int[][] dp = new int[rows][cols];\n        for (int r = 0; r < rows; r++)\n            for (int c = 0; c < cols; c++)\n                dp[r][c] = (r == 0 || c == 0) ? 1 : dp[r - 1][c] + dp[r][c - 1];   // from above + from the left\n        System.out.println(\"paths: \" + dp[rows - 1][cols - 1]);\n    }\n}" },
+    { key: "kmp", name: "KMP Pattern Matching", cat: "Strings", viz: null, videos: {}, code: null,
+      intent: "Precompute, for each prefix of the pattern, the longest proper prefix that is also a suffix. On a mismatch you jump using that table instead of starting over.",
+      when: "Finding a pattern in text in O(n + m), repeated-substring checks, and the shortest palindrome trick.",
+      cx: { time: "O(n + m)", space: "O(m)" },
+      practice: { title: "Build the table", ask: "Print the KMP failure (LPS) table for the pattern \"aabaaab\".", expect: ["[0, 1, 0, 1, 2, 2, 3]"] },
+      java: "import java.util.*;\n\npublic class Main {\n    static int[] lps(String p) {\n        int[] l = new int[p.length()];\n        for (int i = 1, k = 0; i < p.length(); i++) {\n            while (k > 0 && p.charAt(i) != p.charAt(k)) k = l[k - 1];\n            if (p.charAt(i) == p.charAt(k)) k++;\n            l[i] = k;\n        }\n        return l;\n    }\n\n    public static void main(String[] args) {\n        String text = \"abxabcabcaby\", pat = \"abcaby\";\n        int[] l = lps(pat);\n        for (int i = 0, k = 0; i < text.length(); i++) {\n            while (k > 0 && text.charAt(i) != pat.charAt(k)) k = l[k - 1];   // jump, don't restart\n            if (text.charAt(i) == pat.charAt(k)) k++;\n            if (k == pat.length()) { System.out.println(\"found at \" + (i - k + 1)); k = l[k - 1]; }\n        }\n        System.out.println(\"lps: \" + Arrays.toString(l));\n    }\n}" },
+    { key: "rabin-karp", name: "Rabin-Karp (Rolling Hash)", cat: "Strings", viz: null, videos: {}, code: null,
+      intent: "Hash each window of the text in O(1) by removing the leaving character and adding the entering one. Only compare characters when the hashes match.",
+      when: "Searching for one or many patterns, finding repeated substrings, and comparing substrings fast.",
+      cx: { time: "O(n + m) on average", space: "O(1)" },
+      practice: { title: "Repeated 10-letter chunk", ask: "In \"AAAAACCCCCAAAAACCCCCCAAAAAGGGTTT\", print every 10-letter substring that appears more than once, in order of first repeat.", expect: ["[AAAAACCCCC, CCCCCAAAAA]"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        String text = \"hello world, hello there\", pat = \"hello\";\n        final long B = 256, M = 1_000_000_007L;\n        int m = pat.length();\n        long hp = 0, ht = 0, power = 1;\n        for (int i = 0; i < m; i++) {\n            hp = (hp * B + pat.charAt(i)) % M;\n            ht = (ht * B + text.charAt(i)) % M;\n            if (i > 0) power = power * B % M;                 // B^(m-1)\n        }\n        for (int i = 0; ; i++) {\n            if (hp == ht && text.regionMatches(i, pat, 0, m)) System.out.println(\"found at \" + i);\n            if (i + m >= text.length()) break;\n            ht = (ht - text.charAt(i) * power % M + M) % M;    // remove the leaving char\n            ht = (ht * B + text.charAt(i + m)) % M;            // add the entering char\n        }\n    }\n}" },
+    { key: "trie", name: "Trie (Prefix Tree)", cat: "Strings", viz: null, videos: {}, code: null,
+      intent: "A tree where each edge is a letter, so words that share a prefix share a path. Inserting or looking up a word costs O(length), however many words you store.",
+      when: "Autocomplete, prefix counts, word search on a board, spell checking, and XOR tricks on bits.",
+      cx: { time: "O(length) per word", space: "O(total letters)" },
+      practice: { title: "Count by prefix", ask: "Insert \"apple\", \"app\", \"apply\", \"ape\" and \"bat\". Print how many words start with \"ap\" and whether \"appl\" is a whole word.", expect: ["start with ap: 4", "appl is a word: false"] },
+      java: "public class Main {\n    static class TrieNode { TrieNode[] next = new TrieNode[26]; boolean end; }\n    static TrieNode root = new TrieNode();\n\n    static void insert(String w) {\n        TrieNode n = root;\n        for (char c : w.toCharArray()) {\n            if (n.next[c - 'a'] == null) n.next[c - 'a'] = new TrieNode();\n            n = n.next[c - 'a'];\n        }\n        n.end = true;\n    }\n\n    static TrieNode walk(String s) {\n        TrieNode n = root;\n        for (char c : s.toCharArray()) { n = n.next[c - 'a']; if (n == null) return null; }\n        return n;\n    }\n\n    public static void main(String[] args) {\n        for (String w : new String[]{\"car\", \"card\", \"care\", \"dog\"}) insert(w);\n        System.out.println(\"has word car: \" + (walk(\"car\") != null && walk(\"car\").end));\n        System.out.println(\"has prefix ca: \" + (walk(\"ca\") != null));\n        System.out.println(\"has word ca: \" + (walk(\"ca\") != null && walk(\"ca\").end));\n    }\n}" },
+    { key: "bit-basics", name: "Bit Basics", cat: "Bit manipulation", viz: null, videos: {}, code: null,
+      intent: "Check, set, clear and flip bit i with masks: x & (1 << i), x | (1 << i), x & ~(1 << i), x ^ (1 << i). x & (x - 1) removes the lowest set bit.",
+      when: "Flags and permissions, counting set bits, powers of two, and compact sets of small numbers.",
+      cx: { time: "O(1) per operation", space: "O(1)" },
+      practice: { title: "Count and check", ask: "For 29, print its binary form, how many bits are set (using x & (x - 1)), and whether 64 is a power of two.", expect: ["29 in binary: 11101", "set bits: 4", "64 is a power of two: true"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int x = 0b1010;   // 10\n        System.out.println(\"bit 1 set? \" + ((x & (1 << 1)) != 0));\n        System.out.println(\"set bit 0: \" + (x | 1));\n        System.out.println(\"clear bit 3: \" + (x & ~(1 << 3)));\n        System.out.println(\"flip bit 2: \" + (x ^ (1 << 2)));\n        System.out.println(\"lowest set bit removed: \" + (x & (x - 1)));\n        System.out.println(\"bits set: \" + Integer.bitCount(x));\n    }\n}" },
+    { key: "xor-tricks", name: "XOR Tricks", cat: "Bit manipulation", viz: null, videos: {}, code: null,
+      intent: "a ^ a = 0 and a ^ 0 = a, and order does not matter. XOR everything together and pairs cancel, leaving what is unpaired.",
+      when: "The single number among pairs, a missing number, swapping without a temp, and finding two odd-one-out numbers.",
+      cx: { time: "O(n)", space: "O(1)" },
+      practice: { title: "Missing number", ask: "{0, 1, 3, 4, 5} has the numbers 0 to 5 with one missing. Find it with XOR only.", expect: ["missing: 2"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        int[] a = {4, 1, 2, 1, 2};\n        int single = 0;\n        for (int x : a) single ^= x;   // pairs cancel out\n        System.out.println(\"appears once: \" + single);\n\n        int p = 7, q = 9;\n        p ^= q; q ^= p; p ^= q;        // swap with no temp variable\n        System.out.println(\"swapped: \" + p + \" \" + q);\n    }\n}" },
+    { key: "bitmask-subsets", name: "Bitmasks for Subsets", cat: "Bit manipulation", viz: null, videos: {}, code: null,
+      intent: "A number from 0 to 2^n - 1 can stand for a subset: bit i says whether item i is in it. Looping over numbers loops over every subset.",
+      when: "Small n (up to about 20): all subsets without recursion, and bitmask DP like the travelling salesman.",
+      cx: { time: "O(n · 2^n)", space: "O(1) extra" },
+      practice: { title: "Subsets with sum 10", ask: "Using a bitmask loop over {3, 4, 6, 7}, count the subsets whose sum is 10.", expect: ["count: 2"] },
+      java: "public class Main {\n    public static void main(String[] args) {\n        char[] items = {'a', 'b', 'c'};\n        int n = items.length;\n        for (int mask = 0; mask < (1 << n); mask++) {\n            StringBuilder s = new StringBuilder(\"{\");\n            for (int i = 0; i < n; i++)\n                if ((mask & (1 << i)) != 0) s.append(items[i]);   // bit i on: item i is in\n            System.out.println(String.format(\"%3s\", Integer.toBinaryString(mask)).replace(' ', '0') + \" -> \" + s + \"}\");\n        }\n    }\n}" },
+    { key: "gcd", name: "GCD (Euclid's Algorithm)", cat: "Math", viz: null, videos: {}, code: null,
+      intent: "gcd(a, b) = gcd(b, a mod b) until b is 0. It shrinks fast, so it takes O(log) steps. lcm(a, b) = a / gcd(a, b) × b.",
+      when: "Simplifying fractions, ratios and LCMs, and many \"can these steps reach X\" questions.",
+      cx: { time: "O(log min(a, b))", space: "O(1)" },
+      practice: { title: "LCM of many", ask: "Print the GCD and LCM of 12, 18 and 30.", expect: ["gcd: 6", "lcm: 180"] },
+      java: "public class Main {\n    static long gcd(long a, long b) {\n        while (b != 0) { long t = a % b; a = b; b = t; }\n        return a;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"gcd(48, 36) = \" + gcd(48, 36));\n        System.out.println(\"lcm(4, 6) = \" + (4 / gcd(4, 6) * 6));   // divide first to avoid overflow\n        System.out.println(\"18/24 simplified = \" + 18 / gcd(18, 24) + \"/\" + 24 / gcd(18, 24));\n    }\n}" },
+    { key: "sieve", name: "Sieve of Eratosthenes", cat: "Math", viz: null, videos: {}, code: null,
+      intent: "Mark every multiple of each prime as not prime, starting at p × p. What is never marked is prime, for every number up to n at once.",
+      when: "Many primality checks up to a limit, counting primes, and smallest-prime-factor tables for fast factorising.",
+      cx: { time: "O(n log log n)", space: "O(n)" },
+      practice: { title: "Count primes", ask: "Count the primes below 100 and print the largest one.", expect: ["count: 25", "largest: 97"] },
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        int n = 30;\n        boolean[] composite = new boolean[n + 1];\n        for (int p = 2; (long) p * p <= n; p++)\n            if (!composite[p])\n                for (int m = p * p; m <= n; m += p) composite[m] = true;   // smaller multiples were marked already\n        List<Integer> primes = new ArrayList<>();\n        for (int i = 2; i <= n; i++) if (!composite[i]) primes.add(i);\n        System.out.println(\"primes up to 30: \" + primes);\n    }\n}" },
+    { key: "fast-power", name: "Fast Exponentiation", cat: "Math", viz: null, videos: {}, code: null,
+      intent: "To compute a^n, square a and halve n each step; multiply into the answer when the current bit of n is 1. Only O(log n) multiplications.",
+      when: "Big powers modulo 1e9 + 7, modular inverses (a^(p-2) mod p), and matrix powers for fast Fibonacci.",
+      cx: { time: "O(log n)", space: "O(1)" },
+      practice: { title: "Modular power", ask: "Print 3^200 mod 1,000,000,007 and 2^62 (no mod) using fast exponentiation.", expect: ["3^200 mod p: 136318165", "2^62: 4611686018427387904"] },
+      java: "public class Main {\n    static long power(long a, long n, long mod) {\n        long result = 1;\n        a %= mod;\n        while (n > 0) {\n            if ((n & 1) == 1) result = result * a % mod;   // this bit of n is set\n            a = a * a % mod;                               // square\n            n >>= 1;                                       // halve\n        }\n        return result;\n    }\n\n    public static void main(String[] args) {\n        long MOD = 1_000_000_007L;\n        System.out.println(\"2^10 = \" + power(2, 10, Long.MAX_VALUE));\n        System.out.println(\"2^1000 mod p = \" + power(2, 1000, MOD));\n    }\n}" },
   ];
 
   /* ---------------- visualizers ---------------- */
@@ -314,6 +586,117 @@
         }
       }
       yield { a, mark: sorted(n), note: 'Merged in place' };
+    },
+
+    /* ---------- searching and array patterns ---------- */
+    *linear(a) {
+      const n = a.length, target = a[Math.floor(n * 0.7)];
+      for (let i = 0; i < n; i++) {
+        yield { a, mark: { ...Object.fromEntries(Array.from({ length: i }, (_, k) => [k, 'range'])), [i]: 'cmp' }, note: `Looking for ${target}. Is a[${i}] = ${a[i]} it?` };
+        if (a[i] === target) { yield { a, mark: { [i]: 'done' }, note: `Found ${target} at index ${i} after ${i + 1} checks` }; return; }
+      }
+    },
+    *binary(a) {
+      a.sort((x, y) => x - y);
+      const n = a.length, target = a[Math.floor(n * 0.7)];
+      let lo = 0, hi = n - 1;
+      const rng = () => Object.fromEntries(Array.from({ length: hi - lo + 1 }, (_, k) => [lo + k, 'range']));
+      yield { a, mark: rng(), note: `Sorted. Search for ${target} between index ${lo} and ${hi}` };
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        yield { a, mark: { ...rng(), [mid]: 'cmp' }, note: `Middle is a[${mid}] = ${a[mid]}` };
+        if (a[mid] === target) { yield { a, mark: { [mid]: 'done' }, note: `Found ${target} at index ${mid}` }; return; }
+        if (a[mid] < target) { lo = mid + 1; yield { a, mark: rng(), note: `${a[mid]} < ${target}: throw away the left half` }; }
+        else { hi = mid - 1; yield { a, mark: rng(), note: `${a[mid]} > ${target}: throw away the right half` }; }
+      }
+    },
+    *lowerBound(a) {
+      a.sort((x, y) => x - y);
+      const n = a.length, x = a[Math.floor(n / 2)];
+      let lo = 0, hi = n;
+      const rng = () => Object.fromEntries(Array.from({ length: Math.max(0, hi - lo) }, (_, k) => [lo + k, 'range']));
+      yield { a, mark: rng(), note: `Lower bound of ${x}: the first index with a value of at least ${x}` };
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        yield { a, mark: { ...rng(), [mid]: 'cmp' }, note: `a[${mid}] = ${a[mid]}${a[mid] < x ? ` < ${x}, so the answer is to the right` : ` ≥ ${x}, so the answer is here or to the left`}` };
+        if (a[mid] < x) lo = mid + 1; else hi = mid;
+      }
+      yield { a, mark: { [lo]: 'done' }, note: `Lower bound of ${x} is index ${lo}` };
+    },
+    *twoPointers(a) {
+      a.sort((x, y) => x - y);
+      const n = a.length, target = a[1] + a[n - 3];
+      let l = 0, r = n - 1;
+      while (l < r) {
+        const s = a[l] + a[r];
+        yield { a, mark: { [l]: 'cmp', [r]: 'cmp' }, note: `Want ${target}. ${a[l]} + ${a[r]} = ${s}` };
+        if (s === target) { yield { a, mark: { [l]: 'done', [r]: 'done' }, note: `Found: ${a[l]} + ${a[r]} = ${target}` }; return; }
+        if (s < target) { l++; } else { r--; }
+        yield { a, mark: { [l]: 'pivot', [r]: 'pivot' }, note: s < target ? 'Too small: move the left pointer right' : 'Too big: move the right pointer left' };
+      }
+      yield { a, mark: {}, note: 'The pointers met: no pair adds up to the target' };
+    },
+    *windowFixed(a) {
+      const n = a.length, k = 3;
+      let sum = a[0] + a[1] + a[2], best = sum, bestAt = 0;
+      const win = (i) => ({ [i]: 'range', [i + 1]: 'range', [i + 2]: 'range' });
+      yield { a, mark: win(0), note: `First window of ${k}: sum ${sum}` };
+      for (let i = 1; i + k <= n; i++) {
+        sum += a[i + k - 1] - a[i - 1];
+        if (sum > best) { best = sum; bestAt = i; }
+        yield { a, mark: { ...win(i), [i + k - 1]: 'swap' }, note: `Slide: add ${a[i + k - 1]}, drop ${a[i - 1]}. Sum ${sum}, best ${best}` };
+      }
+      yield { a, mark: Object.fromEntries([0, 1, 2].map((d) => [bestAt + d, 'done'])), note: `Best window sum: ${best}` };
+    },
+    *windowVar(a) {
+      const n = a.length, target = Math.round(a.reduce((s, x) => s + x, 0) / 3);
+      let l = 0, sum = 0, best = Infinity, bl = 0;
+      const win = (r) => Object.fromEntries(Array.from({ length: r - l + 1 }, (_, k) => [l + k, 'range']));
+      for (let r = 0; r < n; r++) {
+        sum += a[r];
+        yield { a, mark: { ...win(r), [r]: 'swap' }, note: `Grow: add ${a[r]}. Window sum ${sum} (need at least ${target})` };
+        while (sum >= target) {
+          if (r - l + 1 < best) { best = r - l + 1; bl = l; }
+          yield { a, mark: { ...win(r), [l]: 'pivot' }, note: `Valid (length ${r - l + 1}). Shrink: drop ${a[l]}` };
+          sum -= a[l++];
+        }
+      }
+      yield { a, mark: Object.fromEntries(Array.from({ length: best }, (_, k) => [bl + k, 'done'])), note: `Shortest window with sum ≥ ${target}: length ${best}` };
+    },
+    *prefix(a) {
+      const n = a.length;
+      yield { a, mark: { 0: 'done' }, note: `prefix[0] is just ${a[0]}` };
+      for (let i = 1; i < n; i++) {
+        const before = a[i];
+        a[i] += a[i - 1];
+        yield { a, mark: { ...Object.fromEntries(Array.from({ length: i }, (_, k) => [k, 'done'])), [i - 1]: 'pivot', [i]: 'swap' }, note: `prefix[${i}] = prefix[${i - 1}] + ${before} = ${a[i]}` };
+      }
+      yield { a, mark: { 2: 'range', [n - 1]: 'range' }, note: `Now any range sum is one subtraction, e.g. sum of 3..${n - 1} = ${a[n - 1]} - ${a[2]} = ${a[n - 1] - a[2]}` };
+    },
+    *kadane(a) {
+      for (let k = 0; k < a.length; k++) a[k] -= 12;   // add some negatives
+      let cur = a[0], best = a[0], start = 0, bs = 0, be = 0;
+      yield { a, mark: { 0: 'range' }, note: `Start: best sum ending at 0 is ${cur}` };
+      for (let i = 1; i < a.length; i++) {
+        if (a[i] > cur + a[i]) { cur = a[i]; start = i; } else cur += a[i];
+        if (cur > best) { best = cur; bs = start; be = i; }
+        const run = Object.fromEntries(Array.from({ length: i - start + 1 }, (_, k) => [start + k, 'range']));
+        yield { a, mark: { ...run, [i]: 'cmp' }, note: start === i ? `${a[i]} alone beats extending: start again here (${cur})` : `Extend the run with ${a[i]}: ${cur}. Best so far ${best}` };
+      }
+      yield { a, mark: Object.fromEntries(Array.from({ length: be - bs + 1 }, (_, k) => [bs + k, 'done'])), note: `Maximum subarray sum: ${best} (index ${bs} to ${be})` };
+    },
+    *monoStack(a) {
+      const n = a.length, st = [], ans = new Array(n).fill('none');
+      for (let i = 0; i < n; i++) {
+        const stk = () => Object.fromEntries(st.map((k) => [k, 'pivot']));
+        yield { a, mark: { ...stk(), [i]: 'cmp' }, note: `Next is ${a[i]}. The stack holds ${st.map((k) => a[k]).join(', ') || 'nothing'}` };
+        while (st.length && a[st[st.length - 1]] < a[i]) {
+          const j = st.pop(); ans[j] = a[i];
+          yield { a, mark: { ...Object.fromEntries(st.map((k) => [k, 'pivot'])), [j]: 'swap', [i]: 'cmp' }, note: `${a[i]} > ${a[j]}: pop it. Next greater of ${a[j]} is ${a[i]}` };
+        }
+        st.push(i);
+      }
+      yield { a, mark: Object.fromEntries(st.map((k) => [k, 'pivot'])), note: `Done. Still on the stack (no greater value after them): ${st.map((k) => a[k]).join(', ')}` };
     },
   };
 
@@ -712,5 +1095,5 @@
     };
   }
 
-  window.YTBDSA = { list: T, cats: ['Sorting', 'Building blocks', 'Problems', 'Graphs', 'Rate limiters'], viz: V, player, get: (k) => T.find((t) => t.key === k) };
+  window.YTBDSA = { list: T, cats: ['Sorting', 'Searching', 'Building blocks', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Bit manipulation', 'Math', 'Problems', 'Rate limiters'], viz: V, player, get: (k) => T.find((t) => t.key === k) };
 })();

@@ -387,7 +387,7 @@
       { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/?c=sorting', course: 'dsa', on: () => isOn('dsa/'),
         // chapters, like Low level design: each opens the notes with its videos inside
         kids: () => {
-          const D = window.YTBDSA, cats = D ? D.cats : ['Sorting', 'Building blocks', 'Problems', 'Graphs', 'Rate limiters'];
+          const D = window.YTBDSA, cats = D ? D.cats : ['Sorting', 'Searching', 'Building blocks', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Bit manipulation', 'Math', 'Problems', 'Rate limiters'];
           const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : chSlug(cats[0])) : '';
           return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
         } },
