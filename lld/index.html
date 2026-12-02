@@ -200,7 +200,7 @@
     $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${nDone} of ${c.items.length} topics read</span></div><div class="kids">`
       + c.items.map((it, i) => {
         const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
-        return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Part of the pass">🔒</span>' : ''}</button>`;
+        return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
       }).join('') + '</div>';
     const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
@@ -217,7 +217,7 @@
     const it = sec.items[idx];
     const locked = isLocked(idx);
     $('tbody').hidden = locked; $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `${it.name} is part of the pass`, text: `The first ${FREE} topics of every chapter are free. The pass unlocks every notes topic with its video, all 23 design patterns, the company checklists and unlimited mock interviews.` });
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `${it.name} is part of the Premium package`, text: `The first ${FREE} topics of every chapter are free. The Premium package unlocks every notes topic with its video, all 23 design patterns, the company checklists and every mock interview (one of each type a day).` });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;
@@ -258,9 +258,9 @@
     // the lesson's video plays here, above the notes
     if (v.id) {
       $('vid').innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?rel=0" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-        <div class="vcap"><span>▶ ${esc(v.title)}</span><span>·</span><a href="${v.url}">Open in the ${esc(v.course)} course</a>${v.admin && v.paid ? '<span>· Admin view: visitors need the pass for this video</span>' : ''}</div>`;
+        <div class="vcap"><span>▶ ${esc(v.title)}</span><span>·</span><a href="${v.url}">Open in the ${esc(v.course)} course</a>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
     } else {
-      $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the pass</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Unlock everything</button></div>`;
+      $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the Premium package</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Buy premium package</button></div>`;
     }
     $('vid').hidden = false;
   }

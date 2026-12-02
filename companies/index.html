@@ -150,7 +150,7 @@
     root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Your ticks are saved in this browser.</p></div></div>
       <div class="cos">${C.list.map((co) => {
         const per = C.tracks.filter(([t]) => co[t]).map(([t, l]) => [l, count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
-        return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ' <span class="lk" title="Part of the pass">🔒</span>'}</h2><p>${esc(co.blurb)}</p>
+        return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ' <span class="lk" title="Premium">🔒</span>'}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
       }).join('')}

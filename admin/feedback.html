@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback — YourTechBuddy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+  .tile{padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .tile b{display:block;font:600 24px var(--mono)}
+  .tile span{font-size:13px;color:var(--muted)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  .bar input,.bar select{padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);color:var(--text);font-size:14px}
+  .bar input{flex:1;min-width:200px}
+  .bar input:focus,.bar select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:99px;background:var(--panel)}
+  .seg button{border:0;background:none;padding:5px 13px;border-radius:99px;font:500 13px var(--sans);color:var(--text);cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .list{display:flex;flex-direction:column;gap:12px}
+  .card{padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);display:flex;flex-direction:column;gap:10px}
+  .card.done{opacity:.65}
+  .card .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .card .who b{font-weight:600} .card .who a{color:var(--muted);font-size:13.5px}
+  .card .when{margin-left:auto;font-size:13px;color:var(--muted)}
+  .kind{font:600 12px var(--mono);padding:2px 9px;border-radius:99px;background:var(--panel2);border:1px solid var(--border)}
+  .kind.bug{color:var(--err);border-color:currentColor} .kind.payment{color:#b7791f;border-color:currentColor} .kind.idea{color:var(--accent);border-color:currentColor}
+  .prem{font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:0 7px}
+  .stars{color:#e0a400;letter-spacing:1px}
+  .msg{margin:0;white-space:pre-wrap;line-height:1.55;font-size:15px}
+  .meta{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+  .meta span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .meta a{color:var(--muted)}
+  .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .acts input{flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font-size:13.5px}
+  .empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--border-strong);border-radius:var(--r)}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  const esc = YTB.esc, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
+  const KINDS = { bug: '🐞 Bug', idea: '💡 Idea', content: '📚 Course or notes', payment: '💳 Payment', other: 'Other' };
+  let items = [], status = 'new', kind = '', q = '';
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  const when = (t) => new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const ago = (t) => { const d = Math.floor(Date.now() / 1000) - t; return d < 3600 ? `${Math.max(1, Math.round(d / 60))} min ago` : d < 86400 ? `${Math.round(d / 3600)} h ago` : `${Math.round(d / 86400)} d ago`; };
+  const stars = (r) => r ? '★'.repeat(r) + '☆'.repeat(5 - r) : '';
+  function rows() {
+    return items.filter((f) => (status === 'all' || f.status === status) && (!kind || f.kind === kind)
+      && (!q || `${f.name} ${f.email} ${f.message} ${f.page} ${f.admin_note}`.toLowerCase().includes(q)));
+  }
+  function csv() {
+    const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const head = ['Date', 'Name', 'Email', 'Signed in', 'Premium', 'Type', 'Rating', 'Message', 'Page', 'Device', 'Status', 'Your note'];
+    const lines = [head, ...rows().map((f) => [new Date(f.created_at * 1000).toISOString(), f.name, f.email, f.user_id ? 'yes' : 'no', f.premium_until ? 'yes' : 'no', f.kind, f.rating || '', f.message, f.page, f.device, f.status, f.admin_note])];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.map((l) => l.map(c).join(',')).join('\n')], { type: 'text/csv' }));
+    a.download = `yourtechbuddy-feedback-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  }
+  function draw() {
+    const open = items.filter((f) => f.status === 'new').length, rated = items.filter((f) => f.rating);
+    const avg = rated.length ? (rated.reduce((n, f) => n + f.rating, 0) / rated.length).toFixed(1) : '—';
+    const week = items.filter((f) => f.created_at > Date.now() / 1000 - 7 * 86400).length;
+    app.innerHTML = `<div class="head"><h1>Feedback</h1><button class="btn primary" id="dl">Download CSV</button></div>
+      <div class="tiles"><div class="tile"><b>${open}</b><span>to read</span></div><div class="tile"><b>${items.length}</b><span>total</span></div>
+        <div class="tile"><b>${week}</b><span>in the last 7 days</span></div><div class="tile"><b>${avg}</b><span>average rating (${rated.length})</span></div>
+        <div class="tile"><b>${items.filter((f) => f.kind === 'bug').length}</b><span>bug reports</span></div></div>
+      <div class="bar"><div class="seg" role="group" aria-label="Status">${[['new', 'To read'], ['done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-st="${k}" aria-pressed="${status === k}">${l}</button>`).join('')}</div>
+        <select id="kind" aria-label="Type"><option value="">All types</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input id="q" placeholder="Search messages, names, emails, pages" value="${esc(q)}" aria-label="Search"></div>
+      <div class="list" id="list"></div>`;
+    $('dl').onclick = csv;
+    drawList();
+  }
+  function drawList() {
+    const rs = rows();
+    $('list').innerHTML = rs.map((f) => `<article class="card ${f.status}" data-id="${f.id}">
+        <div class="top"><span class="kind ${esc(f.kind)}">${esc(KINDS[f.kind] || f.kind)}</span>
+          <span class="who"><b>${esc(f.name || 'Not signed in')}</b> <a href="mailto:${esc(f.email)}?subject=${encodeURIComponent('Your YourTechBuddy feedback')}">${esc(f.email)}</a></span>
+          ${f.premium_until ? '<span class="prem">Premium</span>' : ''}${f.rating ? `<span class="stars" title="${f.rating} out of 5">${stars(f.rating)}</span>` : ''}
+          <span class="when" title="${esc(when(f.created_at))}">${esc(ago(f.created_at))}</span></div>
+        <p class="msg">${esc(f.message)}</p>
+        <div class="meta">${f.page ? `<span>From: <a href="${esc(f.page)}" target="_blank" rel="noopener">${esc(f.page.replace(/^https?:\/\/[^/]+/, '') || '/')}</a></span>` : ''}<span title="${esc(f.device)}">${esc(f.device.split(' · ').slice(1).join(' · ') || f.device.slice(0, 60))}</span><span>${esc(when(f.created_at))}</span><span>${f.user_id ? 'Signed in' : 'Not signed in'}</span></div>
+        <div class="acts"><button class="btn sm ${f.status === 'new' ? 'primary' : ''}" data-done="${f.status === 'new' ? 'done' : 'new'}">${f.status === 'new' ? '✓ Mark done' : 'Mark as to read'}</button>
+          <a class="btn sm" href="mailto:${esc(f.email)}?subject=${encodeURIComponent('Your YourTechBuddy feedback')}">Reply by email</a>
+          <input data-note value="${esc(f.admin_note)}" placeholder="Private note (saved when you click away)" maxlength="1000" aria-label="Private note"></div>
+      </article>`).join('') || `<div class="empty">${items.length ? 'Nothing matches these filters.' : 'No feedback yet. People can send it from the Send feedback link in the sidebar and footer.'}</div>`;
+  }
+  async function save(id, body) {
+    try { items = (await YTB.api('/api/admin/feedback/' + id, { method: 'PATCH', body })).feedback; drawList(); }
+    catch (e) { YTB.toast(e.message); }
+  }
+  app.addEventListener('click', (e) => {
+    const s = e.target.closest('[data-st]'); if (s) { status = s.dataset.st; draw(); return; }
+    const d = e.target.closest('[data-done]'); if (d) save(d.closest('.card').dataset.id, { status: d.dataset.done });
+  });
+  app.addEventListener('change', (e) => {
+    if (e.target.id === 'kind') { kind = e.target.value; drawList(); }
+    if (e.target.matches('[data-note]')) save(e.target.closest('.card').dataset.id, { admin_note: e.target.value });
+  });
+  app.addEventListener('input', (e) => { if (e.target.id === 'q') { q = e.target.value.trim().toLowerCase(); drawList(); } });
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return; // the site-wide sign-in screen shows instead
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    gate('Loading…');
+    try { items = (await YTB.api('/api/admin/feedback')).feedback; }
+    catch (e) { return gate(`<b>Couldn't load feedback</b><span>${esc(e.message)}${e.status === 404 || /no such table/i.test(e.message) ? ' — run the database update and deploy the API first.' : ''}</span>`); }
+    draw();
+  })();
+</script>
+</body>
+</html>

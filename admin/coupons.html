@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Coupons — Admin</title>
+<title>Coupons — YourTechBuddy</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
-  .head h1{font:600 24px var(--sans);margin:0;margin-right:auto}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
   .card{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);padding:18px;margin-bottom:20px}
   .card h2{margin:0 0 4px;font-size:17px} .card p.sub{margin:0 0 14px;color:var(--muted);font-size:14px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
@@ -60,7 +60,7 @@
 
   function draw() {
     app.innerHTML = `<div class="head"><h1>Coupons</h1></div>
-      <section class="card"><h2>New coupon</h2><p class="sub">Give each influencer their own code, so you can see exactly who brings in sales. Every code applies to the ₹${price}/year pass, which unlocks the whole site. A 100% code gives the pass for free (good for giving the influencer access).</p>
+      <section class="card"><h2>New coupon</h2><p class="sub">Give each influencer their own code, so you can see exactly who brings in sales. Every code applies to the ₹${price}/year Premium package, which unlocks the whole site. A 100% code gives the Premium package for free (good for giving the influencer access).</p>
         <form id="f"><div class="grid">
           <label><b>Code</b><input id="f-code" required maxlength="30" placeholder="RAHUL20" autocomplete="off"></label>
           <label><b>Discount</b><select id="f-kind"><option value="pct">% off</option><option value="amt">₹ off</option></select></label>

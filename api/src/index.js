@@ -87,6 +87,8 @@ async function route(req, env) {
     return mergeProgress(env, user, await readJSON(req));
   }
 
+  if (path === '/api/feedback' && m === 'POST') return sendFeedback(req, env, await readJSON(req));
+
   if (path === '/api/resume') {
     const user = await requireUser(req, env);
     if (m === 'GET') return resumeStatus(env, user);
@@ -118,6 +120,16 @@ async function route(req, env) {
       return updateLesson(env, Number(mt[1]), await readJSON(req));
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
+    if (path === '/api/admin/feedback' && m === 'GET') return listFeedback(env);
+    if ((mt = path.match(/^\/api\/admin\/feedback\/(\d+)$/)) && m === 'PATCH') {
+      const b = await readJSON(req), sets = [], binds = [];
+      if (b.status !== undefined) { sets.push('status = ?'); binds.push(b.status === 'done' ? 'done' : 'new'); }
+      if (b.admin_note !== undefined) { sets.push('admin_note = ?'); binds.push(str(b.admin_note, 1000)); }
+      if (!sets.length) throw httpError(400, 'Nothing to change');
+      const r = await env.DB.prepare(`UPDATE feedback SET ${sets.join(', ')} WHERE id = ? RETURNING id`).bind(...binds, Number(mt[1])).first();
+      if (!r) throw httpError(404, 'Feedback not found');
+      return listFeedback(env);
+    }
     if (path === '/api/admin/coupons' && m === 'GET') return listCoupons(env);
     if (path === '/api/admin/coupons' && m === 'POST') return saveCoupon(env, await readJSON(req));
     if ((mt = path.match(/^\/api\/admin\/coupons\/([A-Z0-9_-]+)$/)) && m === 'PATCH') {
@@ -749,7 +761,7 @@ async function practiceRoutes(req, env, path, m, url) {
       }
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
-        const L = SharedTracks.get(tr).label, pass = `the YourTechBuddy pass: ₹${coursePrice(env)} for a year, everything on the site`;
+        const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${coursePrice(env)} for a year, access to the full website`;
         if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (one a day) unlocks with ${pass}.`);
         if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
@@ -1125,6 +1137,32 @@ async function markPaid(env, orderId, paymentId) {
   return done || p;
 }
 
+/* ---------- Feedback ---------- */
+const FEEDBACK_KINDS = ['bug', 'idea', 'content', 'payment', 'other'];
+async function sendFeedback(req, env, b) {
+  const user = await optionalUser(req, env);
+  const message = str(b.message, 4000).trim();
+  if (message.length < 5) throw httpError(400, 'Please write a little more so we can act on it.');
+  const email = user ? user.email : str(b.email, 200).trim();
+  if (!user && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw httpError(400, 'Add your email so we can reply.');
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  // simple spam guard: 10 a day per person (or per network when signed out)
+  const since = now() - 86400;
+  const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE created_at > ? AND (' + (user ? 'user_id = ?' : 'ip = ?') + ')').bind(since, user ? user.id : ip).first()).n;
+  if (n >= 10) throw httpError(429, "You've sent a lot of feedback today. Thank you! Please try again tomorrow.");
+  const rating = Number(b.rating);
+  await env.DB.prepare('INSERT INTO feedback (user_id, name, email, kind, rating, message, page, device, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(user ? user.id : null, user ? str(user.name, 120) : str(b.name, 120), email, FEEDBACK_KINDS.includes(b.kind) ? b.kind : 'other',
+      rating >= 1 && rating <= 5 ? Math.round(rating) : null, message, str(b.page, 300), str(b.device, 300), ip, now()).run();
+  return json({ ok: true });
+}
+async function listFeedback(env) {
+  const rows = (await env.DB.prepare(`SELECT f.id, f.user_id, f.name, f.email, f.kind, f.rating, f.message, f.page, f.device, f.status, f.admin_note, f.created_at,
+      (SELECT MAX(expires_at) FROM purchases p WHERE p.user_id = f.user_id AND p.status = 'paid' AND p.expires_at > ${now()}) AS premium_until
+    FROM feedback f ORDER BY f.created_at DESC LIMIT 1000`).all()).results;
+  return json({ feedback: rows });
+}
+
 /* ---------- Coupons ---------- */
 const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
 async function quote(env, slug, couponIn) {
@@ -1180,9 +1218,9 @@ async function payRoutes(req, env, path, m) {
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
     const b = await readJSON(req);
-    const course = { slug: PASS, title: 'YourTechBuddy pass' }; // one pass unlocks the whole site
+    const course = { slug: PASS, title: 'Premium package' }; // one pass unlocks the whole site
     const has = await passExpiry(env, user);
-    if (has && has - now() > 30 * 86400) throw httpError(409, `You already have full access until ${new Date(has * 1000).toDateString()}.`);
+    if (has && has - now() > 30 * 86400) throw httpError(409, `You already have the Premium package until ${new Date(has * 1000).toDateString()}.`);
     const q = await quote(env, PASS, b.coupon);
     if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
     if (q.final === 0) {

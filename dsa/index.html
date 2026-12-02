@@ -271,7 +271,7 @@
     $('tbody').hidden = locked; $('lockbox').hidden = !locked;
     if (locked) {
       viz.stop(); $('yt').innerHTML = '';
-      $('lockbox').innerHTML = YTB.paywall({ title: `${t.name} is part of the pass`, text: `The first ${FREE} topics of every chapter are free. The pass unlocks every DSA and LLD topic with its video, the company checklists and unlimited mock interviews.` });
+      $('lockbox').innerHTML = YTB.paywall({ title: `${t.name} is part of the Premium package`, text: `The first ${FREE} topics of every chapter are free. The Premium package unlocks every DSA and LLD topic with its video, the company checklists and every mock interview (one of each type a day).` });
       $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent;
       document.title = `${t.name} — DSA — YourTechBuddy`;
       drawList(); return;
@@ -298,7 +298,7 @@
   function drawList() {
     const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
     $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read</span></div><div class="kids">`
-      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${isLocked(t) ? '<span class="lk" title="Part of the pass">🔒</span>' : ''}</button>`).join('') + '</div>';
+      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`).join('') + '</div>';
     const pl = $('plist'), c = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (c && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, c.offsetTop - pl.clientHeight / 2);
   }

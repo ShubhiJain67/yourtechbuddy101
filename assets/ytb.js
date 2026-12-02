@@ -293,7 +293,7 @@
     .pw h3{margin:0;font-size:20px} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--text)}
     .pw ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:14px;color:var(--muted)}
     .pw ul li::before{content:"✓ ";color:var(--ok)}
-    .pw .pw-price{font:700 30px var(--sans)} .pw .pw-price small{font-size:14px;font-weight:500;color:var(--muted)}
+    .pw .pw-sub{font-weight:600;color:var(--accent)} .pw .pw-price{font:700 30px var(--sans)} .pw .pw-price small{font-size:14px;font-weight:500;color:var(--muted)}
     .pw .pw-cpn{display:flex;flex-direction:column;align-items:center;gap:6px}
     .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}
     .pw .pw-link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
@@ -361,6 +361,7 @@
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     bars: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V3"/>',
     server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
     tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
@@ -422,7 +423,8 @@
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
       ${session ? item('me/', 'My learning', 'me') : ''}
-      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${item('feedback/', 'Send feedback', 'chat')}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
@@ -431,8 +433,10 @@
     if (ons.length > 1) { const best = [...ons].sort((a, b) => b.getAttribute('href').length - a.getAttribute('href').length)[0]; ons.forEach((a) => { if (a !== best) a.classList.remove('on'); }); }
     header.prepend(sn);
     // the same footer on every page
-    const foot = document.querySelector('body > footer');
-    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1</a>`;
+    let foot = document.querySelector('body > footer');
+    // pages written without a footer get the same one (full-screen tools opt out with <body data-footer="off">)
+    if (!foot && document.body.dataset.footer !== 'off') { foot = document.createElement('footer'); const sc = document.querySelector('body > script'); sc ? document.body.insertBefore(foot, sc) : document.body.appendChild(foot); }
+    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}feedback/">Feedback</a> · <a href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1</a>`;
     const auth = document.getElementById('auth');
     const slot = sn.querySelector('.sn-slot');
     if (auth) slot.replaceWith(auth); else slot.remove();
@@ -473,6 +477,7 @@
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
       { g: 'Pages', t: 'All courses', u: ROOT + 'courses/', ic: 'courses' },
+      { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
       { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },
       { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'lld/?t=patterns', ic: 'pattern' },
@@ -487,7 +492,7 @@
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
@@ -602,7 +607,7 @@
     g.id = 'ytb-gate'; g.className = 'page';
     g.innerHTML = `<div class="ytb-gate"><img src="${ROOT}assets/logo.png" alt="" width="56" height="56">
       <h1>Sign in to continue</h1>
-      <p>Sign in with Google to open the courses, notes, algorithms, company checklists and mock interviews. Lots of it is free; one pass unlocks the rest.</p>
+      <p>Sign in with Google to open the courses, notes, algorithms, company checklists and mock interviews. Lots of it is free; the Premium package gives you the full website.</p>
       <div id="ytb-gate-gsi"></div>
       <a class="ytb-gate-home" href="${ROOT}">See what's inside first</a></div>`;
     const header = document.querySelector('body > header');
@@ -617,7 +622,7 @@
      order and checks Razorpay's signature, so a purchase can't be faked from the browser. Resolves true once unlocked. */
   async function buyPass(coupon) {
     const slug = 'pass';
-    if (!session) { alertBox('Sign in first, then unlock everything.'); return false; }
+    if (!session) { alertBox('Sign in first, then buy the Premium package.'); return false; }
     const code = coupon === undefined ? LS.get('ytb:coupon', '') : coupon;
     const o = await api('/api/pay/order', { method: 'POST', body: { coupon: code || '' } });
     if (o.free) { accessP = null; track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
@@ -626,7 +631,7 @@
     return new Promise((resolve, reject) => {
       const rzp = new window.Razorpay({
         key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
-        name: 'YourTechBuddy', description: `${o.course}: ${Math.round(o.days / 365) === 1 ? '1 year' : o.days + ' days'} access`,
+        name: 'YourTechBuddy', description: `Premium package: ${Math.round(o.days / 365) === 1 ? '1 year' : o.days + ' days'} access`,
         prefill: { name: o.name, email: o.email }, notes: { course: slug },
         theme: { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#13707E' },
         handler: async (resp) => {
@@ -657,18 +662,19 @@
   }
 
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
-  const PERKS = ['Every video lesson', 'All DSA and LLD notes', 'Company checklists', 'Unlimited mock interviews'];
-  function paywall({ title = 'Unlock everything on YourTechBuddy', text = '' } = {}) {
+  const PERKS = ['Every video lesson', 'All DSA and LLD notes', 'Company checklists', 'Every mock interview'];
+  function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     const c = LS.get('ytb:coupon', '');
     if (c) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), c)), 0);
     return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       <ul>${PERKS.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <div class="pw-sub">Premium package: get access to the full website</div>
       <div class="pw-price">${priceText()} <small>for 1 year</small></div>
       <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
         <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
         <span class="fine pw-cmsg"></span></div>
-      <button class="btn primary lg" data-pw-buy>Unlock everything</button>
-      <span class="fine">One payment, the whole site for a year. Secure payment by Razorpay (UPI, cards, netbanking). No refunds: <a href="${ROOT}refund.html">refund policy</a>.</span>
+      <button class="btn primary lg" data-pw-buy>Buy premium package</button>
+      <span class="fine">Get access to the full website for a year with one payment. Secure payment by Razorpay (UPI, cards, netbanking). No refunds: <a href="${ROOT}refund.html">refund policy</a>.</span>
       <span class="fine pw-msg"></span></div>`;
   }
   async function applyPwCoupon(box, code) {

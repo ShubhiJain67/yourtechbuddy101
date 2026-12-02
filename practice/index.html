@@ -248,15 +248,15 @@
     const locked = !!(usage && !usage.unlimited && usage.startedToday?.[track]);
     const TR = YTBTracks.get(track).label;
     const acc = access && access.mocks && access.mocks[track];
-    // the first 2 problems of each type are free; the rest are part of the pass
+    // one free interview of each type (on the first 2 problems); the rest are in the Premium package
     const paidOnly = !!(acc && !acc.unlocked && !(usage && usage.unlimited));
     const freeSet = new Set(paidOnly ? acc.freeSlugs || [] : []);
     const freeUsed = paidOnly && acc.left === 0;
     const passLocked = (p) => paidOnly && (freeUsed || !freeSet.has(p.slug));
     $('quota').innerHTML = !YTB.user ? `<div class="panel quota"><i class="dot"></i><span><b>One free ${TR} interview.</b> Sign in to start.</span></div>`
       : !usage ? '' : usage.unlimited ? `<div class="panel quota"><i class="dot"></i><span><b>Admin:</b> no daily interview limit for you.</span></div>`
-      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (one a day) unlocks with the YourTechBuddy pass (₹${access.price} for a year, everything on the site). <button class="btn primary sm" data-pw-buy>Unlock everything</button></span></div>`
-      : paidOnly && !locked ? `<div class="panel quota"><i class="dot"></i><span><b>You get one free ${TR} interview</b>, on either of the first ${freeSet.size} problems. Everything else 🔒 unlocks with the YourTechBuddy pass (₹${access.price} for a year). <button class="btn primary sm" data-pw-buy>Unlock everything</button></span></div>`
+      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (one a day) unlocks with the Premium package (₹${access.price} for a year, access to the full website). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
+      : paidOnly && !locked ? `<div class="panel quota"><i class="dot"></i><span><b>You get one free ${TR} interview</b>, on either of the first ${freeSet.size} problems. Everything else 🔒 unlocks with the Premium package (₹${access.price} for a year). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
       : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${TR} interview.</b> A new one unlocks at 5:30 AM IST. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Can't wait? Book a live mock ↗</a></span></div>`
       : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interview is ready.</b> You get one of each type a day.</span></div>`;
     const list = problems.filter((p) => (p.track || 'lld') === track && (!diff || p.difficulty === diff) && (!q || (p.title + ' ' + p.summary).toLowerCase().includes(q)));

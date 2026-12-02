@@ -247,7 +247,7 @@
         root.innerHTML = `<div class="gate wide">
           <b>${p ? esc(p.title) : 'Unlock more mock interviews'}</b>
           ${p ? `<span class="stmt-t">${esc(p.statement)}</span>` : ''}
-          ${YTB.paywall({ title: 'Unlock unlimited mock interviews', text: e.message })}
+          ${YTB.paywall({ title: 'Unlock every mock interview', text: e.message })}
         </div>`;
         return;
       }
@@ -347,6 +347,7 @@
 
   function render() {
     const p = attempt.problem, unlocked = maxUnlocked();
+    document.title = `${p.title} mock interview — YourTechBuddy`;
     try { localStorage.setItem(stepKey(), String(cur)); } catch {}
     const elapsed = Math.max(0, Math.floor(Date.now() / 1000 - attempt.created_at));
     root.innerHTML = `

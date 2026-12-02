@@ -275,11 +275,11 @@
     const el = $('acc'); if (!el || !A) return;
     if (A.admin) el.innerHTML = '';
     else if (A.unlocked && A.expires_at) el.innerHTML = `<span>Full access until ${until(A.expires_at)}</span>`;
-    else if (hasLocked) el.innerHTML = `<span>First module free</span><button class="btn primary" data-buy>Unlock everything · ${price}/year</button>`;
+    else if (hasLocked) el.innerHTML = `<span>First module free</span><button class="btn primary" data-buy>Buy premium package · ${price}/year</button>`;
     else el.innerHTML = '';
   }
   function drawPay() {
-    $('pay').innerHTML = YTB.paywall({ title: 'Part of the YourTechBuddy pass', text: `The first module of ${course.title} is free. One pass unlocks every lesson, quiz and lesson code on the site, plus the notes, company checklists and mock interviews.` });
+    $('pay').innerHTML = YTB.paywall({ title: 'Part of the Premium package', text: `The first module of ${course.title} is free. The Premium package unlocks every lesson, quiz and lesson code on the site, plus the notes, company checklists and mock interviews.` });
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-buy]'); if (!b) return;

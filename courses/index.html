@@ -83,7 +83,7 @@
       const cover = (last && last.v) || live.find((l) => l.youtube)?.youtube;
       const A = c.access, paidLocked = lessons.some((l) => l.locked);
       const until = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-      const priceTag = !A || A.admin ? '' : A.unlocked && A.expires_at ? `<span class="tag own">Yours until ${until(A.expires_at)}</span>` : paidLocked ? `<span class="tag price">First module free · rest in the ₹${A.price}/year pass</span>` : '';
+      const priceTag = !A || A.admin ? '' : A.unlocked && A.expires_at ? `<span class="tag own">Yours until ${until(A.expires_at)}</span>` : paidLocked ? `<span class="tag price">First module free · rest in Premium (₹${A.price}/year)</span>` : '';
       const a = document.createElement('a');
       a.className = 'card ccard';
       a.href = `watch.html?c=${encodeURIComponent(c.slug)}${lastQ}`;
