@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-public>
 <head>
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="../assets/favicon.png">
@@ -136,7 +136,6 @@
         <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
       </div>
 
-      <div class="lockbox" id="lockbox" hidden></div>
       <div class="tbody" id="tbody">
       <div class="vid" id="vid" hidden>
         <div class="vid-h"><b>Video explanation</b><div class="lang" id="lang" role="group" aria-label="Video language" hidden></div></div>
@@ -170,6 +169,7 @@
       <div class="lc" id="lc" hidden><div class="lc-h"><b>Practice questions</b><span>Free LeetCode problems that use this pattern</span></div><ol id="lc-list"></ol></div>
       <div class="markrow" id="markrow"></div>
       </div>
+      <div class="lockbox" id="lockbox" hidden></div>
     </section>
   </div>
 </main>
@@ -277,15 +277,7 @@
     const t = cur, ch = chOf(t), locked = isLocked(t);
     $('title').textContent = ch.title;
     YTB.markNav(`dsa/?c=${ch.key}`);
-    $('tbody').hidden = locked; $('lockbox').hidden = !locked;
-    if (locked) {
-      viz.stop(); $('yt').innerHTML = '';
-      $('lockbox').innerHTML = YTB.paywall({ title: `${t.name} is part of the Premium package`, text: `The first ${FREE} topics of every chapter are free. The Premium package unlocks every DSA and LLD topic with its video, the company checklists and every mock interview (one of each type a day).` });
-      $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent;
-      document.title = `${t.name} — DSA — YourTechBuddy`;
-      drawList(); return;
-    }
-    drawMark();
+    $('lockbox').hidden = !locked;
     $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = t.when;
     document.title = `${t.name} — DSA — YourTechBuddy`;
     $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
@@ -296,7 +288,14 @@
       : [['Best', t.cx.best], ['Average', t.cx.avg], ['Worst', t.cx.worst], ['Space', t.cx.space], ['Stable', t.cx.stable ? 'Yes' : 'No'], ['In place', t.cx.inPlace ? 'Yes' : 'No']];
     $('cx').innerHTML = cxRows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     $('legend').innerHTML = (t.rl ? LEGEND_RL : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(t.viz) ? LEGEND_ARR : LEGEND_SORT).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
-    drawVideo(t);
+    if (locked) {
+      // a preview: the visual, complexity and "use it when" stay open; the video, code and practice need Premium
+      $('vid').hidden = true; $('yt').innerHTML = ''; $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = '';
+      const extra = [t.videos && Object.keys(t.videos).length ? 'the video' : '', 'the code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
+      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
+      drawList(); return;
+    }
+    drawMark(); drawVideo(t);
     $('lc').hidden = !(t.links && t.links.length);
     $('lc-list').innerHTML = (t.links || []).map((l) => `<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`).join('');
     drawList(); drawCode(t);
@@ -323,6 +322,7 @@
     const r = read(), a = b.dataset.mark;
     if (a === 'undo') delete r[cur.key]; else if (a !== 'next') r[cur.key] = Date.now();
     YTB.LS.set(READ, r);
+    if (a === 'read') YTB.nudgeSignIn();
     if (a === 'read' || a === 'next') { move(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else { drawMark(); drawList(); }
   });

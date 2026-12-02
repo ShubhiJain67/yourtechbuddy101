@@ -213,6 +213,20 @@
     setTimeout(() => d.remove(), 5000);
   }
 
+  /* Signed-out readers can learn freely; the first time they tick something off, offer to keep it on their account.
+     Shown once per browser. */
+  function nudgeSignIn() {
+    if (!authOn || session || LS.get('ytb:nudged', false) || document.querySelector('.ytb-nudge')) return;
+    LS.set('ytb:nudged', true);
+    const d = document.createElement('div');
+    d.className = 'ytb-nudge'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Keep your progress');
+    d.innerHTML = `<button class="x" aria-label="Close">×</button><b>Nice, that's saved in this browser</b><p>Sign in to keep your progress on every device and get a free mock interview.</p><div class="g"></div>`;
+    document.body.appendChild(d);
+    d.querySelector('.x').onclick = () => d.remove();
+    renderGoogleButton(d.querySelector('.g'), { size: 'medium' }).catch(() => d.querySelector('.g').remove());
+    track('sign-in-nudge', { page: location.pathname.replace(ROOT, '/') });
+  }
+
   /* "Book a 1:1" strip used on several pages: YTB.bookStrip({ title, text, cta }) */
   function bookStrip({ title = 'Talk it through 1:1', text = 'Book a video session for mock interviews, resume reviews or career guidance.', cta = 'Book on Topmate' } = {}) {
     return `<div class="panel book-strip"><span class="ic">${icon('plan')}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p></div><span class="sp"></span><a class="btn" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">${esc(cta)} ↗</a></div>`;
@@ -235,13 +249,14 @@
   function aboutBlock() {
     const a = CFG.about || {}, t = CFG.testimonials || [];
     const pic = a.photo ? `${ROOT}${a.photo}` : `${ROOT}assets/logo.png`;
-    const list = ['mock-lld', 'mock-dsa', 'resume-live'].map(sess).filter(Boolean);
+    const list = ['mock-lld', 'mock-dsa', 'resume-live', 'question'].map(sess).filter(Boolean);
     return `<section class="about panel">
       <div class="about-me"><img src="${esc(pic)}" alt="" width="64" height="64"><div><b>${esc(a.name || 'YourTechBuddy')}</b><span>${esc(a.role || '')}</span></div></div>
       <p class="about-line">${esc(a.line || '')}</p>
       ${t.length ? `<div class="about-q">${t.slice(0, 2).map((q) => `<figure><blockquote>“${esc(q.text)}”</blockquote><figcaption>${esc(q.name)}${q.role ? `, ${esc(q.role)}` : ''}</figcaption></figure>`).join('')}</div>` : ''}
       <ul class="about-s">${list.map((s) => `<li><span>${esc(s.title)}</span><em>${esc(sessMeta(s))}</em></li>`).join('')}</ul>
       <div class="about-a"><a class="btn primary" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a><span>Sessions from ${fromPrice()}</span></div>
+      <p class="about-pass">Would rather practise on your own? The Premium package is ${priceText()} for a whole year, less than a third of one ${inr(Math.max(...list.map((x) => x.price)))} mock interview. <a href="${ROOT}#plans">See what's in it</a></p>
     </section>`;
   }
 
@@ -292,6 +307,19 @@
     body.shell .sn-row .ytb-menu{top:auto;bottom:44px;left:0;right:auto}
     body.shell .sn-row .ytb-user{display:flex}
     @media (max-width:900px){body.shell .sn-row .ytb-menu{bottom:auto;top:44px;left:auto;right:0}}
+    .ytb-modal{position:fixed;inset:0;z-index:120;background:rgba(10,14,20,.55);display:grid;place-items:center;padding:16px}
+    .ytb-modal-box{position:relative;width:min(440px,100%);background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:26px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+    .ytb-modal-box h2{margin:0;font:700 20px var(--sans)}.ytb-modal-box p{margin:0 0 6px;color:var(--muted);font-size:14.5px;line-height:1.5}
+    .ytb-modal-box .x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
+    .ytb-modal-box.welcome{text-align:left;align-items:stretch}
+    .ytb-modal-box .wl{display:block;padding:12px 14px;border:1px solid var(--border);border-radius:10px;color:var(--text);text-decoration:none}
+    .ytb-modal-box .wl:hover{border-color:var(--accent)}.ytb-modal-box .wl b{display:block;font-size:15px}.ytb-modal-box .wl span{font-size:13px;color:var(--muted)}
+    .ytb-cbar{display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:10px 14px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;font-size:14px;line-height:1.45}
+    .ytb-cbar span{flex:1}.ytb-cbar s{color:var(--muted)}.ytb-cbar .x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+    .ytb-nudge{position:fixed;right:20px;bottom:20px;z-index:90;width:min(340px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.22);padding:16px 18px;font-size:14px}
+    .ytb-nudge b{display:block;padding-right:22px}.ytb-nudge p{margin:6px 0 12px;color:var(--muted);line-height:1.45}
+    .ytb-nudge .x{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+    @media (max-width:900px){.ytb-nudge{right:16px;bottom:76px}}
     .ytb-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.25);padding:10px 16px;border-radius:8px;z-index:100;font-size:14px}`;
   css += `
     .theme-toggle{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
@@ -637,7 +665,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, track, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, track, nudgeSignIn, signInFor, perks, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -754,24 +782,30 @@
   const forgetAccess = () => { accessP = null; LS.del(ACC_KEY); };
 
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
-  const PERKS = ['Every video lesson', 'All DSA and LLD notes', 'Company checklists', 'Every mock interview'];
+  // what Premium adds, in numbers when the page has the data loaded
+  function perks() {
+    const D = window.YTBDSA, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
+    const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
+    const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics, each with its video` : 'Every DSA and LLD topic, each with its video';
+    const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
+    return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day'];
+  }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     const c = LS.get('ytb:coupon', '');
     if (c) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), c)), 0);
     return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
-      <ul>${PERKS.map((x) => `<li>${x}</li>`).join('')}</ul>
-      <div class="pw-sub">Premium package: get access to the full website</div>
-      <div class="pw-price">${priceText()} <small>for 1 year</small></div>
+      <ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="pw-price">${priceText()} <small>for 1 year · one payment</small></div>
       <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
         <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
         <span class="fine pw-cmsg"></span></div>
-      <button class="btn primary lg" data-pw-buy>Buy premium package</button>
-      <span class="fine">Get access to the full website for a year with one payment. Secure payment by Razorpay (UPI, cards, netbanking). No refunds: <a href="${ROOT}refund.html">refund policy</a>.</span>
+      <button class="btn primary lg" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
+      <span class="fine">${session ? '' : 'Signing in takes a few seconds with Google. '}Not a subscription: a full year, then it simply ends. Pay with UPI, cards or netbanking through Razorpay. <a href="${ROOT}refund.html">Refund policy</a></span>
       <span class="fine pw-msg"></span></div>`;
   }
   async function applyPwCoupon(box, code) {
     const msg = box.querySelector('.pw-cmsg'), pr = box.querySelector('.pw-price');
-    const plain = `${priceText()} <small>for 1 year</small>`;
+    const plain = `${priceText()} <small>for 1 year · one payment</small>`;
     code = (code || '').trim().toUpperCase();
     if (!code) { LS.del('ytb:coupon'); pr.innerHTML = plain; msg.textContent = ''; return; }
     msg.textContent = 'Checking…';
@@ -779,7 +813,7 @@
       const q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
       if (!q.coupon) { LS.del('ytb:coupon'); msg.textContent = q.message || 'That code is not valid.'; pr.innerHTML = plain; return; }
       LS.set('ytb:coupon', q.coupon);
-      pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year</small>`;
+      pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year · one payment</small>`;
       msg.textContent = `✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`;
     } catch (err) { msg.textContent = err.message; }
   }
@@ -792,13 +826,70 @@
     if (o) { const f = o.parentNode.querySelector('form'); f.hidden = false; o.remove(); f.querySelector('input').focus(); return; }
     const b = e.target.closest('[data-pw-buy]'); if (!b) return;
     e.preventDefault();
+    if (!session) { signInFor('buy'); return; }
     const t = b.textContent, msg = b.closest('.pw')?.querySelector('.pw-msg');
     b.disabled = true; b.textContent = 'Opening payment…';
     try {
-      if (await buyPass()) { b.textContent = 'Unlocked! Loading…'; location.reload(); return; }
+      if (await buyPass()) { welcomeNext(); b.textContent = 'Unlocked! Loading…'; location.reload(); return; }
     } catch (err) { if (msg) msg.textContent = err.message; else alertBox(err.message); }
     b.disabled = false; b.textContent = t;
   });
+
+  /* Sign-in dialog for an action (buying): after Google sign-in the page reloads and carries on. */
+  function signInFor(next) {
+    if (!authOn) return;
+    try { sessionStorage.setItem('ytb:after-signin', next); } catch {}
+    document.querySelector('.ytb-modal')?.remove();
+    const d = document.createElement('div');
+    d.className = 'ytb-modal';
+    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true" aria-labelledby="ytb-m-h"><button class="x" aria-label="Close">×</button>
+      <h2 id="ytb-m-h">Sign in to get Premium</h2><p>Premium is saved to your Google account, so it works on every device. The payment window opens right after you sign in.</p>
+      <div class="g"></div></div>`;
+    const close = () => { d.remove(); try { sessionStorage.removeItem('ytb:after-signin'); } catch {} };
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) close(); });
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+    document.body.appendChild(d);
+    renderGoogleButton(d.querySelector('.g'), { size: 'large' }).catch(() => (d.querySelector('.g').textContent = 'Google sign-in could not load. Check your connection and try again.'));
+    track('sign-in-to-buy', { page: location.pathname.replace(ROOT, '/') });
+  }
+  async function resumeAfterSignIn() {
+    let next = null;
+    try { next = sessionStorage.getItem('ytb:after-signin'); sessionStorage.removeItem('ytb:after-signin'); } catch {}
+    if (next !== 'buy' || !session) return;
+    const a = await access();
+    if (a.unlocked) { alertBox('You already have Premium. Everything is unlocked.'); return; }
+    try { if (await buyPass()) { welcomeNext(); location.reload(); } } catch (err) { alertBox(err.message); }
+  }
+  // after paying: one short "here's where to start" on the next page load
+  function welcomeNext() { try { sessionStorage.setItem('ytb:welcome', '1'); } catch {} }
+  function showWelcome() {
+    try { if (!sessionStorage.getItem('ytb:welcome')) return; sessionStorage.removeItem('ytb:welcome'); } catch { return; }
+    const d = document.createElement('div');
+    d.className = 'ytb-modal';
+    d.innerHTML = `<div class="ytb-modal-box welcome" role="dialog" aria-modal="true" aria-labelledby="ytb-w-h"><button class="x" aria-label="Close">×</button>
+      <h2 id="ytb-w-h">You have Premium 🎉</h2><p>Everything on the site is open for the next year. Three good places to start:</p>
+      <a class="wl" href="${ROOT}practice/"><b>Take a mock interview</b><span>An AI interviewer scores every step. One of each type, every day.</span></a>
+      <a class="wl" href="${ROOT}companies/"><b>Open your company checklist</b><span>The must-do questions for the company you're interviewing with.</span></a>
+      <a class="wl" href="${ROOT}dsa/"><b>Carry on with DSA</b><span>Every topic and video is unlocked.</span></a></div>`;
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });
+    document.body.appendChild(d);
+  }
+  // creator links: say straight away that the discount is waiting, so the link feels like it worked
+  async function couponBanner(fromLink) {
+    const code = LS.get('ytb:coupon', '');
+    if (!code || !apiOn || document.querySelector('.ytb-cbar')) return;
+    let shown = {}; try { shown = JSON.parse(sessionStorage.getItem('ytb:cbar') || '{}'); } catch {}
+    if (!fromLink && shown[code]) return;
+    if (session) { const a = accessNow() || await access(); if (a.unlocked) return; }
+    let q; try { q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } }); } catch { return; }
+    if (!q.coupon) { LS.del('ytb:coupon'); return; }
+    try { shown[code] = 1; sessionStorage.setItem('ytb:cbar', JSON.stringify(shown)); } catch {}
+    const d = document.createElement('div');
+    d.className = 'ytb-cbar'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span>🎟 Code <b>${esc(q.coupon)}</b> is saved: Premium for <b>₹${q.final / 100}</b> <s>₹${q.price / 100}</s> for a year. Start free, use it whenever you're ready.</span><button class="x" aria-label="Dismiss">×</button>`;
+    d.querySelector('.x').onclick = () => d.remove();
+    (document.querySelector('main') || document.body).prepend(d);
+  }
 
   /* Visitor stats with Umami (cookieless). Only counts the live domain, never localhost. */
   const statQ = [];
@@ -829,7 +920,7 @@
       // influencer links: ?coupon=CODE is remembered and filled in at checkout
       const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
       if (cp) {
-        LS.set('ytb:coupon', cp); track('coupon-link', { code: cp });
+        LS.set('ytb:coupon', cp); track('coupon-link', { code: cp }); fromCouponLink = true;
         // count the visit for the creator's stats page: once per browser per code per day (no personal data)
         let vid = LS.get('ytb:vid', '');
         if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); LS.set('ytb:vid', vid); }
@@ -845,6 +936,10 @@
       if (session) api('/api/me/source', { method: 'POST', body: { src: LS.get('ytb:src', null) } }).catch(() => {});
     } catch {}
   }
-  function boot() { loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate(); }
+  let fromCouponLink = false;
+  function boot() {
+    loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate();
+    showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

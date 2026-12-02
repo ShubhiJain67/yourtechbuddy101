@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-public>
 <head>
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="../assets/favicon.png">
@@ -112,6 +112,8 @@
   .pl.loading::after{left:272px;right:0;height:520px}
   @media (max-width:900px){ .pl.loading::before{display:none} .pl.loading::after{left:0} }
   @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
+  #tbody.preview .code,#tbody.preview .acts,#tbody.preview .tip,#tbody.preview .self,#tbody.preview .markrow{display:none}
+  #tbody.preview .pts{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);max-height:220px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -132,7 +134,6 @@
         <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
       </div>
       <div class="vid" id="vid" hidden></div>
-      <div class="lockbox" id="lockbox" hidden></div>
       <div class="tbody" id="tbody">
       <div class="pat" id="pat" hidden>
         <div class="dgwrap"><svg id="dg" viewBox="0 0 620 340" role="img"></svg></div>
@@ -147,6 +148,7 @@
         <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a></div></div>
       <div class="markrow" id="markrow"></div>
       </div>
+      <div class="lockbox" id="lockbox" hidden></div>
     </section>
   </div>
 </main>
@@ -225,8 +227,9 @@
     YTB.markNav(`lld/?t=${sec.key}`);
     const it = sec.items[idx];
     const locked = isLocked(idx);
-    $('tbody').hidden = locked; $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `${it.name} is part of the Premium package`, text: `The first ${FREE} topics of every chapter are free. The Premium package unlocks every notes topic with its video, all 23 design patterns, the company checklists and every mock interview (one of each type a day).` });
+    // locked topics are a preview: the diagram and key points stay open; the video, code and practice need Premium
+    $('tbody').classList.toggle('preview', locked); $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the video, code and practice for ${it.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;
@@ -286,6 +289,7 @@
     const r = read(), k = keyOf(), a = b.dataset.mark;
     if (a === 'undo') delete r[k]; else if (a !== 'next') r[k] = Date.now();
     YTB.LS.set(READ, r);
+    if (a === 'read') YTB.nudgeSignIn();
     if (a === 'read' || a === 'next') { show(idx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else { drawMark(); drawList(); }
   });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-public>
 <head>
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="../assets/favicon.png">
@@ -117,10 +117,14 @@
     .prow{grid-template-columns:minmax(0,1fr)} .prow span:last-child{grid-column:1}
     .it{padding:10px 4px}
   }
+  .freeco{margin:0 0 26px;padding:18px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .freeco h2{margin:0;font:600 17px var(--sans)} .freeco > p{margin:4px 0 10px;color:var(--muted);font-size:14px}
+  .inside-h{margin:0 0 10px;font:600 17px var(--sans)}
   .inside{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:10px}
   .inside li{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);min-width:150px}
   .inside li b{font-weight:600} .inside li span{color:var(--muted);font-size:13.5px}
   .co h2 .lk{font-size:15px}
+  .co h2 .cofree{margin-left:6px;vertical-align:3px;font:600 11.5px var(--sans);padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
   .co.co-more{border-style:dashed;background:transparent;justify-content:center}
   .co.co-more h2{color:var(--muted)}
   .co.co-more .ask{font-size:14px;font-weight:600;color:var(--accent)}
@@ -153,7 +157,7 @@
     root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Your ticks are saved in this browser.</p></div></div>
       <div class="cos">${C.list.map((co) => {
         const per = C.tracks.filter(([t]) => co[t]).map(([t]) => [C.label(co, t), count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
-        return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ' <span class="lk" title="Premium">🔒</span>'}</h2><p>${esc(co.blurb)}</p>
+        return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ` <span class="cofree">${FREE_CO} free questions</span>`}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
       }).join('')}<a class="panel co co-more" href="../feedback/"><h2>More coming soon</h2><p>More companies are on the way. Tell us which one you're interviewing for and it moves up the list.</p><span class="ask">Request a company</span></a></div>`;
@@ -304,7 +308,7 @@
     const st = store(co.key); b.checked ? (st[b.dataset.id] = 1) : delete st[b.dataset.id];
     YTB.LS.set('ytb:co:' + co.key, st);
     b.closest('.it').classList.toggle('done', b.checked);
-    drawStats();
+    if (unlocked) drawStats();
   });
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]'); if (!t) return;
@@ -313,13 +317,20 @@
 
   /* company checklists are part of the pass: without it, show what's inside and the paywall */
   let unlocked = false;
+  const FREE_CO = 5; // must-do DSA questions anyone can open for each company
   function drawLocked() {
     document.title = `${co.name}: interview checklist — YourTechBuddy`;
     const per = C.tracks.filter(([t]) => co[t]).map(([t]) => `<li><b>${C.label(co, t)}</b><span>${count(co, t).all} questions</span></li>`).join('');
+    // a free taste: the first few must-do DSA questions, tickable like the real list
+    const free = flat(co, 'dsa').filter((i) => i.star).slice(0, FREE_CO);
+    const total = C.tracks.filter(([t]) => co[t]).reduce((n, [t]) => n + count(co, t).all, 0);
     root.innerHTML = `<div class="crumb"><a href="./">Prepare by company</a> / ${esc(co.name)}</div>
       <div class="ph"><div><h1>${esc(co.name)}</h1><p>${esc(co.blurb)}</p></div></div>
+      <section class="freeco"><h2>Start with ${free.length} free must-do DSA questions</h2><p>Tick them off as you solve them. Your ticks are saved in this browser.</p>
+        <ul class="items">${free.map(itemHtml).join('')}</ul></section>
+      <h2 class="inside-h">The full ${esc(co.name)} checklist</h2>
       <ul class="inside">${per}</ul>
-      ${YTB.paywall({ title: `Unlock the ${co.name} checklist`, text: 'Every company checklist, with the must-do questions marked, AI feedback on your answers and a mock interview for each design.' })}`;
+      ${YTB.paywall({ title: `Unlock the other ${total - free.length} ${co.name} questions`, text: `Every ${co.name} DSA, LLD and HLD question with the must-dos marked, a mock interview for each design${co.lp ? ', and AI feedback on your behavioural answers' : ''}.` })}`;
   }
   // drawn from the address; the list and each company switch in place (YTB.inPage), no reload
   function route() {

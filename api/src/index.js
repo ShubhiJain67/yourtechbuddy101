@@ -1295,8 +1295,8 @@ async function saveCoupon(env, b) {
 }
 async function payRoutes(req, env, path, m) {
   if (path === '/api/pay/quote' && m === 'POST') {
-    // price for a course with an optional coupon, shown before paying
-    await requireUser(req, env);
+    // price with an optional coupon, shown before paying. Public: it only answers for a code you already have,
+    // so a creator's link can show its discount before the visitor signs in.
     const b = await readJSON(req);
     return json(await quote(env, PASS, b.coupon));
   }

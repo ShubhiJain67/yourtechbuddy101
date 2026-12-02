@@ -68,6 +68,17 @@
   .btn.on-dark:hover{background:rgba(255,255,255,.12);border-color:#fff}
   .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .plan{display:flex;flex-direction:column;gap:10px;padding:22px 24px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .plan.pro{border:2px solid var(--accent)}
+  .plan h3{margin:0;font:600 17px var(--sans)}
+  .plan .pp{margin:0;color:var(--muted);font-size:14px}.plan .pp b{font:700 30px var(--sans);color:var(--text);letter-spacing:-.02em;margin-right:4px}.plan .pp s{font-size:18px;margin-right:6px}
+  .plan ul{margin:4px 0 6px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;flex:1}
+  .plan li{position:relative;padding-left:24px;font-size:14.5px;line-height:1.45}
+  .plan li::before{content:'✓';position:absolute;left:2px;top:0;color:var(--ok);font-weight:700}
+  .plan .btn{align-self:flex-start}
+  .pl-note{font-size:13px;color:var(--muted)}
+  @media (max-width:900px){ .plans{grid-template-columns:minmax(0,1fr)} .plan .btn{align-self:stretch;text-align:center} }
   .track{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s,box-shadow .12s}
   .track:hover{border-color:var(--accent);box-shadow:var(--shadow-hover)}
   .track .ai{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:6px}
@@ -167,6 +178,28 @@
     <a class="act" href="resume/"><span class="ai" data-ic="doc"></span><span><b>Resume review</b><small>Top fixes by email</small></span><span class="go" aria-hidden="true">›</span></a>
   </nav>
 
+  <section id="plans" aria-labelledby="plans-h">
+  <div class="sec-h"><h2 id="plans-h">Start free. Unlock everything when you're ready.</h2></div>
+  <div class="plans">
+    <div class="plan">
+      <h3>Free</h3><p class="pp"><b>₹0</b> · no card needed</p>
+      <ul>
+        <li>The first 3 topics of every DSA and LLD chapter</li>
+        <li>The first module of every video course</li>
+        <li>Your first LLD and system design mock interview</li>
+        <li>The code playground</li>
+      </ul>
+      <a class="btn" href="dsa/">Start free</a>
+    </div>
+    <div class="plan pro">
+      <h3>Premium</h3><p class="pp"><b id="pl-price">₹299</b> for 1 year · one payment</p>
+      <ul id="pl-perks"></ul>
+      <button class="btn primary" data-pw-buy>Get Premium</button>
+      <small class="pl-note" id="pl-note">Less than a third of one 1:1 mock interview.</small>
+    </div>
+  </div>
+  </section>
+
   <div id="live" hidden>
   <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Sorting</button></div></div>
   <div class="live-row">
@@ -257,6 +290,23 @@
 
   /* ================= 1:1 sessions: one quiet strip at the end ================= */
   document.getElementById('about').innerHTML = YTB.aboutBlock();
+
+  /* ================= Free vs Premium: hidden once you have Premium ================= */
+  document.getElementById('pl-price').textContent = YTB.priceText();
+  document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join('');
+  async function plans() {
+    const a = YTB.accessNow() || (YTB.session ? await YTB.access() : { unlocked: false });
+    if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
+    const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
+    if (!code || !YTB.apiOn) return;
+    try {
+      const q = await YTB.api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
+      if (!q.coupon) return;
+      document.getElementById('pl-price').outerHTML = `<s>₹${q.price / 100}</s><b id="pl-price">₹${q.final / 100}</b>`;
+      document.getElementById('pl-note').textContent = `With code ${q.coupon}, applied at checkout.`;
+    } catch {}
+  }
+  plans();
   // phones: one demo at a time
   document.querySelector('.live-switch').addEventListener('click', (e) => {
     const b = e.target.closest('[data-live]'); if (!b) return;
@@ -270,6 +320,7 @@
   const firstName = (YTB.user?.name || '').split(' ')[0];
   $('live').hidden = !!YTB.user; // the live demos are for first-time visitors
   YTB.learnState().then((st) => {
+    document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join(''); // now with topic counts
     const bar = (d, t) => `<span class="progress"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></span>`;
     if (st.dsa) $('tp-dsa').innerHTML = st.dsa.done ? `${bar(st.dsa.done, st.dsa.total)}${st.dsa.done} of ${st.dsa.total} read` : `${st.dsa.total} topics`;
     if (st.lld) $('tp-lld').innerHTML = st.lld.done ? `${bar(st.lld.done, st.lld.total)}${st.lld.done} of ${st.lld.total} read` : `${st.lld.total} topics`;
