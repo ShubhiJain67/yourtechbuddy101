@@ -749,7 +749,9 @@ async function practiceRoutes(req, env, path, m, url) {
       }
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
-        if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `The first ${FREE_MOCKS} ${SharedTracks.get(tr).label} interviews are free. ${p.title} and every other problem unlock with the YourTechBuddy pass: ₹${coursePrice(env)} for a year, everything on the site.`);
+        const L = SharedTracks.get(tr).label, pass = `the YourTechBuddy pass: ₹${coursePrice(env)} for a year, everything on the site`;
+        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (one a day) unlocks with ${pass}.`);
+        if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
       if (!user.isAdmin && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've already started today's ${SharedTracks.get(tr).label} interview. You get one interview of each type a day; a new one unlocks at 5:30 AM IST. You can keep working on the one you started.`);
@@ -1240,21 +1242,22 @@ async function payRoutes(req, env, path, m) {
   }
   return null;
 }
-// mock interviews: the first FREE_MOCKS problems of each type (in list order) are free, the rest unlock with the pass
+// mock interviews: without the pass you get FREE_MOCKS interview of each type, ever, on one of the first FREE_PROBLEMS problems
 async function mockAccess(env, user) {
   const out = {};
   const paid = user.isAdmin || !!(await passExpiry(env, user));
   const all = (await env.DB.prepare('SELECT slug, track FROM problems WHERE published = 1 ORDER BY position, id').all()).results;
   for (const tr of Object.keys(TRACKS)) {
-    const freeSlugs = all.filter((x) => trackOf(x) === tr).slice(0, FREE_MOCKS).map((x) => x.slug);
+    const freeSlugs = all.filter((x) => trackOf(x) === tr).slice(0, FREE_PROBLEMS).map((x) => x.slug);
     const s = (await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE user_id = ? AND day LIKE ?").bind(user.id, `start:${tr}:%`).first()).n;
     const a = (await env.DB.prepare("SELECT COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND COALESCE(p.track, 'lld') = ?").bind(user.id, tr).first()).n;
     const used = Math.max(s, a);
-    out[tr] = { used, free: FREE_MOCKS, freeSlugs, unlocked: paid };
+    out[tr] = { used, free: FREE_MOCKS, freeSlugs, unlocked: paid, left: paid ? null : Math.max(0, FREE_MOCKS - used) };
   }
   return out;
 }
-const FREE_MOCKS = 2;
+const FREE_MOCKS = 1;      // free interviews of each type, for life (removing one doesn't give it back)
+const FREE_PROBLEMS = 2;   // the free interview can be on one of the first 2 problems of its type
 
 async function aiJSON(env, system, user, schema, maxTokens = 900) {
   if (env.AI_MOCK) return mockAI(schema, user);
