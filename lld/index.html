@@ -151,7 +151,8 @@
       lessons = [];
       try {
         (await YTB.getCourses()).forEach((c) => { let n = 0; (c.sections || []).forEach((s) => s.lessons.forEach((l) => {
-          n++; if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, course: c.title, url: `../courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
+          // paid: only sent to the admin; owned: the viewer bought this course (so nothing shows as locked for them)
+          n++; if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, paid: l.paid === true, owned: !!(c.access && c.access.unlocked && !c.access.admin), admin: !!(c.access && c.access.admin), course: c.title, url: `../courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
         })); });
       } catch {}
     }
@@ -198,13 +199,17 @@
     $('watch-row').hidden = !v;
     if (v) {
       $('watch-row').href = v.url;
-      $('watch').textContent = v.locked ? '🔓 Unlock the full course' : '▶ Watch free';
-      $('watch-tag').textContent = v.locked ? 'FULL COURSE' : 'FREE VIDEO';
-      $('watch-title').textContent = v.title;
-      $('watch-sub').innerHTML = v.locked
-        ? `<span class="vprice">₹${YTB.priceText ? YTB.priceText().replace('₹', '') : 199} for 1 year</span> · every lesson, quiz and code in ${esc(v.course)}`
-        : `${esc(v.course)} · free preview of the course`;
-      $('watch-kicker').textContent = v.locked ? 'Learn it faster on video' : 'Prefer video?';
+      // what the lesson really is for this viewer: locked (sell it), in their course, admin preview, or a free preview
+      const price = `₹${YTB.priceText ? YTB.priceText().replace('₹', '') : 199}`;
+      const kind = v.locked ? 'locked' : v.owned ? 'owned' : v.admin ? (v.paid ? 'admin-paid' : 'free') : 'free';
+      const C = {
+        locked: ['FULL COURSE', 'Learn it faster on video', '🔓 Unlock the full course', `<span class="vprice">${price} for 1 year</span> · every lesson, quiz and code in ${esc(v.course)}`],
+        owned: ['IN YOUR COURSE', 'Prefer video?', '▶ Watch the video', `${esc(v.course)} · included with your course`],
+        'admin-paid': ['FULL COURSE', 'Admin view: locked for visitors', '▶ Watch the video', `Visitors see this as locked and are asked to pay ${price}. Change it with the 🔒 button in Courses admin.`],
+        free: ['FREE VIDEO', 'Prefer video?', '▶ Watch free', `${esc(v.course)} · free preview of the course`],
+      }[kind];
+      $('watch-tag').textContent = C[0]; $('watch-kicker').textContent = C[1]; $('watch').textContent = C[2];
+      $('watch-title').textContent = v.title; $('watch-sub').innerHTML = C[3];
       const th = $('watch-thumb');
       th.classList.toggle('locked', !v.id);
       th.style.backgroundImage = v.id ? `url(https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg)` : '';

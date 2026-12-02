@@ -335,7 +335,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
           .map((l) => admin
             ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes, description: l.description || '', paid: 'paid' in l ? !!l.paid : s.id !== firstSection[c.id] }
             : full || !('paid' in l ? l.paid : s.id !== firstSection[c.id]) || !l.youtube
-              ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration }
+              ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, ...(viewer?.isAdmin ? { paid: !!('paid' in l ? l.paid : s.id !== firstSection[c.id]) } : {}) } // admin sees the lock setting
               : { id: l.id, title: l.title, youtube: '', duration: l.duration, locked: true }), // paid lesson: no video id until bought
       }))
       .filter((s) => admin || s.lessons.length),
