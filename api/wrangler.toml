@@ -14,7 +14,7 @@ ALLOWED_ORIGINS = "https://yourtechbuddy101.com,https://www.yourtechbuddy101.com
 RESUME_TO = "yourtechbuddy101@gmail.com"
 GOOGLE_CLIENT_ID = "191165526401-dd71tv54d0f1pn45ud2jtg22i2b35fvn.apps.googleusercontent.com"
 # Course payments (Razorpay). The Key ID is public; switch rzp_test_ → rzp_live_ to take real money.
-RAZORPAY_KEY_ID = "rzp_test_U6zzc0WOeRJ9AC"
+RAZORPAY_KEY_ID = "rzp_live_U73LYqw0gZbJ2F"
 COURSE_PRICE_INR = "199"
 COURSE_ACCESS_DAYS = "365"
 

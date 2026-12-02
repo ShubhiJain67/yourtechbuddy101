@@ -278,7 +278,7 @@
     YTB.markProblem(attempt.problem.slug);
     try { usage = await YTB.api('/api/practice/usage'); } catch {}
     STEPS = YTBTracks.get(attempt.problem.track).steps;
-    cur = Math.min(attempt.step, STEPS.length) - 1;
+    cur = resumeStep();
     if (attempt.status === 'done' && attempt.report) view = 'report';
     render();
   })();
@@ -339,10 +339,25 @@
   window.addEventListener('beforeunload', () => { if (saveTimer) saveNow(); });
 
   /* ---------------- render ---------------- */
+  /* Reopen where the user left off: the step they last had open, else the last step they answered (so their submitted text and its review show), never an empty step after it. */
+  const stepKey = () => 'ytb:mock-step:' + attempt.id;
+  function hasAnswer(st) {
+    const a = attempt.answers || {}, v = String(a[st.id === 'twist' ? 'twist' : st.id] || '').trim();
+    return !!a[st.id + 'Draw'] || (!!v && v !== String(st.template || '').trim());
+  }
+  function resumeStep() {
+    const top = Math.min(maxUnlocked(), STEPS.length) - 1;
+    let saved = NaN; try { saved = parseInt(localStorage.getItem(stepKey()), 10); } catch {}
+    if (saved >= 0 && saved <= top) return saved;
+    let i = top;
+    while (i > 0 && !hasAnswer(STEPS[i])) i--;
+    return i;
+  }
   function maxUnlocked() { let s = 1; for (const st of STEPS.slice(0, -1)) { if (attempt.reviews[st.id]) s++; else break; } return s; }
 
   function render() {
     const p = attempt.problem, unlocked = maxUnlocked();
+    try { localStorage.setItem(stepKey(), String(cur)); } catch {}
     const elapsed = Math.max(0, Math.floor(Date.now() / 1000 - attempt.created_at));
     root.innerHTML = `
       <div class="app">
@@ -727,7 +742,7 @@
     if (act === 'task') return getTask();
     if (act === 'report') return finish();
     if (act === 'print') return window.print();
-    if (act === 'resume') { view = 'step'; cur = Math.min(maxUnlocked(), STEPS.length) - 1; render(); }
+    if (act === 'resume') { view = 'step'; cur = resumeStep(); render(); }
   });
   function disposeEditor() {
     if (monacoEd) { monacoEd.dispose(); monacoEd = null; }
