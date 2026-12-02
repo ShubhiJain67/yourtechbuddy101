@@ -103,6 +103,15 @@
     .kbdhint{display:none}
     .lesson-card img,.lesson-card .lk-thumb{width:110px}
   }
+
+  /* first visit on this device: a loading skeleton until we know what this visitor can open */
+  .pl.loading{position:relative;min-height:520px}
+  .pl.loading > *{visibility:hidden}
+  .pl.loading::before,.pl.loading::after{content:"";position:absolute;top:0;border-radius:var(--r);background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));background-size:200% 100%;animation:skel 1.2s infinite}
+  .pl.loading::before{left:0;width:250px;height:420px}
+  .pl.loading::after{left:272px;right:0;height:520px}
+  @media (max-width:900px){ .pl.loading::before{display:none} .pl.loading::after{left:0} }
+  @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
 </style>
 </head>
 <body>
@@ -324,9 +333,14 @@
     return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
   }
   YTB.inPage(route);
+  // draw straight away from what we remember about this visitor's access; check with the server in the
+  // background and redraw only if it changed (first visit on a device shows a loading skeleton instead)
+  const known = YTB.accessNow();
+  if (known) { acc = known; route(); } else $('pl').classList.add('loading');
   YTB.access().then((a) => {
-    acc = a || acc;
-    route();
+    const changed = !known || !!known.unlocked !== !!a.unlocked || !!known.admin !== !!a.admin;
+    acc = a || acc; $('pl').classList.remove('loading');
+    if (changed) route();
   });
 </script>
 </body>

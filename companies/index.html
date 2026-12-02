@@ -7,7 +7,7 @@
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prepare by company — YourTechBuddy</title>
-<meta name="description" content="Company-wise interview checklists: DSA problems, low level design, high level design and Amazon leadership principles with AI feedback on your answers.">
+<meta name="description" content="Company-wise interview checklists for Amazon, Google and Adobe: DSA problems, low level design, high level design and behavioural questions with AI feedback on your answers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -149,7 +149,7 @@
     document.title = 'Prepare by company — YourTechBuddy';
     root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Your ticks are saved in this browser.</p></div></div>
       <div class="cos">${C.list.map((co) => {
-        const per = C.tracks.filter(([t]) => co[t]).map(([t, l]) => [l, count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
+        const per = C.tracks.filter(([t]) => co[t]).map(([t]) => [C.label(co, t), count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
         return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ' <span class="lk" title="Premium">🔒</span>'}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
@@ -157,10 +157,10 @@
   }
 
   /* ---------- one company ---------- */
-  let co = null, track = 'dsa', starOnly = true;
+  let co = null, track = 'dsa', starOnly = false;
   // DSA/LLD/HLD open on the must-dos; leadership principles open with every question showing
-  const starKey = () => (track === 'lp' ? 'ytb:co-staronly:lp' : 'ytb:co-staronly');
-  const loadStar = () => { starOnly = YTB.LS.get(starKey(), track !== 'lp'); const b = document.getElementById('b-star'); if (b) { b.setAttribute('aria-pressed', starOnly); b.textContent = starOnly ? 'Show all' : '⭐ only'; } document.body.classList.toggle('staronly', starOnly); };
+  const starKey = () => (track === 'lp' ? 'ytb:co-star:lp' : 'ytb:co-star');
+  const loadStar = () => { starOnly = YTB.LS.get(starKey(), false); const b = document.getElementById('b-star'); if (b) { b.setAttribute('aria-pressed', starOnly); b.textContent = starOnly ? 'Show all' : '⭐ only'; } document.body.classList.toggle('staronly', starOnly); };
   function drawCompany() {
     document.title = `${co.name}: DSA, LLD and HLD checklist — YourTechBuddy`;
     root.innerHTML = `<div class="crumb"><a href="./">Prepare by company</a> / ${esc(co.name)}</div>
@@ -172,7 +172,7 @@
 
       </div>
       <div id="list"></div>
-      <div class="tips" id="lp-tips" hidden><b>How to practise leadership principles</b><ul><li>Write one real story per principle in STAR form. Say "I", not "we", and end with a number.</li><li>The same story can cover two principles, but have at least 8 different ones ready.</li><li>AI feedback uses your daily AI reviews, shared with mock interviews. Answers are saved in this browser only.</li></ul></div>
+      <div class="tips" id="lp-tips" hidden><b>How to practise these questions</b><ul><li>Write one real story per section in STAR form. Say "I", not "we", and end with a number.</li><li>The same story can cover two sections, but have at least 6 to 8 different ones ready.</li><li>AI feedback uses your daily AI reviews, shared with mock interviews. Answers are saved in this browser only.</li></ul></div>
       <div class="tips" id="gen-tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed, one LLD and one HLD a day. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
     document.getElementById('b-star').onclick = (e) => { starOnly = !starOnly; YTB.LS.set(starKey(), starOnly); e.target.setAttribute('aria-pressed', starOnly); e.target.textContent = starOnly ? 'Show all' : '⭐ only'; document.body.classList.toggle('staronly', starOnly); };
     document.getElementById('b-fold').onclick = (e) => {
@@ -180,7 +180,7 @@
       ds.forEach((d) => (d.open = open)); e.target.textContent = open ? 'Collapse all' : 'Expand all';
     };
     document.getElementById('b-reset').onclick = () => {
-      const label = C.tracks.find(([t]) => t === track)[1];
+      const label = C.label(co, track);
       if (!confirm(`Clear all your ${label} ticks for ${co.name}?`)) return;
       const st = store(co.key); Object.keys(st).forEach((k) => { if (k.startsWith(track + ':')) delete st[k]; });
       YTB.LS.set('ytb:co:' + co.key, st); drawTrack();
@@ -188,7 +188,7 @@
     drawTrack();
   }
   function drawTabs() {
-    document.getElementById('ttabs').innerHTML = C.tracks.filter(([t]) => co[t]).map(([t, l]) => { const c = count(co, t); return `<button role="tab" data-t="${t}" aria-selected="${t === track}">${l}<small>${c.done}/${c.all}</small></button>`; }).join('');
+    document.getElementById('ttabs').innerHTML = C.tracks.filter(([t]) => co[t]).map(([t]) => { const c = count(co, t), l = C.label(co, t); return `<button role="tab" data-t="${t}" aria-selected="${t === track}">${l}<small>${c.done}/${c.all}</small></button>`; }).join('');
   }
   function drawStats() {
     const c = count(co, track);
@@ -312,7 +312,7 @@
   let unlocked = false;
   function drawLocked() {
     document.title = `${co.name}: interview checklist — YourTechBuddy`;
-    const per = C.tracks.filter(([t]) => co[t]).map(([t, l]) => `<li><b>${l}</b><span>${count(co, t).all} questions</span></li>`).join('');
+    const per = C.tracks.filter(([t]) => co[t]).map(([t]) => `<li><b>${C.label(co, t)}</b><span>${count(co, t).all} questions</span></li>`).join('');
     root.innerHTML = `<div class="crumb"><a href="./">Prepare by company</a> / ${esc(co.name)}</div>
       <div class="ph"><div><h1>${esc(co.name)}</h1><p>${esc(co.blurb)}</p></div></div>
       <ul class="inside">${per}</ul>
@@ -324,9 +324,12 @@
     co = C.get(q.get('c'));
     if (co) { track = C.tracks.some(([t]) => t === q.get('t')) ? q.get('t') : 'dsa'; unlocked ? drawCompany() : drawLocked(); } else { document.title = 'Prepare by company — YourTechBuddy'; drawList(); }
   }
-  root.innerHTML = '<p class="muted" style="padding:20px">Loading…</p>';
   YTB.inPage(route);
-  YTB.access().then((a) => { unlocked = !!a.unlocked; route(); });
+  // draw at once from the remembered access; re-check in the background and redraw only if it changed
+  const known = YTB.accessNow();
+  if (known) { unlocked = !!known.unlocked; route(); }
+  else root.innerHTML = '<div class="skel" style="height:44px;max-width:420px;margin-bottom:14px"></div><div class="skel" style="height:18px;max-width:640px;margin-bottom:26px"></div><div class="skel" style="height:320px"></div>';
+  YTB.access().then((a) => { const was = known ? !!known.unlocked : null; unlocked = !!a.unlocked; if (was !== unlocked) route(); });
 </script>
 </body>
 </html>

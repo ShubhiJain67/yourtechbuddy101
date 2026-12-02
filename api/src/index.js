@@ -960,6 +960,25 @@ const LP = {
   'deliver-results': ['Deliver Results', 'a hard deadline or setback, what they did when things went wrong, and a measurable outcome'],
   'best-employer': ["Strive to be Earth's Best Employer", 'improving the team\'s day-to-day work or wellbeing, and evidence it worked'],
   'broad-responsibility': ['Success and Scale Bring Broad Responsibility', 'weighing impact beyond the team (users, privacy, safety, accessibility) and acting on it'],
+  // Google: Googleyness & leadership (third value = company; Amazon is the default)
+  'g-ambiguity': ['Handling ambiguity', 'adding structure to a vague problem, the clarifying questions asked, and how assumptions were checked with data', 'Google'],
+  'g-feedback': ['Feedback and intellectual humility', 'owning a real mistake or hard feedback without defensiveness, the root cause, and what changed afterwards', 'Google'],
+  'g-status-quo': ['Challenging the status quo', 'improving something outside their own scope without being asked, and the measurable result', 'Google'],
+  'g-user': ['Doing the right thing for the user', 'protecting user trust, quality, accessibility or security against pressure, and the trade-off weighed', 'Google'],
+  'g-leadership': ['Leadership without authority', 'unblocking or guiding a team without a title (mentoring, resolving a deadlock, changing direction) and the outcome', 'Google'],
+  'g-collaboration': ['Collaboration and conflict', 'working through a real conflict fairly, using data, sharing credit, and the state of the relationship afterwards', 'Google'],
+  'g-why': ['Motivation and leadership', 'a specific, honest reason tied to the work, and a personal view of leadership backed by an example', 'Google'],
+  // Adobe: behavioural & manager round
+  'adobe-project': ['Project deep dive', 'clear personal ownership, the architecture, one hard trade-off and numbers showing the result', 'Adobe'],
+  'adobe-initiative': ['Initiative', 'something started on their own, why it mattered, and the measurable result', 'Adobe'],
+  'adobe-delivery': ['Delivering under constraints', 'the constraint in numbers, what was cut and why, and what was delivered', 'Adobe'],
+  'adobe-people': ['Working with people', 'a real conflict or people problem, how they listened and acted, and how it ended', 'Adobe'],
+  'adobe-motivation': ['Motivation', 'a specific reason tied to Adobe products and how they would contribute', 'Adobe'],
+};
+const LP_WHO = {
+  Amazon: ['an experienced Amazon bar raiser running a behavioural interview', 'leadership principle'],
+  Google: ['an experienced Google interviewer running the Googleyness and Leadership round', 'Googleyness attribute'],
+  Adobe: ['an experienced Adobe hiring manager running a behavioural round', 'competency'],
 };
 const LP_SCHEMA = {
   type: 'object',
@@ -977,11 +996,11 @@ const LP_SCHEMA = {
   },
   required: ['score', 'summary', 'star', 'strengths', 'gaps', 'followUp'],
 };
-const LP_SYSTEM = `You are an experienced Amazon bar raiser running a behavioural interview. You judge one written answer against one leadership principle.
+const lpSystem = (co) => `You are ${LP_WHO[co][0]}. You judge one written answer against one ${LP_WHO[co][1]}.
 Rules:
 - Judge the story the candidate wrote. Never invent details for them and never write a model answer.
 - Check the STAR structure: situation, task, action, result. Rate each as "clear", "weak" or "missing".
-- Look hard for: "I" not "we" (what did THEY do?), specific numbers in the result, a real conflict or difficulty, and a clear link to the principle being asked about.
+- Look hard for: "I" not "we" (what did THEY do?), specific numbers in the result, a real conflict or difficulty, and a clear link to the ${LP_WHO[co][1]} being asked about.
 - A strong answer can be short; a long answer with no personal action or result is weak.
 - Be specific: refer to the candidate's own words. No generic advice.
 - The candidate may write in English or Hinglish; always reply in clear, simple English.
@@ -999,8 +1018,9 @@ async function lpReview(env, user, b) {
   await spendQuota(env, user);
   let r;
   try {
-    r = await aiJSON(env, LP_SYSTEM, [
-      `### Leadership principle: ${lp[0]}\nWhat a strong answer shows: ${lp[1]}`,
+    const co = lp[2] || 'Amazon';
+    r = await aiJSON(env, lpSystem(co), [
+      `### ${co} ${LP_WHO[co][1]}: ${lp[0]}\nWhat a strong answer shows: ${lp[1]}`,
       `### Question asked\n${question}`,
       `### Candidate answer\n${answer}`,
     ].join('\n\n'), LP_SCHEMA, 700);

@@ -548,7 +548,7 @@
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}lld/?t=patterns&p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
-    (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} leadership principles`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
+    (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} ${(c.lpLabel || 'leadership principles').toLowerCase()}`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
     await loadScript(ROOT + 'assets/dsa.js').catch(() => {});
     (window.YTBDSA?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: `${ROOT}dsa/?t=${t.key}`, ic: 'bars' }));
     const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
@@ -637,7 +637,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, track, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -669,7 +669,7 @@
     if (!session) { alertBox('Sign in first, then buy the Premium package.'); return false; }
     const code = coupon === undefined ? LS.get('ytb:coupon', '') : coupon;
     const o = await api('/api/pay/order', { method: 'POST', body: { coupon: code || '' } });
-    if (o.free) { accessP = null; track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
+    if (o.free) { forgetAccess(); track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
     await loadScript(CFG.razorpayCheckout || 'https://checkout.razorpay.com/v1/checkout.js');
     track('checkout-open', { course: slug });
     return new Promise((resolve, reject) => {
@@ -681,7 +681,7 @@
         handler: async (resp) => {
           try {
             await api('/api/pay/verify', { method: 'POST', body: resp });
-            accessP = null;
+            forgetAccess();
             track('purchase', { course: slug, coupon: o.coupon || '' });
             resolve(true);
           } catch (e) { reject(e); }
@@ -731,13 +731,27 @@
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
   function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
 
-  /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }. Cached per page. */
+  /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }.
+     The last answer is remembered in this browser, so pages can draw at once (accessNow) while access()
+     re-checks with the server in the background. */
   let accessP = null;
+  const ACC_KEY = 'ytb:access';
+  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 });
+  function accessNow() {
+    if (!session || !apiOn) return noAccess();
+    const c = LS.get(ACC_KEY, null);
+    if (!c || c.uid !== session.user.id || Date.now() - c.at > 7 * 864e5) return null;
+    if (c.v.unlocked && c.v.expires_at && c.v.expires_at * 1000 < Date.now()) return null; // Premium ran out since we saw it
+    return c.v;
+  }
   function access() {
-    if (!session || !apiOn) return Promise.resolve({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 });
-    if (!accessP) accessP = api('/api/pay/access').catch(() => ({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 }));
+    if (!session || !apiOn) return Promise.resolve(noAccess());
+    if (!accessP) accessP = api('/api/pay/access')
+      .then((v) => { LS.set(ACC_KEY, { uid: session.user.id, at: Date.now(), v }); return v; })
+      .catch(() => accessNow() || noAccess());
     return accessP;
   }
+  const forgetAccess = () => { accessP = null; LS.del(ACC_KEY); };
 
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
   const PERKS = ['Every video lesson', 'All DSA and LLD notes', 'Company checklists', 'Every mock interview'];
