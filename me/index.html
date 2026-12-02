@@ -90,7 +90,7 @@
     const track = (key, label, t, extra) => t ? `<a class="row" href="${t.next ? t.next.href : `../${key}/`}"><b>${label}</b><div class="bar"><i style="width:${Math.round(t.done / t.total * 100)}%"></i></div><span class="m">${t.done} / ${t.total} read${extra || ''}</span></a>` : '';
     content.innerHTML =
       (c ? `<a class="item" href="${c.href}"><div class="info"><h3>${c.started ? 'Continue' : 'Start here'}: ${esc(c.name)}</h3><div class="next">${c.track === 'dsa' ? 'DSA' : 'Low level design'}</div></div><span class="btn primary">${c.started ? 'Continue' : 'Start'}</span></a>` : '')
-      + `<h2>Your tracks</h2><div class="rows">${track('dsa', 'DSA', st.dsa, st.solved ? ` · ${st.solved} solved` : '')}${track('lld', 'Low level design', st.lld)}</div>`
+      + `<h2>Your tracks</h2><div class="rows">${track('dsa', 'DSA', st.dsa)}${track('lld', 'Low level design', st.lld)}</div>`
       + '<div id="mocks"></div><div id="cos"></div>';
     drawCompanies();
     drawMocks();

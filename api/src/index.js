@@ -89,10 +89,6 @@ async function route(req, env) {
 
   if (path === '/api/feedback' && m === 'POST') return sendFeedback(req, env, await readJSON(req));
 
-  if (path === '/api/dsa/progress' && m === 'GET') return dsaProgress(env, await requireUser(req, env));
-  if (path === '/api/dsa/solution' && m === 'GET') return dsaSolution(env, await requireUser(req, env), url.searchParams);
-  if (path === '/api/dsa/submit' && m === 'POST') return dsaSubmit(env, await requireUser(req, env), await readJSON(req, 120_000));
-
   if (path === '/api/resume') {
     const user = await requireUser(req, env);
     if (m === 'GET') return resumeStatus(env, user);
@@ -1165,39 +1161,6 @@ async function listFeedback(env) {
       (SELECT MAX(expires_at) FROM purchases p WHERE p.user_id = f.user_id AND p.status = 'paid' AND p.expires_at > ${now()}) AS premium_until
     FROM feedback f ORDER BY f.created_at DESC LIMIT 1000`).all()).results;
   return json({ feedback: rows });
-}
-
-/* ---------- DSA practice: judged submissions (the judge runs in the learner's browser) ---------- */
-const DSA_LANGS = ['java', 'python'];
-const dsaKey = (k) => (/^[a-z0-9-]{2,60}$/.test(String(k || '')) ? String(k) : null);
-async function dsaProgress(env, user) {
-  const rows = (await env.DB.prepare('SELECT topic_key, lang, passed, total, checks, attempts, solved_at, updated_at FROM dsa_solutions WHERE user_id = ?').bind(user.id).all()).results;
-  return json({ items: rows.map((r) => ({ ...r, checks: parseJSON(r.checks, []) })) });
-}
-async function dsaSolution(env, user, q) {
-  const key = dsaKey(q.get('key')), lang = q.get('lang');
-  if (!key || !DSA_LANGS.includes(lang)) throw httpError(400, 'Unknown problem');
-  const r = await env.DB.prepare('SELECT code, passed, total, checks, solved_at, updated_at FROM dsa_solutions WHERE user_id = ? AND topic_key = ? AND lang = ?').bind(user.id, key, lang).first();
-  return json({ solution: r ? { ...r, checks: parseJSON(r.checks, []) } : null });
-}
-async function dsaSubmit(env, user, b) {
-  const key = dsaKey(b.key), lang = b.lang;
-  if (!key || !DSA_LANGS.includes(lang)) throw httpError(400, 'Unknown problem');
-  const total = Math.trunc(Number(b.total)), passed = Math.trunc(Number(b.passed));
-  if (!(total >= 1 && total <= 100 && passed >= 0 && passed <= total)) throw httpError(400, 'Bad result');
-  const code = String(b.code ?? '').slice(0, 60_000);
-  const checks = (Array.isArray(b.checks) ? b.checks : []).slice(0, 40).map((c) => ({
-    label: str(c?.label, 120), passed: Math.max(0, Math.trunc(Number(c?.passed) || 0)), total: Math.max(0, Math.trunc(Number(c?.total) || 0)),
-  }));
-  // one row per learner, topic and language (at most 224 rows each), so storage stays bounded without a rate limit
-  const t = now(), solved = passed === total ? t : null;
-  await env.DB.prepare(`INSERT INTO dsa_solutions (user_id, topic_key, lang, passed, total, checks, code, attempts, solved_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-      ON CONFLICT (user_id, topic_key, lang) DO UPDATE SET passed = excluded.passed, total = excluded.total, checks = excluded.checks, code = excluded.code,
-        attempts = dsa_solutions.attempts + 1, solved_at = COALESCE(dsa_solutions.solved_at, excluded.solved_at), updated_at = excluded.updated_at`)
-    .bind(user.id, key, lang, passed, total, JSON.stringify(checks), code, solved, t).run();
-  const row = await env.DB.prepare('SELECT solved_at FROM dsa_solutions WHERE user_id = ? AND topic_key = ? AND lang = ?').bind(user.id, key, lang).first();
-  return json({ ok: true, solved_at: row?.solved_at ?? null });
 }
 
 /* ---------- Coupons ---------- */

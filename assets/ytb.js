@@ -405,8 +405,8 @@
     if (!header || document.body.dataset.shell === 'off') return;
     const admin = !!(session && session.user && session.user.isAdmin);
     // A top bar, like a product site: four places to go, search, Premium and your account.
-    // Learn = the notes (DSA, LLD); Practice = questions, mock interviews, playground, resume review.
-    const practiceOn = isOn('practice/') || isOn('dsa/questions') || isOn('dsa/solve') || isOn('playground/') || isOn('resume/');
+    // Learn = the notes (DSA, LLD); Practice = mock interviews, playground, resume review.
+    const practiceOn = isOn('practice/') || isOn('playground/') || isOn('resume/');
     const NAV = [
       ['learn/', 'Learn', isOn('learn/') || ((isOn('dsa/') || isOn('lld/') || isOn('courses/')) && !practiceOn)],
       ['practice/', 'Practice', practiceOn],
@@ -475,7 +475,6 @@
     // the one thing to do next: the track touched most recently, else the start of DSA
     const recent = ['dsa', 'lld'].filter((k) => out[k]?.lastAt && out[k].next).sort((a, b) => out[b].lastAt - out[a].lastAt)[0];
     out.continue = recent ? { track: recent, ...out[recent].next, started: true } : out.dsa?.next ? { track: 'dsa', ...out.dsa.next, started: false } : null;
-    if (session && apiOn) { try { const { items } = await api('/api/dsa/progress'); out.solved = new Set(items.filter((r) => r.solved_at).map((r) => r.topic_key)).size; } catch {} }
     return out;
   }
 
@@ -485,8 +484,7 @@
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
       { g: 'Pages', t: 'Learn', s: 'DSA, low level design, company guides', u: ROOT + 'learn/', ic: 'layers' },
-      { g: 'Pages', t: 'Practice', s: 'Coding questions, mock interviews, tools', u: ROOT + 'practice/', ic: 'practice' },
-      { g: 'Pages', t: 'DSA practice questions', s: 'Solve in Java or Python with hidden tests', u: ROOT + 'dsa/questions.html', ic: 'code' },
+      { g: 'Pages', t: 'Practice', s: 'Mock interviews, playground, resume review', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'Pricing', s: 'Free vs the Premium package', u: ROOT + 'pricing/', ic: 'tag' },
       { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },

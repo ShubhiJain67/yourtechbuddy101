@@ -46,7 +46,7 @@
     <a class="lcard" href="../dsa/">
       <span class="lab">DSA</span>
       <h2>Patterns and algorithms</h2>
-      <p>Every pattern interviewers use, from two pointers to segment trees. Watch it run step by step, read the code, then solve its practice question in the browser.</p>
+      <p>Every pattern interviewers use, from two pointers to segment trees. Watch it run step by step, read the code, then practise with hand-picked free LeetCode problems.</p>
       <ul><li>Sorting</li><li>Sliding window</li><li>Trees and graphs</li><li>Dynamic programming</li><li>and 14 more chapters</li></ul>
       <div class="ft" id="ft-dsa"><span>112 topics · 18 chapters</span><b>Open DSA</b></div>
     </a>
@@ -80,7 +80,7 @@
   const $ = (id) => document.getElementById(id);
   YTB.learnState().then((st) => {
     const bar = (d, t) => `<span class="progress"><i style="width:${Math.round(d / t * 100)}%"></i></span>`;
-    if (st.dsa?.done || st.solved) $('ft-dsa').innerHTML = `${bar(st.dsa.done, st.dsa.total)}<span>${st.dsa.done} of ${st.dsa.total} read${st.solved ? ` · ${st.solved} solved` : ''}</span><b>Continue</b>`;
+    if (st.dsa?.done) $('ft-dsa').innerHTML = `${bar(st.dsa.done, st.dsa.total)}<span>${st.dsa.done} of ${st.dsa.total} read</span><b>Continue</b>`;
     if (st.lld?.done) $('ft-lld').innerHTML = `${bar(st.lld.done, st.lld.total)}<span>${st.lld.done} of ${st.lld.total} read</span><b>Continue</b>`;
     const c = st.continue;
     if (c && c.started) { $('cont').hidden = false; $('cont').href = c.href; $('cont-n').textContent = c.name; $('cont-t').textContent = `Pick up where you left off in ${c.track === 'dsa' ? 'DSA' : 'low level design'}`; }

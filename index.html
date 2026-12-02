@@ -155,7 +155,7 @@
 
   <div class="sec-h"><h2 id="tracks-h">What you'll learn</h2></div>
   <div class="tracks">
-    <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Patterns and algorithms, each with a practice question you solve in the browser.</small><span class="tp" id="tp-dsa"></span></a>
+    <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Patterns and algorithms with visuals, code and free LeetCode practice for each.</small><span class="tp" id="tp-dsa"></span></a>
     <a class="track" href="lld/"><span class="ai" data-ic="layers"></span><b>Low level design</b><small>OOP, SOLID, all 23 design patterns and concurrency, with runnable code.</small><span class="tp" id="tp-lld"></span></a>
     <a class="track" href="practice/?track=hld"><span class="ai" data-ic="server"></span><b>System design</b><small>Design real systems in mock interviews scored by an AI interviewer.</small><span class="tp">Mock interviews</span></a>
   </div>
@@ -271,14 +271,14 @@
   $('live').hidden = !!YTB.user; // the live demos are for first-time visitors
   YTB.learnState().then((st) => {
     const bar = (d, t) => `<span class="progress"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></span>`;
-    if (st.dsa) $('tp-dsa').innerHTML = st.dsa.done || st.solved ? `${bar(st.dsa.done, st.dsa.total)}${st.dsa.done} of ${st.dsa.total} read${st.solved ? ` · ${st.solved} solved` : ''}` : `${st.dsa.total} topics`;
+    if (st.dsa) $('tp-dsa').innerHTML = st.dsa.done ? `${bar(st.dsa.done, st.dsa.total)}${st.dsa.done} of ${st.dsa.total} read` : `${st.dsa.total} topics`;
     if (st.lld) $('tp-lld').innerHTML = st.lld.done ? `${bar(st.lld.done, st.lld.total)}${st.lld.done} of ${st.lld.total} read` : `${st.lld.total} topics`;
     const c = st.continue;
     if (c) { $('cta').href = c.href; $('cta').textContent = c.started ? `Continue: ${c.name}` : 'Start with DSA'; }
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA: each topic has a short video, a visual and a practice question.';
+      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA: each topic has a short video, a visual you can play and practice questions.';
       $('tracks-h').textContent = 'Your tracks';
     }
   });

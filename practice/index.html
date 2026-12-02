@@ -67,7 +67,6 @@
 
   /* chooser */
   .choose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-  .round.dsaq{display:flex;flex-direction:column;text-decoration:none;color:var(--text)}
   .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
   .tool{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);text-decoration:none;color:var(--text);transition:border-color .12s}
   .tool:hover{border-color:var(--accent)}
@@ -118,15 +117,7 @@
 
 <main class="page">
   <section id="v-choose" hidden>
-    <div class="ph"><div><h1>Practice</h1><p>Solve coding questions with real tests, or take a design round scored step by step by an AI interviewer.</p></div></div>
-
-    <div class="sec-h"><h2>Coding questions</h2></div>
-    <a class="card round dsaq" href="../dsa/questions.html">
-      <div class="hd"><span class="big" data-ic="bars"></span><div><h2>DSA practice questions</h2><p>One question for every pattern and algorithm</p></div></div>
-      <p class="desc">Write Java or Python in the browser. Run the examples, then submit against hidden edge cases and big inputs, and tick off a checklist as you go.</p>
-      <div class="meta"><span class="chip" id="dq-n">112 questions</span><span class="chip">Java or Python</span><span class="chip" id="dq-solved" hidden></span></div>
-      <div class="ft"><span class="today"><i></i>The first 3 questions of every chapter are free</span><span class="sp"></span><span class="btn primary">See all questions</span></div>
-    </a>
+    <div class="ph"><div><h1>Practice</h1><p>Take a design round scored step by step by an AI interviewer, or write and run code in the playground.</p></div></div>
 
     <div class="sec-h"><h2>Mock interviews</h2></div>
     <div class="choose" id="rounds"></div>
@@ -217,10 +208,6 @@
   });
 
   document.querySelectorAll('#v-choose [data-ic]').forEach((el) => (el.innerHTML = YTB.icon(el.dataset.ic)));
-  if (YTB.user) YTB.api('/api/dsa/progress').then(({ items }) => {
-    const n = new Set(items.filter((r) => r.solved_at).map((r) => r.topic_key)).size;
-    if (n) { $('dq-solved').hidden = false; $('dq-solved').textContent = `${n} solved`; }
-  }).catch(() => {});
   function drawChoose() {
     $('rounds').innerHTML = YTBTracks.KEYS.map((t) => {
       const M = TRACK_META[t], T = TRACKS[t];
