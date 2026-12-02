@@ -14,12 +14,26 @@
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
-  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:10px}
-  .plist button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:var(--r-sm);font-size:14px;color:var(--muted);cursor:pointer}
-  .plist button:hover{background:var(--panel2);color:var(--text)}
-  .plist button[aria-current="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-  .plist button .n{font:500 12px var(--mono);color:var(--faint);width:18px;flex:none}
-  .plist button[aria-current="true"] .n{color:var(--accent)}
+  /* chapter list, same look as the video course */
+  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
+  .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border)}
+  .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+  .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
+  .grp:first-of-type .sec{border-top:0}
+  .sec:hover{background:var(--panel2)}
+  .sec .chev{flex:none;width:12px;color:var(--accent);transition:transform .15s}
+  .grp:not(.open) .sec .chev{transform:rotate(-90deg)}
+  .sec .st{flex:1;min-width:0} .sec .cnt{flex:none;font-weight:500;font-size:12px;color:var(--muted)}
+  .grp.has-cur .sec .st{color:var(--accent)}
+  .grp:not(.open) .kids{display:none}
+  .kids{padding-bottom:6px}
+  .topic{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 16px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-size:14px;color:var(--text);cursor:pointer}
+  .topic:hover{background:var(--panel2)}
+  .topic.current{background:var(--panel2);border-left-color:var(--accent);font-weight:600}
+  .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
+  .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
+  .sec.ext .chev{transform:none}
+  .watch{display:inline-flex;align-items:center;gap:8px}
   .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
   .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
   .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
@@ -48,9 +62,7 @@
   .kbdhint{font-size:12.5px;color:var(--faint)}
   @media (max-width:900px){
     .pl{grid-template-columns:minmax(0,1fr)}
-    .plist{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;padding:8px;scrollbar-width:none}
-    .plist button{flex:none;width:auto;border:1px solid var(--border);border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap}
-    .plist button .n{display:none}
+    .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
     .view{padding:16px}
     .vh .nav{width:100%} .vh .nav .btn{flex:1}
     .kbdhint{display:none}
@@ -74,11 +86,11 @@
         <span class="sp"></span>
         <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
       </div>
+      <div class="acts" id="watch-row" hidden><a class="btn watch" id="watch" href="../courses/"></a><span class="kbdhint" id="watch-sub"></span></div>
       <ul class="pts" id="pts"></ul>
       <details class="code" open><summary id="code-t"></summary><pre id="code"></pre></details>
       <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a></div>
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
-      <div class="vid" id="vid" hidden><b>Watch the lesson</b><a class="lesson-card" id="lesson" href="../courses/"></a></div>
       <div class="self"><b>Practise it yourself</b><p id="practice"></p>
         <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><a class="btn" href="../practice/?track=lld">Try a mock interview</a></div></div>
       <span class="kbdhint">Tip: use ← and → to move between topics.</span>
@@ -94,10 +106,14 @@
 <script>
   const T = YTBLLDTopics, $ = (id) => document.getElementById(id), esc = YTB.esc;
   const q = new URLSearchParams(location.search);
-  const sec = T.get(q.get('t')) || T.sections[0];
+  let sec = T.get(q.get('t')) || T.sections[0];
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
+  // chapters in the same order as the LLD video course; design patterns has its own page
+  const CHAPTERS = [T.get('oop'), T.get('principles'), { key: 'patterns', title: 'Design patterns', href: '../patterns/' }, T.get('concurrency')];
+  const READ = 'ytb:lld-read', read = () => YTB.LS.get(READ, {});
+  const openCh = new Set([sec.key]);
   const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  $('title').textContent = sec.title; $('intro').textContent = sec.intro;
+  function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
 
   // matching course lesson: first by the topic's own name, then by the section (e.g. any "SOLID" lesson)
   let lessons = null;
@@ -116,11 +132,27 @@
   }
 
   function drawList() {
-    $('plist').innerHTML = sec.items.map((it, i) => `<button type="button" data-i="${i}" aria-current="${i === idx}"><span class="n">${i + 1}</span>${esc(it.name)}</button>`).join('');
+    const r = read();
+    const total = CHAPTERS.filter((c) => c.items).reduce((n, c) => n + c.items.length, 0);
+    const done = CHAPTERS.filter((c) => c.items).reduce((n, c) => n + c.items.filter((it) => r[c.key + ':' + it.key]).length, 0);
+    $('plist').innerHTML = `<div class="ph2"><b>Low level design notes</b><span>${done} of ${total} topics read</span></div>` + CHAPTERS.map((c) => {
+      if (!c.items) return `<div class="grp"><a class="sec ext" href="${c.href}"><span class="chev">↗</span><span class="st">${esc(c.title)}</span><span class="cnt">23</span></a></div>`;
+      const nDone = c.items.filter((it) => r[c.key + ':' + it.key]).length, open = openCh.has(c.key);
+      return `<div class="grp ${open ? 'open' : ''} ${c === sec ? 'has-cur' : ''}">
+        <button class="sec" data-ch="${c.key}" aria-expanded="${open}"><span class="chev">▾</span><span class="st">${esc(c.title)}</span><span class="cnt">${nDone ? nDone + '/' : ''}${c.items.length}</span></button>
+        <div class="kids">${c.items.map((it, i) => `<button type="button" class="topic ${c === sec && i === idx ? 'current' : ''} ${r[c.key + ':' + it.key] ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${r[c.key + ':' + it.key] ? '✓' : i + 1}</span><span>${esc(it.name)}</span></button>`).join('')}</div></div>`;
+    }).join('');
   }
   async function show(i) {
-    idx = (i + sec.items.length) % sec.items.length;
+    // past the last topic of a chapter, carry on into the next chapter (like the course)
+    const chs = CHAPTERS.filter((c) => c.items);
+    if (i >= sec.items.length || i < 0) {
+      const ci = chs.indexOf(sec), next = chs[(ci + (i < 0 ? -1 : 1) + chs.length) % chs.length];
+      sec = next; i = i < 0 ? sec.items.length - 1 : 0; openCh.add(sec.key);
+    }
+    idx = i; heading();
     const it = sec.items[idx];
+    const r = read(); r[sec.key + ':' + it.key] = Date.now(); YTB.LS.set(READ, r); // counts as read once opened
     $('name').textContent = it.name; $('line').textContent = it.line;
     $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
     $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
@@ -131,16 +163,23 @@
     document.title = `${it.name} — ${sec.title} — YourTechBuddy`;
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
     drawList();
+    $('watch-row').hidden = true;
     const v = await lessonFor(it);
     if (sec.items[idx] !== it) return;
-    $('vid').hidden = !v;
+    $('watch-row').hidden = !v;
     if (v) {
-      $('lesson').href = v.url;
-      $('lesson').innerHTML = `${v.id ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="">` : '<span class="lk-thumb" aria-hidden="true">🔒</span>'}
-        <span class="lc-t"><b>${esc(v.title)}</b><span>${esc(v.course)}${v.locked ? ' · unlocks with the course' : ''}</span></span><span class="lc-go">${v.locked ? 'Unlock' : 'Watch'} →</span>`;
+      $('watch').href = v.url;
+      $('watch').textContent = v.locked ? '🔒 Prefer video? Unlock this lesson' : '▶ Prefer video? Watch this lesson instead';
+      $('watch-sub').textContent = `${v.title} · ${v.course}`;
     }
   }
-  $('plist').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { show(+b.dataset.i); if (innerWidth > 900) window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('plist').addEventListener('click', (e) => {
+    const ch = e.target.closest('[data-ch]');
+    if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    sec = T.get(b.dataset.c) || sec; openCh.add(sec.key);
+    show(+b.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
