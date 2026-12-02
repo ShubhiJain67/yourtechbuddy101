@@ -263,10 +263,8 @@
         <button class="ytb-avatar" aria-label="Account menu">${avatar}</button>
         <div class="ytb-menu" hidden>
           <div class="ytb-who"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>
-          <a href="${ROOT}me/">📚 My learning</a>
+          <a href="${ROOT}me/">📚 My courses</a>
           <a href="${ROOT}practice/">🧪 Mock interviews</a>
-          <a href="${ROOT}playground/">⌨️ Playground</a>
-          <a href="${ROOT}resume/">📄 Resume review</a>
           ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/coupons.html">🏷 Coupons</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
           <button data-signout>Sign out</button>
         </div>
@@ -406,48 +404,92 @@
     const header = document.querySelector('body > header');
     if (!header || document.body.dataset.shell === 'off') return;
     const admin = !!(session && session.user && session.user.isAdmin);
-    // A top bar organised by topic: each topic holds its notes, videos and mock interviews together.
-    const NAV = [
-      ['dsa/', 'DSA', isOn('dsa/')],
-      ['lld/', 'Low level design', isOn('lld/') || (isOn('practice/') && trackParam === 'lld')],
-      ['practice/?track=hld', 'System design', isOn('practice/') && trackParam === 'hld'],
-      ['companies/', 'Companies', isOn('companies/')],
-      ['pricing/', 'Pricing', isOn('pricing/')],
+    const item = (path, label, ic, extra = '') => `<a class="sn-item ${isOn(path) ? 'on' : ''}" href="${ROOT}${path}" title="${label}">${icon(ic)}<span>${label}</span>${extra}</a>`;
+    const pr = isOn('practice/');
+    const qs = new URLSearchParams(location.search);
+    const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const courseOn = (slug) => here === ROOT + 'courses/watch.html' && qs.get('c') === slug;
+    const kid = (href, label, on) => `<a class="sn-item sn-sub ${on ? 'on' : ''}" href="${ROOT}${href}">${label}</a>`;
+    // Topic sections: each has its own learning resources and mock interviews. Add a topic here.
+    const SECTIONS = [
+      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
+        // chapters, like Low level design: each opens the notes with its videos inside
+        kids: () => {
+          const D = window.YTBDSA, cats = D ? D.cats : ['Sorting', 'Searching', 'Building blocks', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Bit manipulation', 'Math', 'Advanced', 'Problems', 'Rate limiters'];
+          const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : '') : '';
+          return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
+        } },
+      { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
+        // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
+        kids: () => { const t = isOn('lld/') ? qs.get('t') || '' : '';
+          return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
+            + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
+      { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
+        kids: () => sub('hld', 'Mock interviews') },
     ];
-    const link = ([path, label, on]) => `<a class="${on ? 'on' : ''}" href="${ROOT}${path}"${on ? ' aria-current="page"' : ''}>${label}</a>`;
-    const more = [
-      session ? ['me/', 'My learning'] : null, ['practice/', 'Mock interviews'], ['playground/', 'Playground'], ['resume/', 'Resume review'], ['feedback/', 'Send feedback'],
-    ].filter(Boolean);
-    const tb = document.createElement('div');
-    tb.className = 'tb';
-    tb.innerHTML = `
-      <a class="tb-brand" href="${ROOT}" title="YourTechBuddy home"><img src="${ROOT}assets/logo.png" alt="" width="32" height="32"><b>YourTechBuddy</b></a>
-      <nav class="tb-nav" aria-label="Main">${NAV.map(link).join('')}${session ? link(['me/', 'My learning', isOn('me/')]) : ''}</nav>
-      <span class="tb-sp"></span>
-      <button class="tb-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
-      <a class="btn primary sm tb-prem" href="${ROOT}pricing/" hidden>Get Premium</a>
-      <span class="tb-slot"></span>
-      <button class="tb-menu-btn" data-tb-menu aria-label="Menu" aria-expanded="false">${icon('menu')}</button>`;
-    const drawer = document.createElement('nav');
-    drawer.className = 'tb-drawer'; drawer.setAttribute('aria-label', 'Menu');
-    drawer.innerHTML = NAV.map(link).join('') + '<span class="tb-hr"></span>' + more.map(([p, l]) => link([p, l, isOn(p)])).join('')
-      + (admin ? `<span class="tb-hr"></span><b>Studio</b>${[['admin/people.html', 'People'], ['admin/feedback.html', 'Feedback'], ['admin/coupons.html', 'Coupons'], ['planner/', 'Content planner'], ['ideas/', 'Ideas'], ['admin/problems.html', 'Interview problems'], ['admin/', 'Courses admin']].map(([p, l]) => link([p, l, false])).join('')}` : '');
-    header.prepend(drawer); header.prepend(tb);
-    // the same footer on every page (full-screen tools opt out with <body data-footer="off">)
+    // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
+    const section = (s) => {
+      const kids = s.kids();
+      const on = /class="[^"]*\bon\b/.test(kids) || courseOn(s.course) || (pr && trackParam === s.key) || (s.on && s.on());
+      const secOpen = { [s.key]: !!on };
+      return `<div class="sn-sec ${secOpen[s.key] !== false ? 'open' : ''} ${on ? 'has-on' : ''}" data-sec="${s.key}">
+        <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
+          <button class="sn-grp-tog" data-sec-toggle="${s.key}" aria-label="Show ${s.label}" aria-expanded="${secOpen[s.key] !== false}">${icon('chev')}</button></div>
+        <div class="sn-kids">${kids}</div></div>`;
+    };
+    // mock interviews: the problem list lives on the interview pages themselves, not in the sidebar
+    const sub = (t, label) => kid(`practice/?track=${t}`, label, pr && trackParam === t);
+    const sn = document.createElement('div');
+    sn.className = 'sn';
+    sn.innerHTML = `
+      <div class="sn-top"><a class="sn-brand" href="${ROOT}" title="YourTechBuddy"><img class="sn-logo" src="${ROOT}assets/logo.png" alt="" width="34" height="34"><span><b>YourTechBuddy</b><small>Learn · build · practise</small></span></a></div>
+      <button class="sn-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
+      ${item('', 'Home', 'home')}
+      ${session ? item('me/', 'My learning', 'me') : ''}
+      ${item('companies/', 'Prepare by company', 'building')}
+      ${SECTIONS.map(section).join('')}
+      <div class="sn-div" role="separator"></div>
+      ${item('playground/', 'Playground', 'code')}
+      ${item('resume/', 'Resume review', 'doc')}
+      <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      <div class="sn-foot">
+        <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
+      </div>`;
+    // the admin "problems" link would also match "admin/"; keep only the most specific one active
+    const ons = sn.querySelectorAll('.sn-item.on:not(.sn-sub)');
+    if (ons.length > 1) { const best = [...ons].sort((a, b) => b.getAttribute('href').length - a.getAttribute('href').length)[0]; ons.forEach((a) => { if (a !== best) a.classList.remove('on'); }); }
+    header.prepend(sn);
+    // the same footer on every page
     let foot = document.querySelector('body > footer');
+    // pages written without a footer get the same one (full-screen tools opt out with <body data-footer="off">)
     if (!foot && document.body.dataset.footer !== 'off') { foot = document.createElement('footer'); const sc = document.querySelector('body > script'); sc ? document.body.insertBefore(foot, sc) : document.body.appendChild(foot); }
-    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}playground/">Playground</a> · <a href="${ROOT}resume/">Resume review</a> · <a href="${ROOT}feedback/">Feedback</a>`;
+    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}feedback/">Feedback</a>`;
     const auth = document.getElementById('auth');
-    const slot = tb.querySelector('.tb-slot');
-    if (auth) slot.appendChild(auth);
+    const slot = sn.querySelector('.sn-slot');
+    if (auth) slot.replaceWith(auth); else slot.remove();
     document.body.classList.add('shell');
-    // "Get Premium" only for people who don't have it
-    access().then((a) => { if (!a.unlocked && !a.admin) tb.querySelector('.tb-prem').hidden = false; }).catch(() => {});
-    // phones: the menu button opens the links under the bar
-    const setMenu = (open) => { document.body.classList.toggle('tb-open', open); tb.querySelector('[data-tb-menu]').setAttribute('aria-expanded', String(open)); };
-    tb.querySelector('[data-tb-menu]').addEventListener('click', () => setMenu(!document.body.classList.contains('tb-open')));
-    drawer.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+    // always-visible handle on the sidebar's edge to collapse / expand it
+    const edge = document.createElement('button');
+    edge.className = 'sn-edge'; edge.setAttribute('data-side-toggle', ''); edge.innerHTML = icon('chev');
+    document.body.appendChild(edge);
+    labelSideToggle(document.documentElement.classList.contains('side-mini'));
+    const tb = document.createElement('nav');
+    tb.className = 'tabbar';
+    tb.setAttribute('aria-label', 'Main');
+    const tab = (path, label, ic) => `<a class="${isOn(path) ? 'on' : ''}" href="${ROOT}${path}">${icon(ic)}${label}</a>`;
+    const secTab = (s) => `<a class="${sn.querySelector(`[data-sec="${s.key}"]`).classList.contains('has-on') ? 'on' : ''}" href="${ROOT}${s.href}">${icon(s.ic)}${s.short}</a>`;
+    tb.innerHTML = tab('', 'Home', 'home') + SECTIONS.map(secTab).join('')
+      + `<button data-drawer aria-label="Menu" aria-expanded="false">${icon('menu')}Menu</button>`;
+    // phones: the full sidebar slides out as a drawer from the Menu tab
+    const backdrop = document.createElement('div'); backdrop.className = 'sn-backdrop'; backdrop.setAttribute('data-drawer-close', '');
+    document.body.appendChild(backdrop);
+    document.body.appendChild(tb);
+    sn.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sec-toggle]'); if (!b) return;
+      const s = b.closest('.sn-sec'), open = !s.classList.contains('open');
+      s.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+    });
   }
 
   /* ---------------- where the learner is: DSA + LLD reading progress and the next topic ---------------- */
@@ -484,7 +526,6 @@
     if (cmdkItems) return cmdkItems;
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
-      { g: 'Pages', t: 'Pricing', s: 'Free vs the Premium package', u: ROOT + 'pricing/', ic: 'tag' },
       { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
       { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },

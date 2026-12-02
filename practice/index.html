@@ -110,15 +110,13 @@
 
 <main class="page">
   <section id="v-choose" hidden>
-    <div class="ph"><div><h1>Mock interviews</h1><p>Practise a real interview round, one step at a time. An AI interviewer scores every step, points out what's missing and throws in a follow-up twist.</p></div></div>
-
+    <div class="ph"><div><h1>Mock interviews</h1><p>Practise a real interview round, one step at a time. An AI interviewer scores every step, points out what's missing and throws in a follow-up twist. Pick the type of round.</p></div></div>
     <div class="choose" id="rounds"></div>
-
     <div id="recent-all"></div>
   </section>
 
   <section id="v-list" hidden>
-    <div class="crumb" id="crumb"><a href="./" data-nav="choose">‹ Mock interviews</a><span>/</span><span id="crumb-t">LLD</span></div>
+    <div class="crumb"><a href="./" data-nav="choose">‹ Mock interviews</a><span>/</span><span id="crumb-t">LLD</span></div>
     <div class="ph">
       <div><h1 id="title">Mock interviews</h1><p id="sub"></p></div>
       <span class="sp"></span>
@@ -235,8 +233,8 @@
   function drawHead() {
     const T = TRACKS[track];
     $('track').innerHTML = YTBTracks.KEYS.map((k) => `<button role="tab" data-track="${k}">${esc(YTBTracks.get(k).label)} · ${esc(YTBTracks.get(k).tag.split(' · ')[1] || '')}</button>`).join('');
+    $('crumb-t').textContent = track.toUpperCase();
     $('title').textContent = T.title; $('sub').textContent = T.sub;
-    $('crumb').innerHTML = track === 'lld' ? '<a href="../lld/">‹ Low level design</a><span>/</span><span>Mock interviews</span>' : '<span>System design</span><span>/</span><span>Mock interviews</span>';
     document.title = `${T.title} — YourTechBuddy`;
     $('track').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.track === track)));
     $('flow').innerHTML = `<b>${T.steps.length} steps:</b> ${T.steps.map(esc).join(' → ')}`;

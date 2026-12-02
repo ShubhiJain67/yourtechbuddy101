@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
-  .plist{position:sticky;top:80px;max-height:calc(100vh - 100px);overflow:auto;padding:0}
+  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
   .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
   .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .plist .kids{padding:4px 0 8px}
@@ -106,19 +106,6 @@
     .vh .nav .btn{flex:1}
     .kbdhint{display:none}
   }
-
-  /* the course outline: every chapter, the one you're in opened up */
-  .plist .ph2 a{color:var(--text);text-decoration:none} .plist .ph2 a:hover{color:var(--accent)}
-  .ch-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--border);text-decoration:none;color:var(--text);font-weight:500;font-size:14.5px}
-  .ch-row:first-of-type{border-top:0}
-  .ch-row:hover{background:var(--panel2)}
-  .ch-row span{flex:1;min-width:0}
-  .ch-row small{font:500 12px var(--mono);color:var(--faint)}
-  .ch-row i{font-style:normal;color:var(--faint);transition:transform .15s}
-  .ch-row.open{font-weight:600}
-  .ch-row.open i{transform:rotate(90deg)}
-  .ch-row.full small{color:var(--ok)}
-  .ch-row + .kids{padding:2px 0 10px}
 </style>
 </head>
 <body>
@@ -306,18 +293,12 @@
     drawList(); drawCode(t);
     window.YTB_markDsa && window.YTB_markDsa(t.key);
   }
-  // the outline: every chapter; the one you're in opens to its topics
   function drawList() {
-    const r = read(), done = (t) => !!r[t.key], cur_ch = chOf(cur);
+    const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
     const lock = (t) => (isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : '');
-    $('plist').innerHTML = `<div class="ph2"><b><a href="./">DSA</a></b><span>${list.filter(done).length} of ${list.length} topics read</span></div>`
-      + CH.map((ch) => {
-        const open = ch === cur_ch, n = ch.items.filter(done).length;
-        return `<a class="ch-row ${open ? 'open' : ''} ${n === ch.items.length ? 'full' : ''}" href="?c=${ch.key}"><span>${esc(ch.title)}</span><small>${n}/${ch.items.length}</small><i aria-hidden="true">›</i></a>`
-          + (!open ? '' : '<div class="kids">'
-            + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${lock(t)}</button>`).join('')
-            + '</div>');
-      }).join('');
+    $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read</span></div><div class="kids">`
+      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${lock(t)}</button>`).join('')
+      + '</div>';
     const pl = $('plist'), c = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (c && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, c.offsetTop - pl.clientHeight / 2);
   }

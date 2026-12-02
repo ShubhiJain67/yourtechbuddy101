@@ -46,7 +46,7 @@ button:disabled{cursor:not-allowed}
 /* ================= App shell ================= */
 body.shell{padding-left:var(--side-w)}
 body.shell > header{position:fixed;inset:0 auto 0 0;width:var(--side-w);display:flex;flex-direction:column;gap:4px;padding:16px 12px;background:var(--side);border-right:1px solid var(--border);z-index:30;overflow-y:auto}
-body.shell > header > :not(.sn):not(.tb):not(.tb-drawer){display:none!important}
+body.shell > header > :not(.sn){display:none!important}
 .sn{display:contents}
 .sn-top{display:flex;align-items:center;gap:4px;padding:4px 0 14px}
 .sn-brand{display:flex;align-items:center;gap:10px;padding:0 8px;text-decoration:none;flex:1;min-width:0}
@@ -460,49 +460,11 @@ html.side-mini .sn-div{margin:8px 4px}
 
 /* Moving between pages feels like one app: the page fades, the sidebar stays put */
 @view-transition { navigation: auto; }
-body.shell > header { view-transition-name: ytb-top; }
+body.shell > header { view-transition-name: ytb-side; }
+.tabbar { view-transition-name: ytb-tabs; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; animation-timing-function: ease-out; }
-::view-transition-group(ytb-top) { animation-duration: 0s; }
+::view-transition-group(ytb-side), ::view-transition-group(ytb-tabs) { animation-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-}
-
-/* ================= Top bar (replaces the sidebar) ================= */
-body.shell, body.shell.tb-open { padding:0 }
-body.shell > header{position:sticky;top:0;inset:auto;width:auto;height:auto;display:block;padding:0;gap:0;border:0;border-bottom:1px solid var(--border);
-  background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px);z-index:40;overflow:visible}
-.tabbar,.sn-edge,.sn-backdrop{display:none!important}
-.tb{display:flex;align-items:center;gap:6px;height:62px;max-width:1240px;margin:0 auto;padding:0 24px}
-.tb-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);margin-right:22px;flex:none}
-.tb-brand img{width:32px;height:32px;border-radius:50%;display:block}
-.tb-brand b{font:650 16.5px var(--sans);letter-spacing:-.015em}
-.tb-nav{display:flex;gap:2px}
-.tb-nav a{position:relative;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14.5px;white-space:nowrap}
-.tb-nav a:hover{color:var(--text);background:var(--panel2)}
-.tb-nav a.on{color:var(--text)}
-.tb-nav a.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-12px;height:2px;border-radius:2px;background:var(--accent)}
-.tb-sp{flex:1}
-.tb-search{display:flex;align-items:center;gap:8px;width:210px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font-size:13.5px}
-.tb-search:hover{border-color:var(--border-strong);color:var(--text)}
-.tb-search svg{width:15px;height:15px;flex:none}
-.tb-search span{flex:1;text-align:left}
-.tb-prem{margin-left:4px}
-.tb-prem[hidden]{display:none}
-.tb-slot{display:flex;align-items:center;gap:8px;margin-left:6px}
-.tb-menu-btn{display:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:var(--panel);color:var(--text);place-items:center;padding:0}
-.tb-menu-btn svg{width:18px;height:18px}
-.tb-drawer{display:none}
-@media (max-width:1060px){ .tb-search{width:auto} .tb-search span,.tb-search kbd{display:none} .tb-brand b{display:none} .tb-brand{margin-right:10px} }
-@media (max-width:900px){
-  .tb{height:56px;padding:0 12px;gap:8px}
-  .tb-brand b{display:inline}
-  .tb-nav,.tb-prem{display:none!important}
-  .tb-search{width:38px;height:38px;padding:0;justify-content:center;border-radius:50%}
-  .tb-menu-btn{display:grid}
-  body.tb-open .tb-drawer{display:flex;flex-direction:column;padding:6px 12px 14px;border-top:1px solid var(--border);max-height:calc(100vh - 56px);overflow:auto}
-  .tb-drawer a{padding:12px 10px;border-radius:8px;text-decoration:none;color:var(--text);font-size:15.5px;font-weight:500}
-  .tb-drawer a.on{background:var(--accent-soft);color:var(--accent)}
-  .tb-drawer b{padding:10px 10px 4px;font-size:12px;color:var(--faint)}
-  .tb-hr{height:1px;background:var(--border);margin:6px 0}
 }
