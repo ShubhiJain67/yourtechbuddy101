@@ -27,7 +27,7 @@
   .msg{font-size:13.5px;color:var(--muted)} .msg.err{color:var(--err)}
   .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
   table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th,td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
   th{font:600 12.5px var(--sans);color:var(--muted)} tr:last-child td{border-bottom:0}
   td.n,th.n{text-align:right} td.n{font-family:var(--mono)}
   td code{font:600 14px var(--mono)}
@@ -57,6 +57,7 @@
   const off = (c) => c.percent_off ? `${c.percent_off}%` : `₹${c.amount_off / 100}`;
   const finalPrice = (c) => { const f = Math.round(c.percent_off ? price * (100 - c.percent_off) / 100 : price - c.amount_off / 100); return f > 0 && f < 1 ? 1 : Math.max(f, 0); }; // same rounding as checkout
   const linkFor = (c) => `${SITE}/?coupon=${c.code}`;
+  const statsFor = (c) => `${SITE}/creator/?c=${c.code}&k=${c.share_key}`; // the creator's private stats page
 
   function draw() {
     app.innerHTML = `<div class="head"><h1>Coupons</h1></div>
@@ -70,14 +71,15 @@
           <label style="grid-column:1/-1"><b>Who is it for?</b><input id="f-note" maxlength="120" placeholder="e.g. Rahul (Instagram, @rahulcodes)"></label>
         </div>
         <div class="row"><button class="btn primary">Create coupon</button><span class="msg" id="f-msg"></span></div></form></section>
-      <div class="tw"><table><thead><tr><th>Code</th><th>Discount</th><th class="n">Price after</th><th>For</th><th class="n">Uses</th><th class="n">Revenue</th><th>Expires</th><th>Link</th><th></th></tr></thead>
+      <div class="tw"><table><thead><tr><th>Code</th><th>Discount</th><th class="n">Price after</th><th>For</th><th class="n">Clicks</th><th class="n">Sign-ups</th><th class="n">Sales</th><th class="n">Revenue</th><th>Expires</th><th>Copy</th><th></th></tr></thead>
         <tbody>${coupons.map((c) => `<tr class="${c.active ? '' : 'off'}"><td><code>${esc(c.code)}</code></td><td>${off(c)}</td><td class="n">₹${finalPrice(c)}</td><td>${esc(c.note)}</td>
+          <td class="n">${c.clicks ?? '–'}</td><td class="n">${c.signups ?? '–'}</td>
           <td class="n">${c.used_count}${c.max_uses != null ? ' / ' + c.max_uses : ''}</td><td class="n">₹${(c.revenue / 100).toLocaleString('en-IN')}</td>
           <td>${c.expires_at ? fmt(c.expires_at) : 'Never'}</td>
-          <td><button class="lnk" data-copy="${esc(linkFor(c))}">Copy link</button></td>
+          <td style="white-space:nowrap"><button class="lnk" data-copy="${esc(linkFor(c))}" data-label="Creator link" title="The link the creator shares with their audience">Creator link</button>${c.share_key ? ` · <button class="lnk" data-copy="${esc(statsFor(c))}" data-label="Stats page" title="Copy a private page for the creator: clicks, sign-ups and sales for this code">Stats page</button> <a class="lnk" href="${esc(statsFor(c))}" target="_blank" rel="noopener" title="Open the stats page">↗</a>` : ''}</td>
           <td><button class="lnk" data-act="${esc(c.code)}" data-on="${c.active ? 0 : 1}">${c.active ? 'Switch off' : 'Switch on'}</button></td></tr>`).join('')
-          || '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px">No coupons yet. Create one above.</td></tr>'}</tbody></table></div>
-      <p class="note">"Uses" and "Revenue" count completed purchases only (revenue is before Razorpay's fee). The link opens the site with the code already filled in at checkout. Switching a code off stops new uses; past purchases keep the discount they got.</p>`;
+          || '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:28px">No coupons yet. Create one above.</td></tr>'}</tbody></table></div>
+      <p class="note">"Clicks" counts visits through the link (once per person per day). "Sign-ups" are people who first arrived through it and then signed in. "Sales" and "Revenue" count completed purchases only (revenue is before Razorpay's fee). "Creator link" copies what the creator shares: it opens the site with the code filled in at checkout. "Stats page" copies a private page you send the creator, so they can see their own clicks, sign-ups and sales; anyone with that link can see those numbers, but not any buyer's details. Switching a code off stops new uses; past purchases keep the discount they got.</p>`;
     $('f-kind').onchange = () => { const pct = $('f-kind').value === 'pct'; $('f-vl').textContent = pct ? '% off' : '₹ off'; $('f-val').max = pct ? 100 : price; $('f-val').placeholder = pct ? '20' : '50'; };
     $('f').onsubmit = async (e) => {
       e.preventDefault();
@@ -91,7 +93,7 @@
   }
   app.addEventListener('click', async (e) => {
     const cp = e.target.closest('[data-copy]');
-    if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = 'Copied'; } catch { prompt('Copy this link:', cp.dataset.copy); } setTimeout(() => (cp.textContent = 'Copy link'), 1500); return; }
+    if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = 'Copied'; } catch { prompt('Copy this link:', cp.dataset.copy); } setTimeout(() => (cp.textContent = cp.dataset.label || 'Copy link'), 1500); return; }
     const t = e.target.closest('[data-act]');
     if (t) { try { coupons = (await YTB.api('/api/admin/coupons/' + t.dataset.act, { method: 'PATCH', body: { active: t.dataset.on === '1' } })).coupons; draw(); } catch (err) { YTB.toast(err.message); } }
   });

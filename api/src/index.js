@@ -64,6 +64,10 @@ async function route(req, env) {
 
   if (path === '/api/videos/links' && m === 'GET') return videoLinks(env, url.searchParams.get('ids') || '');
 
+  // creators: a visit through their link, and their shareable stats page (secret key per code)
+  if (path === '/api/c/click' && m === 'POST') return creatorClick(env, await readJSON(req));
+  if (path === '/api/creator/stats' && m === 'GET') return creatorStats(env, url.searchParams.get('c'), url.searchParams.get('k'));
+
   if (path === '/api/courses' && m === 'GET') {
     const viewer = await optionalUser(req, env);
     const admin = url.searchParams.get('all') === '1' && viewer?.isAdmin;
@@ -1203,10 +1207,70 @@ async function quote(env, slug, couponIn) {
   return { price, discount, final, coupon: code, message: c.percent_off ? `${code}: ${c.percent_off}% off` : `${code}: ₹${Math.round(discount / 100)} off` };
 }
 async function listCoupons(env) {
-  const rows = (await env.DB.prepare(`SELECT c.*,
-      (SELECT COALESCE(SUM(amount), 0) FROM purchases p WHERE p.coupon_code = c.code AND p.status = 'paid') AS revenue
-    FROM coupons c ORDER BY c.created_at DESC`).all()).results;
+  let rows;
+  try {
+    rows = (await env.DB.prepare(`SELECT c.*,
+        (SELECT COALESCE(SUM(amount), 0) FROM purchases p WHERE p.coupon_code = c.code AND p.status = 'paid') AS revenue,
+        (SELECT COUNT(*) FROM coupon_clicks k WHERE k.code = c.code) AS clicks,
+        (SELECT COUNT(*) FROM users u WHERE u.source = 'creator:' || c.code) AS signups
+      FROM coupons c ORDER BY c.created_at DESC`).all()).results;
+    // every code gets a secret key for its creator's stats page
+    for (const r of rows.filter((x) => !x.share_key)) {
+      r.share_key = shareKey();
+      await env.DB.prepare('UPDATE coupons SET share_key = ? WHERE code = ? AND share_key IS NULL').bind(r.share_key, r.code).run();
+    }
+  } catch { // migration 0012 not applied yet: still list coupons, without click stats
+    rows = (await env.DB.prepare(`SELECT c.*,
+        (SELECT COALESCE(SUM(amount), 0) FROM purchases p WHERE p.coupon_code = c.code AND p.status = 'paid') AS revenue
+      FROM coupons c ORDER BY c.created_at DESC`).all()).results;
+  }
   return json({ coupons: rows, price: coursePrice(env) });
+}
+
+/* ---------- Creators: clicks on their link and a shareable stats page ---------- */
+const shareKey = () => b64u.enc(crypto.getRandomValues(new Uint8Array(12)));
+function timingSafeEqual(a, b) { // compare secrets without leaking how many characters matched
+  if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+const istDay = (t) => new Date((t + 19800) * 1000).toISOString().slice(0, 10); // India time, YYYY-MM-DD
+async function creatorClick(env, b) {
+  const code = normCode(b.code), visitor = String(b.v || '');
+  if (code.length < 3 || !/^[A-Za-z0-9_-]{8,40}$/.test(visitor)) return json({ ok: false });
+  const c = await env.DB.prepare('SELECT code FROM coupons WHERE code = ?').bind(code).first();
+  if (!c) return json({ ok: false });
+  const t = now();
+  // one click per visitor per code per day; repeats are ignored
+  await env.DB.prepare('INSERT OR IGNORE INTO coupon_clicks (code, day, visitor, at) VALUES (?, ?, ?, ?)').bind(code, istDay(t), visitor, t).run();
+  return json({ ok: true });
+}
+async function creatorStats(env, codeIn, key) {
+  const code = normCode(codeIn);
+  const c = code ? await env.DB.prepare('SELECT * FROM coupons WHERE code = ?').bind(code).first() : null;
+  // same answer for a wrong code and a wrong key, so codes can't be guessed through this page
+  if (!c || !c.share_key || !key || !timingSafeEqual(String(key), c.share_key)) throw httpError(404, 'This stats link is not valid. Ask for a fresh link.');
+  const t = now(), since = istDay(t - 29 * 86400);
+  const [clicks, signups, sales, daily, dailySales, recent] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT visitor) AS people FROM coupon_clicks WHERE code = ?').bind(code).first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE source = ?").bind('creator:' + code).first(),
+    env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS value FROM purchases WHERE coupon_code = ? AND status = 'paid'").bind(code).first(),
+    env.DB.prepare('SELECT day, COUNT(*) AS n FROM coupon_clicks WHERE code = ? AND day >= ? GROUP BY day').bind(code, since).all(),
+    env.DB.prepare("SELECT paid_at FROM purchases WHERE coupon_code = ? AND status = 'paid' AND paid_at >= ?").bind(code, t - 30 * 86400).all(),
+    env.DB.prepare("SELECT paid_at, amount FROM purchases WHERE coupon_code = ? AND status = 'paid' ORDER BY paid_at DESC LIMIT 10").bind(code).all(),
+  ]);
+  const days = [];
+  const clickBy = Object.fromEntries(daily.results.map((r) => [r.day, r.n]));
+  const saleBy = {};
+  for (const r of dailySales.results) { const d = istDay(r.paid_at); saleBy[d] = (saleBy[d] || 0) + 1; }
+  for (let i = 29; i >= 0; i--) { const d = istDay(t - i * 86400); days.push({ day: d, clicks: clickBy[d] || 0, sales: saleBy[d] || 0 }); }
+  return json({
+    code, name: c.note || '', active: !!c.active && (!c.expires_at || c.expires_at > t),
+    offer: c.percent_off ? `${c.percent_off}% off` : `₹${Math.round(c.amount_off / 100)} off`,
+    price: coursePrice(env), since: c.created_at,
+    clicks: clicks.n, people: clicks.people, signups: signups.n, sales: sales.n, value: sales.value,
+    days, recent: recent.results.map((r) => ({ at: r.paid_at, amount: r.amount })),
+  });
 }
 async function saveCoupon(env, b) {
   const code = normCode(b.code);
@@ -1222,6 +1286,7 @@ async function saveCoupon(env, b) {
   try {
     await env.DB.prepare('INSERT INTO coupons (code, percent_off, amount_off, max_uses, expires_at, course_slug, note, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)')
       .bind(code, pct, amt, max, exp, course, str(b.note, 120), now()).run();
+    try { await env.DB.prepare('UPDATE coupons SET share_key = ? WHERE code = ?').bind(shareKey(), code).run(); } catch {} // before migration 0012
   } catch (e) {
     if (/UNIQUE|PRIMARY/i.test(e.message)) throw httpError(409, `${code} already exists`);
     throw e;

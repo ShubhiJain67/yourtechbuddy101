@@ -265,7 +265,7 @@
           <div class="ytb-who"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>
           <a href="${ROOT}me/">📚 My courses</a>
           <a href="${ROOT}practice/">🧪 Mock interviews</a>
-          ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/coupons.html">🏷 Coupons</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
+          ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/coupons.html">🏷 Coupons</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
           <button data-signout>Sign out</button>
         </div>
       </div>`;
@@ -452,7 +452,7 @@
       ${item('playground/', 'Playground', 'code')}
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
-      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
@@ -541,7 +541,7 @@
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
@@ -828,10 +828,18 @@
       const q = new URLSearchParams(location.search);
       // influencer links: ?coupon=CODE is remembered and filled in at checkout
       const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
-      if (cp) { LS.set('ytb:coupon', cp); track('coupon-link', { code: cp }); }
-      const source = (q.get('utm_source') || (q.get('yt') ? 'youtube' : '')).toLowerCase();
+      if (cp) {
+        LS.set('ytb:coupon', cp); track('coupon-link', { code: cp });
+        // count the visit for the creator's stats page: once per browser per code per day (no personal data)
+        let vid = LS.get('ytb:vid', '');
+        if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); LS.set('ytb:vid', vid); }
+        const day = new Date().toISOString().slice(0, 10), seen = LS.get('ytb:clk', {});
+        if (apiOn && seen[cp] !== day) { seen[cp] = day; LS.set('ytb:clk', seen); api('/api/c/click', { method: 'POST', body: { code: cp, v: vid } }).catch(() => {}); }
+      }
+      // where this person came from: a YouTube video, or a creator's link (so their sign-up counts for that creator)
+      const source = (q.get('utm_source') || (q.get('yt') ? 'youtube' : '') || (cp ? 'creator' : '')).toLowerCase();
       if (!source) return;
-      const video = (q.get('utm_campaign') || q.get('yt') || '').slice(0, 80);
+      const video = (q.get('utm_campaign') || q.get('yt') || (source === 'creator' ? cp : '')).slice(0, 80);
       track('from-' + source.replace(/[^\w-]/g, ''), { video: video || '(unknown)' });
       if (!LS.get('ytb:src', null)) LS.set('ytb:src', { source, video, page: location.pathname, at: Date.now() });
       if (session) api('/api/me/source', { method: 'POST', body: { src: LS.get('ytb:src', null) } }).catch(() => {});

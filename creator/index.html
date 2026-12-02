@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Your link stats — YourTechBuddy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  body{min-height:100vh;display:flex;flex-direction:column}
+  .cr-top{display:flex;align-items:center;gap:10px;max-width:980px;width:100%;margin:0 auto;padding:22px 24px 0}
+  .cr-top img{width:30px;height:30px;border-radius:50%}
+  .cr-top b{font-size:15px}
+  .cr-top span{margin-left:auto;font-size:13px;color:var(--muted)}
+  main.cr{flex:1;max-width:980px;width:100%;margin:0 auto;padding:26px 24px 48px}
+  .cr h1{margin:0;font:700 clamp(24px,3.4vw,32px)/1.2 var(--sans);letter-spacing:-.02em}
+  .cr .sub{margin:8px 0 0;color:var(--muted);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+  .chip{font:600 12px var(--sans);padding:2px 9px;border-radius:99px;border:1px solid var(--border-strong);color:var(--muted)}
+  .chip.ok{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
+  .linkbox{display:flex;align-items:center;gap:10px;margin:22px 0 0;padding:10px 10px 10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .linkbox small{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .linkbox code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 14px var(--mono)}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+  .kpi{padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .kpi span{display:block;font-size:13px;color:var(--muted)}
+  .kpi b{display:block;margin-top:4px;font:700 30px/1.1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi small{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+  .kpi.main{border-color:var(--accent);background:var(--accent-soft)}
+  .card2{margin-top:22px;padding:18px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .card2 h2{margin:0 0 4px;font:600 16px var(--sans)}
+  .card2 .hint{margin:0 0 14px;font-size:13px;color:var(--muted)}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .chart{width:100%;height:auto;display:block}
+  .chart .bar{fill:var(--accent);opacity:.85}
+  .chart .bar:hover{opacity:1}
+  .chart .sale{fill:var(--ok)}
+  .chart text{font:11px var(--sans);fill:var(--muted)}
+  .chart .grid{stroke:var(--border);stroke-width:1}
+  .sales{list-style:none;margin:0;padding:0}
+  .sales li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--border);font-size:14px}
+  .sales li:first-child{border-top:0}
+  .sales li b{margin-left:auto;font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);font-size:14px;padding:6px 0}
+  .fine{margin-top:22px;font-size:13px;color:var(--muted);line-height:1.6;max-width:72ch}
+  .err{margin-top:40px;padding:26px;border:1px dashed var(--border-strong);border-radius:var(--r);text-align:center;color:var(--muted)}
+  .err b{display:block;color:var(--text);font-size:17px;margin-bottom:6px}
+  @media (max-width:760px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi b{font-size:24px} .linkbox small{display:none} }
+</style>
+</head>
+<body data-shell="off">
+<div class="cr-top"><img src="../assets/logo.png" alt="" width="30" height="30"><b>YourTechBuddy</b><span>Creator stats</span></div>
+<main class="cr" id="app"><div class="skel" style="height:40px;max-width:420px"></div><div class="skel" style="height:110px;margin-top:24px"></div><div class="skel" style="height:240px;margin-top:22px"></div></main>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  /* A private page for a creator: how many people used their link, signed up and bought with their code.
+     Opened with ?c=CODE&k=SECRET (the admin coupons page copies this link). Shows totals only, never buyers' details. */
+  const $ = (id) => document.getElementById(id), esc = YTB.esc;
+  const q = new URLSearchParams(location.search), code = q.get('c') || '', key = q.get('k') || '';
+  const SITE = 'https://yourtechbuddy101.com';
+  const inr = (paise) => '₹' + Math.round(paise / 100).toLocaleString('en-IN');
+  const date = (t, o = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t * 1000).toLocaleDateString('en-IN', o);
+
+  function chart(days) {
+    const small = innerWidth < 600, W = small ? 380 : 900, H = small ? 200 : 220, pad = { l: 34, r: 8, t: 10, b: 26 }, n = days.length;
+    const max = Math.max(4, ...days.map((d) => d.clicks)), step = (W - pad.l - pad.r) / n, bw = Math.max(4, step * 0.62);
+    const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
+    const ticks = [0, Math.round(max / 2), max];
+    let svg = ticks.map((v) => `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('');
+    days.forEach((d, i) => {
+      const x = pad.l + i * step + (step - bw) / 2, label = new Date(d.day + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      if (d.clicks) svg += `<rect class="bar" x="${x}" y="${y(d.clicks)}" width="${bw}" height="${y(0) - y(d.clicks)}" rx="2"><title>${label}: ${d.clicks} click${d.clicks === 1 ? '' : 's'}${d.sales ? `, ${d.sales} sale${d.sales === 1 ? '' : 's'}` : ''}</title></rect>`;
+      if (d.sales) svg += `<circle class="sale" cx="${x + bw / 2}" cy="${y(d.clicks) - 9}" r="5"><title>${label}: ${d.sales} sale${d.sales === 1 ? '' : 's'}</title></circle>`;
+      if (i % (small ? 9 : 5) === 0 || i === n - 1) svg += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${label}</text>`;
+    });
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Clicks per day for the last 30 days, with days that had sales marked">${svg}</svg>`;
+  }
+
+  function draw(s) {
+    const name = (s.name || '').split(/[(,]/)[0].trim();
+    const link = `${SITE}/?coupon=${s.code}`;
+    const conv = s.people ? Math.round((s.sales / s.people) * 1000) / 10 : 0;
+    document.title = `${s.code} link stats — YourTechBuddy`;
+    $('app').innerHTML = `
+      <h1>${name ? `Hi ${esc(name)}, here's how your link is doing` : "Here's how your link is doing"}</h1>
+      <p class="sub"><span>Code <b>${esc(s.code)}</b> gives ${esc(s.offer)} the ₹${s.price} Premium package</span><span class="chip ${s.active ? 'ok' : ''}">${s.active ? 'Active' : 'Ended'}</span><span>Since ${date(s.since)}</span></p>
+      <div class="linkbox"><small>Your link</small><code>${esc(link)}</code><button class="btn sm" id="copy">Copy</button></div>
+      <div class="kpis">
+        <div class="kpi"><span>Clicks</span><b>${s.clicks.toLocaleString('en-IN')}</b><small>${s.people.toLocaleString('en-IN')} different people</small></div>
+        <div class="kpi"><span>Sign-ups</span><b>${s.signups.toLocaleString('en-IN')}</b><small>Signed in after your link</small></div>
+        <div class="kpi main"><span>Sales</span><b>${s.sales.toLocaleString('en-IN')}</b><small>${s.people ? `${conv}% of people who clicked` : 'Bought with your code'}</small></div>
+        <div class="kpi"><span>Sales value</span><b>${inr(s.value)}</b><small>Paid by your audience</small></div>
+      </div>
+      <section class="card2">
+        <h2>Last 30 days</h2>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Clicks per day</span><span><i style="background:var(--ok);border-radius:50%"></i>Day with a sale</span></div>
+        ${s.days.some((d) => d.clicks || d.sales) ? chart(s.days) : '<p class="empty">No clicks in the last 30 days yet. Share your link and check back.</p>'}
+      </section>
+      <section class="card2">
+        <h2>Recent sales</h2>
+        <p class="hint">The latest 10 purchases with your code. Buyers stay private.</p>
+        ${s.recent.length ? `<ul class="sales">${s.recent.map((r) => `<li><span>${date(r.at)}</span><span style="color:var(--muted)">${new Date(r.at * 1000).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</span><b>${inr(r.amount)}</b></li>`).join('')}</ul>` : '<p class="empty">No sales yet.</p>'}
+      </section>
+      <p class="fine">Numbers update live: reload this page to see the latest. A click is counted once per person per day, so refreshes and repeat visits don't inflate it. Sign-ups are people who first reached the site through your link and then signed in. Sales are completed payments made with code ${esc(s.code)}, including people who typed the code at checkout. Sales value is what buyers paid, before payment fees. Keep this page's link private: anyone who has it can see these numbers.</p>`;
+    $('copy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Select and copy'; } setTimeout(() => ($('copy').textContent = 'Copy'), 1500); };
+  }
+
+  (async () => {
+    if (!code || !key) { $('app').innerHTML = '<div class="err"><b>This stats link is incomplete</b>Ask YourTechBuddy for your full stats link.</div>'; return; }
+    try { draw(await YTB.api(`/api/creator/stats?c=${encodeURIComponent(code)}&k=${encodeURIComponent(key)}`)); }
+    catch (e) { $('app').innerHTML = `<div class="err"><b>Couldn't open these stats</b>${esc(e.status === 404 ? e.message : "The site couldn't be reached. Reload in a minute.")}</div>`; }
+  })();
+</script>
+</body>
+</html>

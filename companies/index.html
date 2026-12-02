@@ -121,6 +121,9 @@
   .inside li{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);min-width:150px}
   .inside li b{font-weight:600} .inside li span{color:var(--muted);font-size:13.5px}
   .co h2 .lk{font-size:15px}
+  .co.co-more{border-style:dashed;background:transparent;justify-content:center}
+  .co.co-more h2{color:var(--muted)}
+  .co.co-more .ask{font-size:14px;font-weight:600;color:var(--accent)}
 </style>
 </head>
 <body>
@@ -153,7 +156,7 @@
         return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ' <span class="lk" title="Premium">🔒</span>'}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
-      }).join('')}</div>`;
+      }).join('')}<a class="panel co co-more" href="../feedback/"><h2>More coming soon</h2><p>More companies are on the way. Tell us which one you're interviewing for and it moves up the list.</p><span class="ask">Request a company</span></a></div>`;
   }
 
   /* ---------- one company ---------- */
