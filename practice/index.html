@@ -67,6 +67,14 @@
 
   /* chooser */
   .choose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+  .round.dsaq{display:flex;flex-direction:column;text-decoration:none;color:var(--text)}
+  .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .tool{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);text-decoration:none;color:var(--text);transition:border-color .12s}
+  .tool:hover{border-color:var(--accent)}
+  .tool .big{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+  .tool .big svg{width:22px;height:22px}
+  .tool b{display:block;font-size:15px} .tool small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  @media (max-width:760px){ .tools{grid-template-columns:minmax(0,1fr)} }
   .round{padding:24px;gap:16px;text-align:left;border:1px solid var(--border);font:inherit;background:var(--panel);position:relative}
   .round .hd{display:flex;align-items:center;gap:14px}
   .round .big{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
@@ -110,8 +118,24 @@
 
 <main class="page">
   <section id="v-choose" hidden>
-    <div class="ph"><div><h1>Mock interviews</h1><p>Practise a real interview round, one step at a time. An AI interviewer scores every step, points out what's missing and throws in a follow-up twist. Pick the type of round.</p></div></div>
+    <div class="ph"><div><h1>Practice</h1><p>Solve coding questions with real tests, or take a design round scored step by step by an AI interviewer.</p></div></div>
+
+    <div class="sec-h"><h2>Coding questions</h2></div>
+    <a class="card round dsaq" href="../dsa/questions.html">
+      <div class="hd"><span class="big" data-ic="bars"></span><div><h2>DSA practice questions</h2><p>One question for every pattern and algorithm</p></div></div>
+      <p class="desc">Write Java or Python in the browser. Run the examples, then submit against hidden edge cases and big inputs, and tick off a checklist as you go.</p>
+      <div class="meta"><span class="chip" id="dq-n">112 questions</span><span class="chip">Java or Python</span><span class="chip" id="dq-solved" hidden></span></div>
+      <div class="ft"><span class="today"><i></i>The first 3 questions of every chapter are free</span><span class="sp"></span><span class="btn primary">See all questions</span></div>
+    </a>
+
+    <div class="sec-h"><h2>Mock interviews</h2></div>
     <div class="choose" id="rounds"></div>
+
+    <div class="sec-h"><h2>Tools</h2></div>
+    <div class="tools">
+      <a class="tool" href="../playground/"><span class="big" data-ic="code"></span><span><b>Playground</b><small>Write and run Java, Python, C++, Go and more in your browser</small></span></a>
+      <a class="tool" href="../resume/"><span class="big" data-ic="doc"></span><span><b>Resume review</b><small>Your top 3 fixes by email, free once a day</small></span></a>
+    </div>
     <div id="recent-all"></div>
   </section>
 
@@ -164,7 +188,7 @@
   function show() {
     $('v-choose').hidden = mode !== 'choose'; $('v-list').hidden = mode !== 'list';
     setSidebar();
-    if (mode === 'choose') { document.title = 'Mock interviews — YourTechBuddy'; drawChoose(); }
+    if (mode === 'choose') { document.title = 'Practice — YourTechBuddy'; drawChoose(); }
     else { drawHead(); drawRows(); }
   }
   function go(m, t) {
@@ -192,6 +216,11 @@
     e.preventDefault(); go(n.dataset.nav, n.dataset.t);
   });
 
+  document.querySelectorAll('#v-choose [data-ic]').forEach((el) => (el.innerHTML = YTB.icon(el.dataset.ic)));
+  if (YTB.user) YTB.api('/api/dsa/progress').then(({ items }) => {
+    const n = new Set(items.filter((r) => r.solved_at).map((r) => r.topic_key)).size;
+    if (n) { $('dq-solved').hidden = false; $('dq-solved').textContent = `${n} solved`; }
+  }).catch(() => {});
   function drawChoose() {
     $('rounds').innerHTML = YTBTracks.KEYS.map((t) => {
       const M = TRACK_META[t], T = TRACKS[t];
@@ -205,7 +234,14 @@
         <ol>${T.steps.map((s, i) => `<li><i>${i + 1}</i>${s}</li>`).join('')}</ol>
         <div class="meta"><span class="chip">${n == null ? '…' : n} problems</span><span class="chip">${T.steps.length} steps</span><span class="chip">${M.time}</span>${YTB.user && mine.length ? `<span class="chip">${done} completed</span>` : ''}</div>
         <div class="ft">
-          ${YTB.user && usage ? `<span class="today ${used ? 'used' : ''}"><i></i>${usage.unlimited ? 'No daily limit (admin)' : used ? "Today's interview started" : "Today's interview available"}</span>` : '<span class="today"><i></i>1 free interview a day</span>'}
+          ${(() => {
+            // free users get one interview of each type, ever; Premium gets one a day
+            const ac = access && access.mocks && access.mocks[t];
+            if (YTB.user && usage && usage.unlimited) return '<span class="today"><i></i>No daily limit (admin)</span>';
+            if (YTB.user && ac && !ac.unlocked) return ac.left === 0 ? '<span class="today used"><i></i>Free interview used · Premium for more</span>' : '<span class="today"><i></i>Your free interview is ready</span>';
+            if (YTB.user && usage) return `<span class="today ${used ? 'used' : ''}"><i></i>${used ? "Today's interview started" : "Today's interview available"}</span>`;
+            return '<span class="today"><i></i>Your first interview is free</span>';
+          })()}
           <span class="sp"></span><span class="btn primary">See ${t.toUpperCase()} problems</span>
         </div>
       </a>`;

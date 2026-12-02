@@ -15,7 +15,7 @@
 <style>
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
   /* chapter list, same look as the video course */
-  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
+  .plist{position:sticky;top:80px;max-height:calc(100vh - 100px);overflow:auto;padding:0}
   .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
   .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
@@ -103,6 +103,19 @@
     .kbdhint{display:none}
     .lesson-card img,.lesson-card .lk-thumb{width:110px}
   }
+
+  /* the course outline: every chapter, the one you're in opened up */
+  .plist .ph2 a{color:var(--text);text-decoration:none} .plist .ph2 a:hover{color:var(--accent)}
+  .ch-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--border);text-decoration:none;color:var(--text);font-weight:500;font-size:14.5px}
+  .ch-row:first-of-type{border-top:0}
+  .ch-row:hover{background:var(--panel2)}
+  .ch-row span{flex:1;min-width:0}
+  .ch-row small{font:500 12px var(--mono);color:var(--faint)}
+  .ch-row i{font-style:normal;color:var(--faint);transition:transform .15s}
+  .ch-row.open{font-weight:600}
+  .ch-row.open i{transform:rotate(90deg)}
+  .ch-row.full small{color:var(--ok)}
+  .ch-row + .kids{padding:2px 0 10px}
 </style>
 </head>
 <body>
@@ -192,16 +205,19 @@
     return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
   }
 
-  // the sidebar lists only the chapter you're in (picked from the main menu); Next carries on into the next chapter
+  // the outline: every chapter, the one you're in opened up with its topics
   function drawList() {
-    const r = read(), c = sec, done = (it) => !!r[c.key + ':' + it.key];
-    const nDone = c.items.filter(done).length;
-    let lastCat = null;
-    $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${nDone} of ${c.items.length} topics read</span></div><div class="kids">`
-      + c.items.map((it, i) => {
-        const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
-        return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
-      }).join('') + '</div>';
+    const r = read(), all = CHAPTERS.flatMap((c) => c.items.map((it) => c.key + ':' + it.key));
+    $('plist').innerHTML = `<div class="ph2"><b><a href="./">Low level design</a></b><span>${all.filter((k) => r[k]).length} of ${all.length} topics read</span></div>`
+      + CHAPTERS.map((c) => {
+        const done = (it) => !!r[c.key + ':' + it.key], n = c.items.filter(done).length, open = c === sec;
+        let lastCat = null;
+        return `<a class="ch-row ${open ? 'open' : ''} ${n === c.items.length ? 'full' : ''}" href="?t=${c.key}"><span>${esc(c.title)}</span><small>${n}/${c.items.length}</small><i aria-hidden="true">›</i></a>`
+          + (!open ? '' : '<div class="kids">' + c.items.map((it, i) => {
+            const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
+            return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
+          }).join('') + '</div>');
+      }).join('');
     const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
   }

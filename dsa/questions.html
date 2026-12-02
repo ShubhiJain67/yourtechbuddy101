@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSA practice questions — YourTechBuddy</title>
+<meta name="description" content="One practice question for every DSA pattern and algorithm. Solve in Java or Python in your browser, with hidden tests and a checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .qbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .qbar .sp{flex:1}
+  .qbar .count{font-size:13.5px;color:var(--muted)}
+  .qch{margin-bottom:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden}
+  .qch-h{display:flex;align-items:baseline;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel2)}
+  .qch-h b{font-size:15px} .qch-h span{font:500 12.5px var(--mono);color:var(--muted)}
+  .qch-h a{margin-left:auto;font-size:13px;color:var(--accent);text-decoration:none} .qch-h a:hover{text-decoration:underline}
+  .qrow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--border);text-decoration:none;color:var(--text)}
+  .qrow:first-of-type{border-top:0}
+  .qrow:hover{background:var(--panel2)}
+  .qrow .st{width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--border-strong);display:grid;place-items:center;font:700 11px var(--sans)}
+  .qrow .st.ok{border:0;background:var(--ok);color:var(--on-accent)}
+  .qrow .st.part{border:2px solid var(--warn);border-right-color:transparent}
+  .qrow b{display:block;font-weight:600;font-size:14.5px} .qrow small{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+  .qrow .r{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .qrow .r.ok{color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+
+<main class="page">
+  <div class="crumb" style="margin-bottom:8px;font-size:13.5px"><a href="../practice/" style="color:var(--muted)">‹ Practice</a></div>
+  <div class="ph"><div><h1>DSA practice questions</h1><p>One question for every pattern and algorithm. Write Java or Python, run the examples, then submit against hidden edge cases and big inputs.</p></div></div>
+  <div class="qbar">
+    <div class="filters" id="f" aria-label="Show">
+      <button data-f="" aria-pressed="true">All</button><button data-f="todo" aria-pressed="false">To do</button><button data-f="solved" aria-pressed="false">Solved</button>
+    </div>
+    <span class="sp"></span><span class="count" id="count"></span>
+  </div>
+  <div id="list"><div class="skel" style="height:320px"></div></div>
+</main>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script src="../assets/dsa.js"></script>
+<script>
+  const D = YTBDSA, esc = YTB.esc, $ = (id) => document.getElementById(id);
+  const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
+  const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const FREE = 3; // the first 3 topics of each chapter are free, with their questions
+  let IDX = {}, PROG = {}, acc = { unlocked: false }, filter = '';
+  const state = (k) => {
+    const rows = Object.values(PROG[k] || {});
+    if (rows.some((r) => r.solved_at)) return 'solved';
+    return rows.length ? 'tried' : 'todo';
+  };
+  function draw() {
+    let shown = 0, solved = 0, total = 0;
+    $('list').innerHTML = D.cats.map((cat) => {
+      const items = list.filter((t) => t.cat === cat && IDX[t.key]);
+      const rows = items.map((t, i) => {
+        const st = state(t.key); total++; if (st === 'solved') solved++;
+        if (filter === 'solved' && st !== 'solved') return '';
+        if (filter === 'todo' && st === 'solved') return '';
+        shown++;
+        const locked = !acc.unlocked && i >= FREE;
+        const right = locked ? '<span class="r">🔒 Premium</span>' : st === 'solved' ? '<span class="r ok">Solved</span>' : st === 'tried' ? '<span class="r">In progress</span>' : '<span class="r">Solve</span>';
+        return `<a class="qrow" href="solve.html?t=${t.key}"><span class="st ${st === 'solved' ? 'ok' : st === 'tried' ? 'part' : ''}">${st === 'solved' ? '✓' : ''}</span><span><b>${esc(IDX[t.key].title)}</b><small>${esc(t.name)} · ${IDX[t.key].checks} checks</small></span>${right}</a>`;
+      }).join('');
+      if (!rows) return '';
+      const done = items.filter((t) => state(t.key) === 'solved').length;
+      return `<section class="qch"><div class="qch-h"><b>${esc(cat)}</b><span>${done}/${items.length} solved</span><a href="./?c=${chSlug(cat)}">Learn the patterns</a></div>${rows}</section>`;
+    }).join('') || `<div class="empty">${filter === 'solved' ? 'Nothing solved yet. Pick a question from All to start.' : 'Everything here is solved. Nice work.'}</div>`;
+    $('count').textContent = `${solved} of ${total} solved`;
+  }
+  $('f').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    filter = b.dataset.f; $('f').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  });
+  Promise.all([
+    fetch('../assets/dsa-problems-index.json').then((r) => r.json()),
+    YTB.access(),
+    YTB.user ? YTB.api('/api/dsa/progress').catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
+  ]).then(([idx, a, { items }]) => {
+    IDX = idx; acc = a || acc;
+    for (const r of items) (PROG[r.topic_key] ??= {})[r.lang] = r;
+    draw();
+  }).catch(() => { $('list').innerHTML = '<div class="empty">Couldn\'t load the questions. Check your connection and reload.</div>'; });
+</script>
+</body>
+</html>
