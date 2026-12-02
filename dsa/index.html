@@ -413,10 +413,18 @@
       cont: next && { href: `?c=${chOf(next).key}&t=${next.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.name} →` },
     });
   }
+  // the page draws itself from the address: no ?c / ?t is the overview, otherwise a chapter or topic.
+  // Sidebar chapters and overview cards switch in place through YTB.inPage, with no reload.
+  function route() {
+    const q = new URLSearchParams(location.search);
+    if (!q.get('t') && !q.get('c')) { cur = null; viz.stop(); $('yt').innerHTML = ''; YTB.markNav('dsa/'); drawOverview(); return; }
+    $('ov').hidden = true; $('pl').hidden = false;
+    go(D.get(q.get('t')) ? q.get('t') : (CH.find((c) => c.key === q.get('c')) || CH[0]).items[0].key);
+  }
+  YTB.inPage(route);
   YTB.access().then((a) => {
     acc = a || acc;
-    if (!qp.get('t') && !qp.get('c')) return drawOverview();
-    go(D.get(qp.get('t')) ? qp.get('t') : (CH.find((c) => c.key === qp.get('c')) || CH[0]).items[0].key);
+    route();
     if (YTB.user) YTB.api('/api/dsa/progress').then(({ items }) => { PROG = {}; for (const r of items) (PROG[r.topic_key] ??= {})[r.lang] = r; if (cur) { drawList(); drawEntry(); } }).catch(() => {});
   });
 </script>

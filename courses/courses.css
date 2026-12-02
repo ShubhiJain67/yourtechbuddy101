@@ -457,3 +457,14 @@ html.side-mini .sn-div{margin:8px 4px}
 .ytb-gate #ytb-gate-gsi{min-height:44px;display:flex;justify-content:center;color:var(--muted);font-size:14px}
 .ytb-gate-home{font-size:14px;color:var(--accent)}
 @media (max-width:640px){.ytb-gate{margin-top:6vh;padding:26px 20px}}
+
+/* Moving between pages feels like one app: the page fades, the sidebar stays put */
+@view-transition { navigation: auto; }
+body.shell > header { view-transition-name: ytb-side; }
+.tabbar { view-transition-name: ytb-tabs; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; animation-timing-function: ease-out; }
+::view-transition-group(ytb-side), ::view-transition-group(ytb-tabs) { animation-duration: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

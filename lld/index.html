@@ -313,13 +313,20 @@
     $('ov').innerHTML = YTB.overview({
       chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
       cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
-      extra: [{ title: 'Mock interviews', blurb: 'Design a real system step by step with an AI interviewer: requirements, entities, class diagram, code and a twist.', href: '../practice/?track=lld' }],
     });
   }
+  // drawn from the address; sidebar chapters and overview cards switch in place (YTB.inPage), no reload
+  function route() {
+    const u = new URLSearchParams(location.search);
+    if (!u.get('t') && !u.get('p')) { $('vid').innerHTML = ''; YTB.markNav('lld/'); drawOverview(); return; }
+    overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
+    sec = getCh(u.get('t')) || CHAPTERS[0];
+    return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
+  }
+  YTB.inPage(route);
   YTB.access().then((a) => {
     acc = a || acc;
-    if (!q.get('t') && !q.get('p')) return drawOverview();
-    show(idx);
+    route();
   });
 </script>
 </body>

@@ -112,7 +112,6 @@
   <section id="v-choose" hidden>
     <div class="ph"><div><h1>Mock interviews</h1><p>Practise a real interview round, one step at a time. An AI interviewer scores every step, points out what's missing and throws in a follow-up twist. Pick the type of round.</p></div></div>
     <div class="choose" id="rounds"></div>
-    <div id="book" style="margin-top:22px"></div>
     <div id="recent-all"></div>
   </section>
 
@@ -121,15 +120,12 @@
     <div class="ph">
       <div><h1 id="title">Mock interviews</h1><p id="sub"></p></div>
       <span class="sp"></span>
-      <div class="tabs" role="tablist" aria-label="Interview type" id="track"></div>
+      <div class="tabs" role="tablist" aria-label="Interview type" id="track" style="display:none"></div>
     </div>
     <div class="flow" id="flow" aria-label="Interview steps"></div>
 
-    <div id="recent-wrap"></div>
-
     <div class="sec-h" style="margin-top:8px"><h2>Problems</h2></div>
     <div class="toolbar">
-      <label class="field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search problems" aria-label="Search problems"></label>
       <div class="filters" id="diff" aria-label="Difficulty">
         <button data-d="" aria-pressed="true">All</button><button data-d="Easy" aria-pressed="false">Easy</button><button data-d="Medium" aria-pressed="false">Medium</button><button data-d="Hard" aria-pressed="false">Hard</button>
       </div>
@@ -280,9 +276,6 @@
     }).join('') + (cut ? `<button class="more-rows" type="button" data-show-all>Show all ${list.length} problems</button>` : '')
       || `<div class="empty">No ${track.toUpperCase()} problems match.${diff || q ? ' Try clearing the filters.' : ''}</div>`;
 
-    const seen = new Set(); // one card per problem: the latest attempt (attempts come newest first)
-    const recent = attempts.filter((a) => (a.problem.track || 'lld') === track && !seen.has(a.problem.slug) && seen.add(a.problem.slug)).slice(0, 6);
-    $('recent-wrap').innerHTML = recent.length ? `<div class="sec-h" style="margin-top:0"><h2>Your ${track.toUpperCase()} interviews</h2></div><div class="recent">${recent.map(recentCard).join('')}</div>` : '';
   }
 
   $('track').addEventListener('click', (e) => {
@@ -294,7 +287,6 @@
     const b = e.target.closest('[data-d]'); if (!b) return;
     diff = b.dataset.d; $('diff').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawRows();
   });
-  $('q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); drawRows(); });
   $('rows').addEventListener('click', (e) => { if (e.target.closest('[data-show-all]')) { showAll = true; drawRows(); } });
 
   show();
@@ -309,7 +301,6 @@
       show();
     }
   })();
-  document.getElementById('book').innerHTML = YTB.offer('mock-lld', { title: 'Want a mock with a real interviewer?', text: 'A 60-minute low level design or DSA mock with me over video, with feedback at the end.' });
 </script>
 </body>
 </html>

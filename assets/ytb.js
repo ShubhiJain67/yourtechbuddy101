@@ -55,6 +55,16 @@
     if (session && !(exp * 1000 > Date.now())) { session = null; LS.del('ytb:session'); }
   } catch { session = null; }
 
+  /* Next pages load while you hover their link, so clicking opens them instantly. Prefetch only fetches the HTML:
+     nothing runs, so pages that start something (a mock interview) are safe; admin pages are skipped. */
+  try {
+    if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+      const sr = document.createElement('script'); sr.type = 'speculationrules';
+      sr.textContent = JSON.stringify({ prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/admin/*' } }, { not: { selector_matches: '[target], [download]' } }] }, eagerness: 'moderate' }] });
+      document.head.appendChild(sr);
+    }
+  } catch {}
+
   /* ---------------- API ---------------- */
   async function api(path, opts = {}) {
     if (!apiOn) throw new Error('API not configured');
@@ -454,7 +464,7 @@
     let foot = document.querySelector('body > footer');
     // pages written without a footer get the same one (full-screen tools opt out with <body data-footer="off">)
     if (!foot && document.body.dataset.footer !== 'off') { foot = document.createElement('footer'); const sc = document.querySelector('body > script'); sc ? document.body.insertBefore(foot, sc) : document.body.appendChild(foot); }
-    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}feedback/">Feedback</a> · <a href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1</a>`;
+    if (foot && !foot.dataset.keep) foot.innerHTML = `<a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="${ROOT}privacy.html">Privacy</a> · <a href="${ROOT}terms.html">Terms</a> · <a href="${ROOT}refund.html">Refunds</a> · <a href="${ROOT}feedback/">Feedback</a>`;
     const auth = document.getElementById('auth');
     const slot = sn.querySelector('.sn-slot');
     if (auth) slot.replaceWith(auth); else slot.remove();
@@ -628,7 +638,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -684,6 +694,24 @@
     });
   }
   /* pages that change chapter in place (DSA, LLD notes) move the sidebar highlight with this */
+  /* In-page navigation: links to this same page (sidebar chapters, overview cards) swap the content in place
+     instead of reloading. route() redraws the page from location; back and forward work too. */
+  function inPage(route) {
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href]');
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
+      const u = new URL(a.href, location.href);
+      if (u.origin !== location.origin || u.pathname !== location.pathname || (u.hash && u.search === location.search)) return;
+      e.preventDefault();
+      if (u.pathname + u.search !== location.pathname + location.search) history.pushState(null, '', u.pathname + u.search);
+      swap(route);
+    });
+    addEventListener('popstate', () => swap(route));
+  }
+  function swap(route) {
+    const go = () => { const r = route(); window.scrollTo({ top: 0 }); return r; };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
+  }
   function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
   /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */
   function overview({ chapters, cont, extra = [] }) {
