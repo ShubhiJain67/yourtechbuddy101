@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice question — DSA — YourTechBuddy</title>
+<meta name="description" content="Solve a DSA practice question in Java or Python, right in your browser, with hidden tests and a checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  html,body{height:100%}
+  body{font-size:14px}
+  .app-col{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+  #solve{flex:1;display:flex;flex-direction:column;min-height:0}
+  #solve > .sp-lock{max-width:760px}
+  /* desktop: the solver fills the screen beside the sidebar, like the playground */
+  @media (min-width:901px){ body.shell{height:100vh;overflow:hidden} }
+</style>
+</head>
+<body data-footer="off">
+
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <nav><a href="../courses/">courses</a><a href="../practice/">practice</a><a href="../playground/">playground</a></nav>
+  <div id="auth"></div>
+</header>
+
+<div class="app-col"><div id="solve"></div></div>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script src="../assets/dsa.js"></script>
+<script src="../assets/judge.js"></script>
+<script src="../assets/solver.js"></script>
+<script>
+  const D = YTBDSA, $ = (id) => document.getElementById(id);
+  const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
+  const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const FREE = 3; // same rule as the topic pages: the first 3 of each chapter are free
+  const t = D.get(new URLSearchParams(location.search).get('t')) || list[0];
+  const chapter = list.filter((x) => x.cat === t.cat);
+  const i = list.indexOf(t), ch = chSlug(t.cat);
+  const link = (x) => (x ? `solve.html?t=${x.key}` : null);
+  YTB.markNav(`dsa/?c=${ch}`);
+  YTB.access().then(async (acc) => {
+    const locked = !(acc && acc.unlocked) && chapter.indexOf(t) >= FREE;
+    if (locked) {
+      document.title = `${t.name} practice — DSA — YourTechBuddy`;
+      $('solve').innerHTML = `<div class="sp-lock"><p><a href="./?c=${ch}&t=${t.key}">← ${YTB.esc(t.name)}</a></p>${YTB.paywall({ title: `This practice question is part of the Premium package`, text: `The first ${FREE} topics of every chapter, with their practice questions, are free. The Premium package unlocks every DSA and LLD topic, every practice question, the company checklists and every mock interview.` })}</div>`;
+      return;
+    }
+    const p = await YTBSolver.mount($('solve'), t.key, {
+      back: `./?c=${ch}&t=${t.key}`, backLabel: t.name,
+      prev: link(list[i - 1]), next: link(list[i + 1]),
+    });
+    if (p) document.title = `${p.title} — DSA practice — YourTechBuddy`;
+  });
+</script>
+</body>
+</html>

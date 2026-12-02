@@ -30,5 +30,8 @@ for k, p in P.items():
     out[k] = {kk: p[kk] for kk in ('title', 'fn', 'params', 'ret', 'desc', 'sortOuter', 'sortInner', 'tol', 'call', 'note') if p[kk] not in (None, False)}
     out[k]['tests'] = tests
 json.dump(out, open('../../assets/dsa-problems.json', 'w'), separators=(',', ':'))
+# small index for topic pages: title and number of checklist lines
+idx = {k: {'title': v['title'], 'checks': len(dict.fromkeys(t['check'] for t in v['tests']))} for k, v in out.items()}
+json.dump(idx, open('../../assets/dsa-problems-index.json', 'w'), separators=(',', ':'))
 import os; print('size KB', os.path.getsize('../../assets/dsa-problems.json') // 1024)
 big = sorted(((len(json.dumps(v)), k) for k, v in out.items()), reverse=True)[:8]; print('largest', big)
