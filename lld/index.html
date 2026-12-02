@@ -16,7 +16,7 @@
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
   /* chapter list, same look as the video course */
   .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
-  .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border)}
+  .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
   .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
   .grp:first-of-type .sec{border-top:0}
@@ -47,6 +47,8 @@
   .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
   .tbody{display:flex;flex-direction:column;gap:16px}
   .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+  .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+  .plist .kids{padding:4px 0 8px}
   .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
   .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
   .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
@@ -190,16 +192,18 @@
     return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
   }
 
+  // the sidebar lists only the chapter you're in (picked from the main menu); Next carries on into the next chapter
   function drawList() {
-    const r = read();
-    const total = CHAPTERS.reduce((n, c) => n + c.items.length, 0);
-    const done = CHAPTERS.reduce((n, c) => n + c.items.filter((it) => r[c.key + ':' + it.key]).length, 0);
-    $('plist').innerHTML = `<div class="ph2"><b>Low level design notes</b><span>${done} of ${total} topics read</span></div>` + CHAPTERS.map((c) => {
-      const nDone = c.items.filter((it) => r[c.key + ':' + it.key]).length, open = openCh.has(c.key);
-      return `<div class="grp ${open ? 'open' : ''} ${c === sec ? 'has-cur' : ''}">
-        <button class="sec" data-ch="${c.key}" aria-expanded="${open}"><span class="chev">▾</span><span class="st">${esc(c.title)}</span><span class="cnt">${nDone ? nDone + '/' : ''}${c.items.length}</span></button>
-        <div class="kids">${c.items.map((it, i) => `<button type="button" class="topic ${c === sec && i === idx ? 'current' : ''} ${r[c.key + ':' + it.key] ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${r[c.key + ':' + it.key] ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Part of the pass">🔒</span>' : ''}</button>`).join('')}</div></div>`;
-    }).join('');
+    const r = read(), c = sec, done = (it) => !!r[c.key + ':' + it.key];
+    const nDone = c.items.filter(done).length;
+    let lastCat = null;
+    $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${nDone} of ${c.items.length} topics read</span></div><div class="kids">`
+      + c.items.map((it, i) => {
+        const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
+        return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Part of the pass">🔒</span>' : ''}</button>`;
+      }).join('') + '</div>';
+    const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
+    if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
   }
   async function show(i) {
     // past the last topic of a chapter, carry on into the next chapter (like the course)
