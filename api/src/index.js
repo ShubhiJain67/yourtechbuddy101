@@ -1118,7 +1118,12 @@ async function payRoutes(req, env, path, m) {
       body: JSON.stringify({ amount, currency: 'INR', receipt: `u${user.id}-${course.slug}`.slice(0, 40), notes: { user_id: String(user.id), course: course.slug } }),
     });
     const o = await r.json().catch(() => ({}));
-    if (!r.ok || !o.id) { console.error('razorpay order failed', r.status, JSON.stringify(o).slice(0, 300)); throw httpError(502, "Couldn't start the payment. Please try again in a minute."); }
+    if (!r.ok || !o.id) {
+      console.error('razorpay order failed', r.status, JSON.stringify(o).slice(0, 300));
+      const why = str(o.error && o.error.description, 200);
+      if (r.status === 401) throw httpError(502, user.isAdmin ? `Razorpay rejected the API keys (${why || 'authentication failed'}). RAZORPAY_KEY_SECRET must be the test secret that belongs to RAZORPAY_KEY_ID ${env.RAZORPAY_KEY_ID}.` : "Payments aren't working right now. Please try again later.");
+      throw httpError(502, user.isAdmin && why ? `Razorpay said: ${why}` : "Couldn't start the payment. Please try again in a minute.");
+    }
     await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at) VALUES (?, ?, ?, 'INR', ?, 'created', ?)")
       .bind(user.id, course.slug, amount, o.id, now()).run();
     return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '' });
