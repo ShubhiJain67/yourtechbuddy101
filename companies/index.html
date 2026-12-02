@@ -10,7 +10,7 @@
 <meta name="description" content="Company-wise interview checklists for Amazon, Google and Adobe: DSA problems, low level design, high level design and behavioural questions with AI feedback on your answers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   /* company list */
@@ -149,7 +149,7 @@
   const PAT = { Singleton: 'singleton', Factory: 'factory', 'Abstract Factory': 'abstract-factory', Builder: 'builder', Strategy: 'strategy', State: 'state', Observer: 'observer', Composite: 'composite', 'Chain of Responsibility': 'chain', Decorator: 'decorator', Adapter: 'adapter', Command: 'command' };
   const store = (k) => YTB.LS.get('ytb:co:' + k, {});
   const flat = (co, t) => C.items(co, t).flatMap((g) => g.sections.flatMap((s) => s.items));
-  const count = (co, t, st = store(co.key)) => { const all = flat(co, t), stars = all.filter((i) => i.star); return { all: all.length, done: all.filter((i) => st[i.id]).length, stars: stars.length, starsDone: stars.filter((i) => st[i.id]).length }; };
+  const count = (co, t, st = store(co.key)) => { const all = flat(co, t), stars = all.filter((i) => i.star); return { all: all.length, done: all.filter((i) => st[i.id] || YTB.solved.has(lcKey(i))).length, stars: stars.length, starsDone: stars.filter((i) => st[i.id] || YTB.solved.has(lcKey(i))).length }; };
 
   /* ---------- all companies ---------- */
   function drawList() {
@@ -190,6 +190,7 @@
       const label = C.label(co, track);
       if (!confirm(`Clear all your ${label} ticks for ${co.name}?`)) return;
       const st = store(co.key); Object.keys(st).forEach((k) => { if (k.startsWith(track + ':')) delete st[k]; });
+      flat(co, track).forEach((i) => lcKey(i) && YTB.solved.set(lcKey(i), false));
       YTB.LS.set('ytb:co:' + co.key, st); drawTrack();
     };
     drawTrack();
@@ -209,8 +210,9 @@
     });
     drawTabs();
   }
+  const lcKey = (i) => { const l = (i.links || []).find(([, u]) => /leetcode\.com\/problems\//.test(u)); return l ? YTB.solved.key(l[1]) : ''; };
   function itemHtml(i) {
-    const st = store(co.key), done = !!st[i.id];
+    const st = store(co.key), done = !!st[i.id] || YTB.solved.has(lcKey(i));
     const chips = [
       i.practice ? `<a class="mock ${i.practice.closest ? 'closest' : ''}" href="../practice/session.html?p=${encodeURIComponent(i.practice.slug)}">${i.practice.closest ? 'Practise a similar mock' : 'Practise in a mock interview'}</a>` : '',
       i.site ? `<a class="own" href="../${i.site}">On this site</a>` : '',
@@ -307,6 +309,7 @@
     const b = e.target.closest('input[data-id]'); if (!b) return;
     const st = store(co.key); b.checked ? (st[b.dataset.id] = 1) : delete st[b.dataset.id];
     YTB.LS.set('ytb:co:' + co.key, st);
+    const it = flat(co, track).find((x) => x.id === b.dataset.id); if (it && lcKey(it)) YTB.solved.set(lcKey(it), b.checked);
     b.closest('.it').classList.toggle('done', b.checked);
     if (unlocked) drawStats();
   });

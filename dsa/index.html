@@ -10,7 +10,7 @@
 <meta name="description" content="Sorting algorithms step by step: watch each one run, see its time and space complexity, watch the video explanation and read the Java code.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
@@ -73,8 +73,11 @@
   .lc{padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
   .lc[hidden]{display:none}
   .lc-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px} .lc-h b{font-weight:600} .lc-h span{font-size:13px;color:var(--muted)}
-  .lc ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
-  .lc li{font-size:14.5px} .lc li::marker{color:var(--faint);font:500 12.5px var(--mono)}
+  .lc ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}
+  .lc li{font-size:14.5px;display:flex;align-items:center;gap:10px;padding:5px 0}
+  .lc li input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ok);cursor:pointer}
+  .lc li.done a{color:var(--muted);text-decoration:line-through;border-color:transparent}
+  .lc-h em{margin-left:auto;font:600 12.5px var(--mono);font-style:normal;color:var(--ok)}
   .lc a{color:var(--text);text-decoration:none;border-bottom:1px solid var(--border-strong)} .lc a:hover{color:var(--accent);border-color:var(--accent)}
   .lc .src{margin-left:8px;font:500 11.5px var(--mono);color:var(--muted)}
   .stuck{margin:0;font-size:14px;color:var(--muted)}
@@ -166,7 +169,7 @@
       </details>
 
       <div class="acts" id="runrow" hidden><a class="btn primary" id="run" href="../playground/">▶ Run this code</a></div>
-      <div class="lc" id="lc" hidden><div class="lc-h"><b>Practice questions</b><span>Free LeetCode problems that use this pattern</span></div><ol id="lc-list"></ol></div>
+      <div class="lc" id="lc" hidden><div class="lc-h"><b>Practice questions</b><span>Free LeetCode problems that use this pattern. Tick each one when you've solved it.</span><em id="lc-n"></em></div><ol id="lc-list"></ol></div>
       <div class="markrow" id="markrow"></div>
       </div>
       <div class="lockbox" id="lockbox" hidden></div>
@@ -289,18 +292,26 @@
     $('cx').innerHTML = cxRows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     $('legend').innerHTML = (t.rl ? LEGEND_RL : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(t.viz) ? LEGEND_ARR : LEGEND_SORT).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
     if (locked) {
-      // a preview: the visual, complexity and "use it when" stay open; the video, code and practice need Premium
-      $('vid').hidden = true; $('yt').innerHTML = ''; $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = '';
-      const extra = [t.videos && Object.keys(t.videos).length ? 'the video' : '', 'the code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
+      // a preview: the video, visual, complexity and "use it when" stay open; the code and practice need Premium
+      drawVideo(t); $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = '';
+      const extra = ['the code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
       $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
       drawList(); return;
     }
     drawMark(); drawVideo(t);
     $('lc').hidden = !(t.links && t.links.length);
-    $('lc-list').innerHTML = (t.links || []).map((l) => `<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`).join('');
+    drawLc(t);
     drawList(); drawCode(t);
     window.YTB_markDsa && window.YTB_markDsa(t.key);
   }
+  // practice questions: tick them as you solve them (shared with the company checklists)
+  function drawLc(t) {
+    const L = t.links || [], S = YTB.solved;
+    const n = L.filter((l) => S.has(S.key(l.u))).length;
+    $('lc-n').textContent = L.length ? `${n}/${L.length} solved` : '';
+    $('lc-list').innerHTML = L.map((l, i) => { const k = S.key(l.u), d = S.has(k); return `<li class="${d ? 'done' : ''}"><input type="checkbox" id="lc-${i}" data-solved="${esc(k)}" ${d ? 'checked' : ''} aria-label="Solved: ${esc(l.t)}"><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`; }).join('');
+  }
+  $('lc-list').addEventListener('change', (e) => { const b = e.target.closest('[data-solved]'); if (!b) return; YTB.solved.set(b.dataset.solved, b.checked); drawLc(cur); });
   function drawList() {
     const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
     const lock = (t) => (isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : '');

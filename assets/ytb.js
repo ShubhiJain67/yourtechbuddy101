@@ -85,7 +85,10 @@
   async function getCourses({ all = false } = {}) {
     if (apiOn) {
       try {
-        const { courses } = await api('/api/courses' + (all ? '?all=1' : ''));
+        const ck = 'ytb:courses:' + (all ? 'all' : 'pub') + ':' + (session ? session.user.id : 0);
+        let courses = null;
+        try { const c = !all && JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.at < 10 * 60e3) courses = c.v; } catch {}
+        if (!courses) { courses = (await api('/api/courses' + (all ? '?all=1' : ''))).courses; if (!all) try { sessionStorage.setItem(ck, JSON.stringify({ at: Date.now(), v: courses })); } catch {} } // admin (all) always reads fresh
         // Keep any courses.js course whose slug isn't in the API yet (handy while migrating).
         const slugs = new Set(courses.map((c) => c.slug));
         return [...courses, ...localCourses().filter((c) => !slugs.has(c.slug))];
@@ -212,6 +215,16 @@
     document.body.appendChild(d);
     setTimeout(() => d.remove(), 5000);
   }
+
+  /* Practice questions solved, shared by every page: keyed by the LeetCode slug when there is one.
+     YTB.solved.key(url) → key, .has(key), .set(key, on). */
+  const SOLVED = 'ytb:solved';
+  const solved = {
+    key: (url) => { const m = /leetcode\.com\/problems\/([\w-]+)/.exec(url || ''); return m ? 'lc:' + m[1] : url ? 'u:' + url : ''; },
+    all: () => LS.get(SOLVED, {}),
+    has: (k) => !!(k && LS.get(SOLVED, {})[k]),
+    set: (k, on) => { if (!k) return; const s = LS.get(SOLVED, {}); if (on) s[k] = Date.now(); else delete s[k]; LS.set(SOLVED, s); if (on) nudgeSignIn(); },
+  };
 
   /* Signed-out readers can learn freely; the first time they tick something off, offer to keep it on their account.
      Shown once per browser. */
@@ -665,7 +678,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, track, nudgeSignIn, signInFor, perks, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, track, nudgeSignIn, signInFor, perks, solved, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -779,14 +792,14 @@
       .catch(() => accessNow() || noAccess());
     return accessP;
   }
-  const forgetAccess = () => { accessP = null; LS.del(ACC_KEY); };
+  const forgetAccess = () => { accessP = null; LS.del(ACC_KEY); try { Object.keys(sessionStorage).filter((k) => k.startsWith('ytb:courses:')).forEach((k) => sessionStorage.removeItem(k)); } catch {} };
 
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
   // what Premium adds, in numbers when the page has the data loaded
   function perks() {
     const D = window.YTBDSA, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
     const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
-    const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics, each with its video` : 'Every DSA and LLD topic, each with its video';
+    const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day'];
   }

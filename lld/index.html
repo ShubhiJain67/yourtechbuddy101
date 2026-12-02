@@ -10,7 +10,7 @@
 <meta name="description" content="OOP fundamentals, SOLID design principles, all 23 design patterns and concurrency for low level design, with runnable Java examples and practice questions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="../courses/courses.css">
 <style>
   .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
@@ -41,6 +41,14 @@
   .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
   .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
   .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .selfdone{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:500;cursor:pointer}
+  .selfdone input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
+  .self.solved{border-color:var(--ok)}
+  .vthumb{display:block;width:100%;padding:0;border:1px solid var(--border);cursor:pointer}
+  .vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88;transition:opacity .15s}
+  .vthumb:hover img{opacity:1}
+  .vthumb .play{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:12px;background:#f00}
+  .vthumb .play::after{content:"";position:absolute;left:27px;top:14px;border-style:solid;border-width:10px 0 10px 17px;border-color:transparent transparent transparent #fff}
   .vcap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
   .vcap a{color:var(--muted)}
   .vlock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--accent);border-radius:var(--r);background:var(--accent-soft)}
@@ -145,7 +153,7 @@
       <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a><span class="java" id="java" hidden><b>Java on GitHub:</b><span id="java-links"></span></span></div>
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
       <div class="self"><b>Practise it yourself</b><p id="practice"></p><div class="self-out" id="self-out" hidden><span>Aim for output like</span><pre id="self-e"></pre></div>
-        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a></div></div>
+        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><label class="selfdone"><input type="checkbox" id="self-done"> I've solved it</label></div></div>
       <div class="markrow" id="markrow"></div>
       </div>
       <div class="lockbox" id="lockbox" hidden></div>
@@ -227,9 +235,9 @@
     YTB.markNav(`lld/?t=${sec.key}`);
     const it = sec.items[idx];
     const locked = isLocked(idx);
-    // locked topics are a preview: the diagram and key points stay open; the video, code and practice need Premium
+    // locked topics are a preview: the video, diagram and key points stay open; the code and practice need Premium
     $('tbody').classList.toggle('preview', locked); $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the video, code and practice for ${it.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the code and practice for ${it.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;
@@ -260,22 +268,28 @@
       const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
       $('self-go').href = `../playground/#lang=java&code=${b64(starter)}`;
     }
+    $('self-done').checked = YTB.solved.has('lld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
     document.title = `${it.name} — ${sec.title} — YourTechBuddy`;
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
     drawList();
     $('vid').hidden = true; $('vid').innerHTML = '';
-    if (locked) return;
     const v = await lessonFor(it);
     if (sec.items[idx] !== it || !v) return;
     // the lesson's video plays here, above the notes
     if (v.id) {
-      $('vid').innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?rel=0" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
+      // a thumbnail until clicked: YouTube's player is heavy, so it only loads when someone wants to watch
+      $('vid').innerHTML = `<button type="button" class="vframe vthumb" data-yt="${esc(v.id)}" aria-label="Play video: ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"></span></button>
         <div class="vcap"><span>▶ ${esc(v.title)}</span>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
     } else {
       $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the Premium package</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Buy premium package</button></div>`;
     }
     $('vid').hidden = false;
   }
+  $('self-done').addEventListener('change', (e) => { YTB.solved.set('lld:' + keyOf(), e.target.checked); e.target.closest('.self').classList.toggle('solved', e.target.checked); });
+  $('vid').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-yt]'); if (!t) return;
+    t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  });
   // reading progress only changes when the reader says so
   const keyOf = () => sec.key + ':' + sec.items[idx].key;
   function drawMark() {
