@@ -417,10 +417,11 @@
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
         kids: () => sub('hld', 'Mock interviews') },
     ];
-    const secOpen = LS.get('ytb:sn-sec', {});
+    // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
     const section = (s) => {
-      const kids = `<span data-course-slot="${s.course}"></span>` + s.kids();
+      const kids = s.kids();
       const on = /class="[^"]*\bon\b/.test(kids) || courseOn(s.course) || (pr && trackParam === s.key) || (s.on && s.on());
+      const secOpen = { [s.key]: !!on };
       return `<div class="sn-sec ${secOpen[s.key] !== false ? 'open' : ''} ${on ? 'has-on' : ''}" data-sec="${s.key}">
         <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
           <button class="sn-grp-tog" data-sec-toggle="${s.key}" aria-label="Show ${s.label}" aria-expanded="${secOpen[s.key] !== false}">${icon('chev')}</button></div>
@@ -434,14 +435,13 @@
       <div class="sn-top"><a class="sn-brand" href="${ROOT}" title="YourTechBuddy"><img class="sn-logo" src="${ROOT}assets/logo.png" alt="" width="34" height="34"><span><b>YourTechBuddy</b><small>Learn · build · practise</small></span></a></div>
       <button class="sn-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
       ${item('', 'Home', 'home')}
+      ${session ? item('me/', 'My learning', 'me') : ''}
       ${item('companies/', 'Prepare by company', 'building')}
       ${SECTIONS.map(section).join('')}
       <div class="sn-div" role="separator"></div>
       ${item('playground/', 'Playground', 'code')}
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
-      ${session ? item('me/', 'My learning', 'me') : ''}
-      ${item('feedback/', 'Send feedback', 'chat')}
       ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
@@ -479,14 +479,37 @@
       const b = e.target.closest('[data-sec-toggle]'); if (!b) return;
       const s = b.closest('.sn-sec'), open = !s.classList.contains('open');
       s.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
-      const st = LS.get('ytb:sn-sec', {}); st[b.dataset.secToggle] = open; LS.set('ytb:sn-sec', st);
     });
-    // a topic's video course shows up under it as soon as the course exists
-    getCourses().then((cs) => cs.forEach((c) => {
-      const slot = sn.querySelector(`[data-course-slot="${c.slug}"]`); if (!slot) return;
-      if (c.slug === 'lld' || c.slug === 'dsa') { slot.remove(); return; } // their videos play inside each notes topic, so no separate link
-      slot.outerHTML = kid(`courses/watch.html?c=${encodeURIComponent(c.slug)}`, 'Video course', courseOn(c.slug));
-    })).catch(() => {});
+  }
+
+  /* ---------------- where the learner is: DSA + LLD reading progress and the next topic ---------------- */
+  async function learnState() {
+    const need = [['YTBDSA', 'assets/dsa.js'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
+    await Promise.all(need.filter(([g]) => !window[g]).map(([, f]) => loadScript(ROOT + f).catch(() => {})));
+    const track = (flat, r) => {
+      const last = Object.entries(r).sort((a, b) => b[1] - a[1])[0];
+      const li = last ? flat.findIndex((x) => x.k === last[0]) : -1;
+      const next = flat.slice(li + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]) || null;
+      return { done: flat.filter((x) => r[x.k]).length, total: flat.length, next, lastAt: last ? last[1] : 0 };
+    };
+    const out = {};
+    const D = window.YTBDSA;
+    if (D) {
+      const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
+      out.dsa = track(list.map((t) => ({ k: t.key, name: t.name, href: `${ROOT}dsa/?t=${t.key}` })), LS.get('ytb:dsa-done', {}));
+    }
+    const T = window.YTBLLDTopics, PX = window.YTBPatterns;
+    if (T && PX) {
+      const pats = { key: 'patterns', items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name)) };
+      const flat = [T.get('oop'), T.get('principles'), pats, T.get('concurrency')].filter(Boolean)
+        .flatMap((c) => c.items.map((it) => ({ k: `${c.key}:${it.key}`, name: it.name, href: `${ROOT}lld/?t=${c.key}&p=${it.key}` })));
+      out.lld = track(flat, LS.get('ytb:lld-done', {}));
+    }
+    // the one thing to do next: the track touched most recently, else the start of DSA
+    const recent = ['dsa', 'lld'].filter((k) => out[k]?.lastAt && out[k].next).sort((a, b) => out[b].lastAt - out[a].lastAt)[0];
+    out.continue = recent ? { track: recent, ...out[recent].next, started: true } : out.dsa?.next ? { track: 'dsa', ...out.dsa.next, started: false } : null;
+    if (session && apiOn) { try { const { items } = await api('/api/dsa/progress'); out.solved = new Set(items.filter((r) => r.solved_at).map((r) => r.topic_key)).size; } catch {} }
+    return out;
   }
 
   let cmdkEl = null, cmdkItems = null;
@@ -494,13 +517,12 @@
     if (cmdkItems) return cmdkItems;
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
-      { g: 'Pages', t: 'All courses', u: ROOT + 'courses/', ic: 'courses' },
       { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
       { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
       { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },
       { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'lld/?t=patterns', ic: 'pattern' },
       { g: 'Pages', t: 'Concurrency', u: ROOT + 'lld/?t=concurrency', ic: 'layers' },
-      { g: 'Pages', t: 'DSA: sorting algorithms', u: ROOT + 'dsa/', ic: 'bars' },
+      { g: 'Pages', t: 'DSA: patterns and algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'LLD mock interviews', u: ROOT + 'practice/?track=lld', ic: 'layers' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
@@ -520,12 +542,7 @@
     (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} leadership principles`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
     await loadScript(ROOT + 'assets/dsa.js').catch(() => {});
     (window.YTBDSA?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: `${ROOT}dsa/?t=${t.key}`, ic: 'bars' }));
-    const [courses, probs] = await Promise.all([
-      getCourses().catch(() => []),
-      apiOn ? api('/api/practice/problems').then((r) => r.problems).catch(() => []) : Promise.resolve([]),
-    ]);
-    courses.forEach((c) => (c.sections || []).forEach((s) => s.lessons.filter((l) => l.youtube).forEach((l) =>
-      items.push({ g: 'Lessons', t: l.title, s: c.title, u: `${ROOT}courses/watch.html?c=${encodeURIComponent(c.slug)}&v=${encodeURIComponent(l.youtube)}`, ic: 'play' }))));
+    const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
     probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
     return (cmdkItems = items);
   }
@@ -534,7 +551,7 @@
       cmdkEl = document.createElement('div');
       cmdkEl.className = 'cmdk'; cmdkEl.hidden = true;
       cmdkEl.innerHTML = `<div class="cmdk-box" role="dialog" aria-label="Search">
-        <div class="cmdk-in">${icon('search')}<input placeholder="Search lessons, interview problems, pages…" aria-label="Search" autocomplete="off"><kbd>esc</kbd></div>
+        <div class="cmdk-in">${icon('search')}<input placeholder="Search topics, interview problems, pages…" aria-label="Search" autocomplete="off"><kbd>esc</kbd></div>
         <div class="cmdk-list" role="listbox"></div>
         <div class="cmdk-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div></div>`;
       document.body.appendChild(cmdkEl);
@@ -611,7 +628,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, track, buyCourse, buyPass, access, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -677,10 +694,10 @@
         <div class="ov-bar" title="${pct}% read"><i style="width:${pct}%"></i></div></div>
         ${cont ? `<a class="btn primary" href="${cont.href}">${esc(cont.label)}</a>` : ''}</section>
       <div class="ov-grid">${chapters.map((c) => {
-        const d = c.items.filter((x) => x.done).length, show = c.items.slice(0, 6);
-        return `<a class="ov-card" href="${c.href}"><div class="ov-h"><b>${esc(c.title)}</b><span>${d ? d + '/' : ''}${c.items.length}</span></div>
+        // title, one line and progress: the topic list lives inside the chapter, not on the card
+        const d = c.items.filter((x) => x.done).length;
+        return `<a class="ov-card" href="${c.href}"><div class="ov-h"><b>${esc(c.title)}</b><span>${d ? `${d} of ` : ''}${c.items.length} topics</span></div>
           <p>${esc(c.blurb || '')}</p>
-          <ul>${show.map((x) => `<li class="${x.done ? 'd' : ''} ${x.locked ? 'l' : ''}">${x.done ? '✓ ' : x.locked ? '🔒 ' : ''}${esc(x.name)}</li>`).join('')}${c.items.length > show.length ? `<li class="l">+${c.items.length - show.length} more</li>` : ''}</ul>
           <div class="ov-f"><div class="ov-bar"><i style="width:${c.items.length ? Math.round(d / c.items.length * 100) : 0}%"></i></div><span>${d === c.items.length && d ? 'Done' : d ? 'Continue' : 'Start'} →</span></div></a>`;
       }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
   }

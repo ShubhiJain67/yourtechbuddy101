@@ -135,10 +135,9 @@
       <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a><span class="java" id="java" hidden><b>Java on GitHub:</b><span id="java-links"></span></span></div>
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
       <div class="self"><b>Practise it yourself</b><p id="practice"></p><div class="self-out" id="self-out" hidden><span>Aim for output like</span><pre id="self-e"></pre></div>
-        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><a class="btn" href="../practice/?track=lld">Try a mock interview</a></div></div>
+        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a></div></div>
       <div class="markrow" id="markrow"></div>
       </div>
-      <span class="kbdhint">Tip: use ← and → to move between topics.</span>
     </section>
   </div>
 </main>
@@ -259,7 +258,7 @@
     // the lesson's video plays here, above the notes
     if (v.id) {
       $('vid').innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?rel=0" title="${esc(v.title)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>
-        <div class="vcap"><span>▶ ${esc(v.title)}</span><span>·</span><a href="${v.url}">Open in the ${esc(v.course)} course</a>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
+        <div class="vcap"><span>▶ ${esc(v.title)}</span>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
     } else {
       $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the Premium package</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Buy premium package</button></div>`;
     }
@@ -271,7 +270,7 @@
     const done = !!read()[keyOf()];
     $('markrow').innerHTML = done
       ? `<span class="ok">✓ You've read this</span><button class="btn" data-mark="next">Next topic →</button><button class="linkbtn" data-mark="undo">Mark as unread</button>`
-      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button><button class="linkbtn" data-mark="only">Mark as read</button>`;
+      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button>`;
   }
   $('markrow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mark]'); if (!b) return;

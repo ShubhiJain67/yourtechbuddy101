@@ -66,7 +66,17 @@
   .btn.on-dark-primary:hover{background:#EAF6F7}
   .btn.on-dark{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
   .btn.on-dark:hover{background:rgba(255,255,255,.12);border-color:#fff}
-  .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+  .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .track{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s,box-shadow .12s}
+  .track:hover{border-color:var(--accent);box-shadow:var(--shadow-hover)}
+  .track .ai{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-bottom:6px}
+  .track .ai svg{width:20px;height:20px}
+  .track b{font-size:17px;font-weight:600}
+  .track small{font-size:14px;line-height:1.5;color:var(--muted);flex:1}
+  .track .tp{margin-top:8px;font-size:13px;color:var(--muted)}
+  .track .tp .progress{display:block;margin-bottom:6px}
+  @media (max-width:900px){ .tracks,.actions{grid-template-columns:minmax(0,1fr)} }
   .act{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);text-decoration:none;color:var(--text);transition:border-color .12s,background .12s}
   .act:hover{border-color:var(--accent);background:var(--accent-soft)}
   .act .ai{width:38px;height:38px;flex:none;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
@@ -75,7 +85,6 @@
   .act b{display:block;font-size:14.5px;font-weight:600}
   .act small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35;margin-top:1px}
   .act .go{color:var(--faint);font-size:20px;line-height:1}
-  @media (max-width:1100px){ .actions{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media (max-width:640px){ .banner{padding:24px 22px} .banner-a{width:100%} .banner-a .btn{flex:1} .actions{grid-template-columns:minmax(0,1fr)} }
   /* design patterns + sorting, side by side, same size */
   .live-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
@@ -131,37 +140,34 @@
 <body>
 <header>
   <a class="brand" href="./"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
-  <nav><a href="courses/">courses</a><a href="practice/">practice</a><a href="playground/">playground</a></nav>
+  <nav><a href="dsa/">dsa</a><a href="practice/">practice</a><a href="playground/">playground</a></nav>
   <div id="auth"></div>
 </header>
 
 <main class="page home">
   <section class="banner">
     <div class="banner-t">
-      <h1 id="hero-h">Level up your tech skills.</h1>
-      <p id="hero-p">Videos, interactive visuals and mock interviews for DSA, low level design and system design. Start free; the Premium package gets you the full website.</p>
+      <h1 id="hero-h">Crack your tech interviews.</h1>
+      <p id="hero-p">DSA, low level design and system design: short videos, visuals you can play with, and practice that checks your work.</p>
     </div>
-    <div class="banner-a">
-      <a class="btn on-dark-primary" id="cta-start" href="courses/watch.html?c=lld">Start the LLD course</a>
-      <a class="btn on-dark" href="practice/">Try a mock interview</a>
-    </div>
+    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a></div>
   </section>
 
-  <nav class="actions" aria-label="Start here">
-    <a class="act" href="practice/"><span class="ai" data-ic="practice"></span><span><b>Mock interviews</b><small>Design rounds with AI feedback</small></span><span class="go" aria-hidden="true">›</span></a>
-    <a class="act" href="companies/"><span class="ai" data-ic="building"></span><span><b>Prepare by company</b><small>Amazon checklist, step by step</small></span><span class="go" aria-hidden="true">›</span></a>
-    <a class="act" href="dsa/"><span class="ai" data-ic="bars"></span><span><b>Algorithms, visualized</b><small>Sorting, graphs, rate limiters</small></span><span class="go" aria-hidden="true">›</span></a>
-    <a class="act" href="resume/"><span class="ai" data-ic="doc"></span><span><b>Resume review</b><small>Top fixes by email, or live</small></span><span class="go" aria-hidden="true">›</span></a>
+  <div class="sec-h"><h2 id="tracks-h">What you'll learn</h2></div>
+  <div class="tracks">
+    <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Patterns and algorithms, each with a practice question you solve in the browser.</small><span class="tp" id="tp-dsa"></span></a>
+    <a class="track" href="lld/"><span class="ai" data-ic="layers"></span><b>Low level design</b><small>OOP, SOLID, all 23 design patterns and concurrency, with runnable code.</small><span class="tp" id="tp-lld"></span></a>
+    <a class="track" href="practice/?track=hld"><span class="ai" data-ic="server"></span><b>System design</b><small>Design real systems in mock interviews scored by an AI interviewer.</small><span class="tp">Mock interviews</span></a>
+  </div>
+
+  <div class="sec-h"><h2>When you're ready for interviews</h2></div>
+  <nav class="actions" aria-label="Interview prep">
+    <a class="act" href="practice/"><span class="ai" data-ic="practice"></span><span><b>Mock interviews</b><small>LLD and system design, with feedback</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="act" href="companies/"><span class="ai" data-ic="building"></span><span><b>Prepare by company</b><small>A checklist for each company</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="act" href="resume/"><span class="ai" data-ic="doc"></span><span><b>Resume review</b><small>Top fixes by email</small></span><span class="go" aria-hidden="true">›</span></a>
   </nav>
 
-  <div id="resume-wrap"></div>
-
-  <div class="sec-h"><h2>Learn with me, 1:1</h2></div>
-  <div id="about"></div>
-
-  <div class="sec-h"><h2>Courses</h2><span class="sp"></span><a class="more" href="courses/">See all</a></div>
-  <div class="cgrid" id="cgrid"></div>
-
+  <div id="live" hidden>
   <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Sorting</button></div></div>
   <div class="live-row">
     <section class="panel explorer" aria-label="Design patterns">
@@ -201,13 +207,15 @@
       </div>
     </section>
   </div>
+  </div>
 
+  <div class="sec-h"><h2>Learn with me, 1:1</h2></div>
+  <div id="about"></div>
 </main>
 
 <footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
 
 <script src="assets/config.js"></script>
-<script src="courses/courses.js"></script>
 <script src="assets/ytb.js"></script>
 <script src="assets/patterns.js"></script>
 <script src="assets/dsa.js"></script>
@@ -257,63 +265,23 @@
   });
   document.querySelectorAll('.live-row > .explorer')[1].classList.add('m-hide');
 
-  /* ================= Dashboard data ================= */
+  /* ================= Where you are: one next step, progress on each track ================= */
   const $ = (id) => document.getElementById(id);
   const firstName = (YTB.user?.name || '').split(' ')[0];
-
-  (async () => {
-    let courses = [];
-    try { courses = await YTB.getCourses(); } catch {}
-    const withVideos = courses.filter((c) => (c.sections || []).some((s) => s.lessons.some((l) => l.youtube)));
-
-    // progress per course
-    const prog = {};
-    await Promise.all(withVideos.map(async (c) => { try { prog[c.slug] = await YTB.progress.load(c); } catch { prog[c.slug] = new Set(); } }));
-
-    // course cards
-    $('cgrid').innerHTML = courses.map((c) => {
-      const ls = (c.sections || []).flatMap((s) => s.lessons.filter((l) => l.youtube));
-      const done = prog[c.slug] ? ls.filter((l) => prog[c.slug].has(l.youtube)).length : 0;
-      const pct = ls.length ? Math.round(done / ls.length * 100) : 0;
-      const t = ls[0] ? `<img src="${YTB.thumb(ls[0].youtube)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-      return `<a class="card ccard" href="courses/watch.html?c=${encodeURIComponent(c.slug)}">
-        <div class="thumb">${t}<span class="play"><i></i></span>${ls.length ? `<span class="dur">${ls.length} lessons</span>` : '<span class="dur">coming soon</span>'}</div>
-        <div class="body"><h3>${esc(c.title)}</h3><p>${esc(c.tagline || '')}</p>
-          <div class="meta">${ls.length ? `<span class="progress"><i style="width:${pct}%"></i></span><span>${done ? pct + '%' : 'Start'}</span>` : '<span>Lessons being recorded</span>'}</div></div>
-      </a>`;
-    }).join('') || '<p class="note">Courses are on their way.</p>';
-
-    // pick the course to feature: one with progress, else LLD, else first with videos
-    const main = withVideos.find((c) => prog[c.slug]?.size) || withVideos.find((c) => c.slug === 'lld') || withVideos[0];
-    if (!main) return;
-    const lessons = main.sections.flatMap((s) => s.lessons.filter((l) => l.youtube).map((l) => ({ ...l, section: s.title })));
-    const done = prog[main.slug] || new Set();
-    const watchUrl = (l) => `courses/watch.html?c=${encodeURIComponent(main.slug)}&v=${encodeURIComponent(l.youtube)}`;
-
-    // continue watching (signed in or has local progress)
-    const last = YTB.LS.get('ytb:last:' + main.slug);
-    const next = (last?.v && lessons.find((l) => l.youtube === last.v && !done.has(l.youtube))) || lessons.find((l) => !done.has(l.youtube));
-    if ((done.size || last) && next) {
-      const pct = Math.round(done.size / lessons.length * 100);
-      $('resume-wrap').innerHTML = `
-        <div class="sec-h"><h2>Continue watching</h2></div>
-        <a class="card resume" href="${watchUrl(next)}">
-          <div class="thumb"><img src="${YTB.thumb(next.youtube)}" alt="" onerror="this.remove()"><span class="play"><i></i></span><span class="bar"><i style="width:${pct}%"></i></span></div>
-          <div class="body"><span class="eyebrow">${esc(main.title)} · ${esc(next.section)}</span><h3>${esc(next.title)}</h3>
-            <div class="row"><span class="progress"><i style="width:${pct}%"></i></span><small>${done.size} of ${lessons.length} watched</small><span class="btn primary sm">Resume</span></div></div>
-        </a>`;
-      $('cta-start').textContent = 'Continue learning';
-      $('cta-start').href = watchUrl(next);
-    } else {
-      $('cta-start').href = `courses/watch.html?c=${encodeURIComponent(main.slug)}`;
-    }
+  $('live').hidden = !!YTB.user; // the live demos are for first-time visitors
+  YTB.learnState().then((st) => {
+    const bar = (d, t) => `<span class="progress"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></span>`;
+    if (st.dsa) $('tp-dsa').innerHTML = st.dsa.done || st.solved ? `${bar(st.dsa.done, st.dsa.total)}${st.dsa.done} of ${st.dsa.total} read${st.solved ? ` · ${st.solved} solved` : ''}` : `${st.dsa.total} topics`;
+    if (st.lld) $('tp-lld').innerHTML = st.lld.done ? `${bar(st.lld.done, st.lld.total)}${st.lld.done} of ${st.lld.total} read` : `${st.lld.total} topics`;
+    const c = st.continue;
+    if (c) { $('cta').href = c.href; $('cta').textContent = c.started ? `Continue: ${c.name}` : 'Start with DSA'; }
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = done.size ? 'Pick up the next lesson, or put it to the test in a mock interview.' : 'Start with the first lesson, or jump straight into a mock interview.';
+      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA: each topic has a short video, a visual and a practice question.';
+      $('tracks-h').textContent = 'Your tracks';
     }
-  })();
-
+  });
 </script>
 </body>
 </html>

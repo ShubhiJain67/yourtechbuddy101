@@ -49,7 +49,7 @@
   <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
   <nav>
     <a href="../playground/">playground</a>
-    <a href="../courses/">courses</a>
+    <a href="../dsa/">dsa</a>
     <a href="../practice/">practice</a>
     <a class="yt" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">youtube</a>
   </nav>
@@ -58,14 +58,13 @@
 
 <main class="wrap">
   <h1 id="hello">My learning</h1>
-  <p class="sub" id="sub">Your courses, mock interviews and company prep in one place.</p>
+  <p class="sub" id="sub">Your next topic, your tracks, mock interviews and company prep in one place.</p>
   <div id="content"></div>
 </main>
 
 <footer>Made by <a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YourTechBuddy</a></footer>
 
 <script src="../assets/config.js"></script>
-<script src="../courses/courses.js"></script>
 <script src="../assets/ytb.js"></script>
 <script src="../assets/companies.js"></script>
 <script>
@@ -74,7 +73,7 @@
 
   (async () => {
     if (YTB.authOn && !YTB.user) {
-      content.innerHTML = `<div class="gate"><b style="color:var(--text);font-size:17px">Sign in to see your courses</b>
+      content.innerHTML = `<div class="gate"><b style="color:var(--text);font-size:17px">Sign in to see your progress</b>
         <span>Your progress is saved to your account and follows you across devices.</span><div id="gsi"></div></div>`;
       YTB.renderGoogleButton(document.getElementById('gsi'), { size: 'large' });
       return;
@@ -86,44 +85,13 @@
     }
 
     content.innerHTML = '<p style="color:var(--muted)">Loading…</p>';
-    const courses = await YTB.getCourses();
-    const prog = await YTB.progress.loadAll(courses);
-
-    const rows = courses.map((c) => {
-      const lessons = (c.sections || []).flatMap((s) => s.lessons).filter((l) => l.youtube);
-      const isPlaylist = !!c.playlist && !lessons.length;
-      const done = prog[c.slug] || new Set();
-      const total = isPlaylist ? (YTB.LS.get('ytb:count:' + c.slug, 0) || 0) : lessons.length;
-      const count = isPlaylist ? done.size : lessons.filter((l) => done.has(l.youtube)).length;
-      const pct = total ? Math.min(100, Math.round((count / total) * 100)) : 0;
-      const next = lessons.find((l) => !done.has(l.youtube));
-      return { c, lessons, count, total, pct, next };
-    });
-
-    const started = rows.filter((r) => r.count > 0).sort((a, b) => (a.pct === 100) - (b.pct === 100) || b.pct - a.pct);
-    const rest = rows.filter((r) => r.count === 0);
-
-    const card = (r) => {
-      const first = r.lessons[0];
-      const th = first ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(first.youtube)}/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">` : esc(r.c.slug.toUpperCase());
-      const href = `../courses/watch.html?c=${encodeURIComponent(r.c.slug)}` + (r.next ? `&v=${encodeURIComponent(r.next.youtube)}` : '');
-      const status = r.pct === 100 ? '🎉 Completed' : r.count ? `${r.count} / ${r.total || '?'} lessons · ${r.pct}%` : `${r.total} lessons`;
-      return `<a class="item" href="${href}">
-        <div class="th">${th}</div>
-        <div class="info">
-          <h3>${esc(r.c.title)}</h3>
-          <div class="meta"><div class="progress"><i style="width:${r.pct}%"></i></div><span>${status}</span></div>
-          ${r.next && r.count ? `<div class="next">Up next: ${esc(r.next.title)}</div>` : ''}
-        </div>
-        <span class="btn ${r.count ? 'primary' : ''}">${r.pct === 100 ? 'Review' : r.count ? 'Continue' : 'Start'}</span>
-      </a>`;
-    };
-
+    const st = await YTB.learnState();
+    const c = st.continue;
+    const track = (key, label, t, extra) => t ? `<a class="row" href="${t.next ? t.next.href : `../${key}/`}"><b>${label}</b><div class="bar"><i style="width:${Math.round(t.done / t.total * 100)}%"></i></div><span class="m">${t.done} / ${t.total} read${extra || ''}</span></a>` : '';
     content.innerHTML =
-      (started.length ? `<h2>In progress</h2>${started.map(card).join('')}`
-                      : `<div class="empty">You haven't started a course yet. Pick one below.</div>`) +
-      (rest.length ? `<h2>${started.length ? 'Explore more' : 'Courses'}</h2>${rest.map(card).join('')}` : '') +
-      '<div id="mocks"></div><div id="cos"></div>';
+      (c ? `<a class="item" href="${c.href}"><div class="info"><h3>${c.started ? 'Continue' : 'Start here'}: ${esc(c.name)}</h3><div class="next">${c.track === 'dsa' ? 'DSA' : 'Low level design'}</div></div><span class="btn primary">${c.started ? 'Continue' : 'Start'}</span></a>` : '')
+      + `<h2>Your tracks</h2><div class="rows">${track('dsa', 'DSA', st.dsa, st.solved ? ` · ${st.solved} solved` : '')}${track('lld', 'Low level design', st.lld)}</div>`
+      + '<div id="mocks"></div><div id="cos"></div>';
     drawCompanies();
     drawMocks();
   })();

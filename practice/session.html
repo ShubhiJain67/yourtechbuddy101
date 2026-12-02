@@ -199,7 +199,7 @@
 <header>
   <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
   <nav>
-    <a href="../courses/">courses</a>
+    <a href="../dsa/">dsa</a>
     <a href="./" class="active">practice</a>
     <a href="../playground/">playground</a>
   </nav>
@@ -551,7 +551,6 @@
           <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}&new=1">Retry this problem</a>
           <a class="btn" id="ref-sol" hidden>See a reference solution (Java)</a>
           <a class="btn" href="./?track=${YTBTracks.get(attempt.problem.track).key}">Try another problem</a>
-          ${YTBTracks.get(attempt.problem.track).course ? `<a class="btn" href="../courses/watch.html?c=${YTBTracks.get(attempt.problem.track).course}">Revise with the ${esc(YTBTracks.get(attempt.problem.track).label)} course</a>` : '<a class="btn" href="../courses/">Browse courses</a>'}
         </div>
       </div>
       ${summaryHtml()}`;

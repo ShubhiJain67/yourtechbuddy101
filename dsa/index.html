@@ -124,7 +124,7 @@
 <body>
 <header>
   <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
-  <nav><a href="../courses/">courses</a><a href="../practice/">practice</a><a href="../playground/">playground</a></nav>
+  <nav><a href="../dsa/">dsa</a><a href="../practice/">practice</a><a href="../playground/">playground</a></nav>
   <div id="auth"></div>
 </header>
 
@@ -178,10 +178,8 @@
         <span class="btn primary">Solve it</span>
       </a>
       <div class="lc" id="lc" hidden><div class="lc-h"><b>More practice on LeetCode</b><span>Free problems that use this pattern</span></div><ol id="lc-list"></ol></div>
-      <p class="stuck" id="stuck"></p>
       <div class="markrow" id="markrow"></div>
       </div>
-      <span class="kbdhint">Tip: use ← and → to move between topics, space to play or pause.</span>
     </section>
   </div>
 </main>
@@ -330,8 +328,6 @@
     $('lc').hidden = !(t.links && t.links.length);
     $('lc-list').innerHTML = (t.links || []).map((l) => `<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`).join('');
     drawEntry();
-    const ms = YTB.sess('mock-dsa');
-    $('stuck').innerHTML = ms ? `Stuck? <a href="${YTB.esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a DSA mock with me · ${YTB.inr(ms.price)} ↗</a>` : '';
     drawList(); drawCode(t);
     window.YTB_markDsa && window.YTB_markDsa(t.key);
   }
@@ -353,7 +349,7 @@
     const d = !!read()[cur.key];
     $('markrow').innerHTML = d
       ? `<span class="ok">✓ You've read this</span><button class="btn" data-mark="next">Next topic →</button><button class="linkbtn" data-mark="undo">Mark as unread</button>`
-      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button><button class="linkbtn" data-mark="only">Mark as read</button>`;
+      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button>`;
   }
   $('markrow').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mark]'); if (!b) return;
