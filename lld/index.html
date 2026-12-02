@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All 23 design patterns, interactive — YourTechBuddy</title>
+<meta name="description" content="OOP fundamentals, SOLID design principles and concurrency for low level design, with runnable Java examples and practice questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:10px}
+  .plist button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:var(--r-sm);font-size:14px;color:var(--muted);cursor:pointer}
+  .plist button:hover{background:var(--panel2);color:var(--text)}
+  .plist button[aria-current="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .plist button .n{font:500 12px var(--mono);color:var(--faint);width:18px;flex:none}
+  .plist button[aria-current="true"] .n{color:var(--accent)}
+  .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+  .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+  .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
+  .vh p{margin:6px 0 0;color:var(--muted);font-size:15.5px;max-width:62ch}
+  .vh .sp{flex:1}
+  .vh .nav{display:flex;gap:6px}
+  .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.55;max-width:75ch}
+  .tip{display:flex;gap:12px;padding:12px 16px;border-radius:var(--r-sm);background:var(--panel2);font-size:14.5px;line-height:1.55}
+  .tip b{flex:none;font-weight:600}
+  details.code{border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  details.code summary{padding:10px 14px;font-size:14px;font-weight:500;background:var(--panel2);list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
+  details.code summary::before{content:"▸";color:var(--faint);transition:transform .15s}
+  details.code[open] summary::before{transform:rotate(90deg)}
+  details.code pre{margin:0;padding:14px 16px;font:13px/1.6 var(--mono);overflow:auto;max-height:480px;background:var(--bg)}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .vid{display:flex;flex-direction:column;gap:10px}
+  .vid > b{font-weight:600}
+  .lesson-card{display:flex;align-items:center;gap:14px;max-width:720px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none}
+  .lesson-card:hover{border-color:var(--accent)}
+  .lesson-card img,.lesson-card .lk-thumb{width:160px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-size:26px}
+  .lesson-card .lc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+  .lesson-card .lc-t span{color:var(--muted);font-size:13px}
+  .lesson-card .lc-go{color:var(--accent);font-weight:600;white-space:nowrap;padding-right:6px}
+  .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
+  .kbdhint{font-size:12.5px;color:var(--faint)}
+  @media (max-width:900px){
+    .pl{grid-template-columns:minmax(0,1fr)}
+    .plist{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;padding:8px;scrollbar-width:none}
+    .plist button{flex:none;width:auto;border:1px solid var(--border);border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap}
+    .plist button .n{display:none}
+    .view{padding:16px}
+    .vh .nav{width:100%} .vh .nav .btn{flex:1}
+    .kbdhint{display:none}
+    .lesson-card img,.lesson-card .lk-thumb{width:110px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+
+<main class="page">
+  <div class="ph"><div><h1 id="title"></h1><p id="intro"></p></div></div>
+  <div class="pl">
+    <nav class="panel plist" id="plist" aria-label="Topics"></nav>
+    <section class="panel view" aria-live="polite">
+      <div class="vh">
+        <div><h2 id="name"></h2><p id="line"></p></div>
+        <span class="sp"></span>
+        <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
+      </div>
+      <ul class="pts" id="pts"></ul>
+      <details class="code" open><summary id="code-t"></summary><pre id="code"></pre></details>
+      <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a></div>
+      <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
+      <div class="vid" id="vid" hidden><b>Watch the lesson</b><a class="lesson-card" id="lesson" href="../courses/"></a></div>
+      <div class="self"><b>Practise it yourself</b><p id="practice"></p>
+        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><a class="btn" href="../practice/?track=lld">Try a mock interview</a></div></div>
+      <span class="kbdhint">Tip: use ← and → to move between topics.</span>
+    </section>
+  </div>
+</main>
+
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script src="../assets/lldtopics.js"></script>
+<script>
+  const T = YTBLLDTopics, $ = (id) => document.getElementById(id), esc = YTB.esc;
+  const q = new URLSearchParams(location.search);
+  const sec = T.get(q.get('t')) || T.sections[0];
+  let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
+  const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  $('title').textContent = sec.title; $('intro').textContent = sec.intro;
+
+  // matching course lesson: first by the topic's own name, then by the section (e.g. any "SOLID" lesson)
+  let lessons = null;
+  async function lessonFor(it) {
+    if (!lessons) {
+      lessons = [];
+      try {
+        (await YTB.getCourses()).forEach((c) => { let n = 0; (c.sections || []).forEach((s) => s.lessons.forEach((l) => {
+          n++; if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, course: c.title, url: `../courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
+        })); });
+      } catch {}
+    }
+    const t = (x) => x.toLowerCase();
+    const own = t(it.name.replace(/\(.*?\)/g, '').trim());
+    return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
+  }
+
+  function drawList() {
+    $('plist').innerHTML = sec.items.map((it, i) => `<button type="button" data-i="${i}" aria-current="${i === idx}"><span class="n">${i + 1}</span>${esc(it.name)}</button>`).join('');
+  }
+  async function show(i) {
+    idx = (i + sec.items.length) % sec.items.length;
+    const it = sec.items[idx];
+    $('name').textContent = it.name; $('line').textContent = it.line;
+    $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
+    $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
+    $('run').href = `../playground/#lang=java&code=${b64(it.code.java)}`;
+    $('tip').textContent = it.tip; $('practice').textContent = it.practice;
+    const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
+    $('self-go').href = `../playground/#lang=java&code=${b64(starter)}`;
+    document.title = `${it.name} — ${sec.title} — YourTechBuddy`;
+    history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
+    drawList();
+    const v = await lessonFor(it);
+    if (sec.items[idx] !== it) return;
+    $('vid').hidden = !v;
+    if (v) {
+      $('lesson').href = v.url;
+      $('lesson').innerHTML = `${v.id ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="">` : '<span class="lk-thumb" aria-hidden="true">🔒</span>'}
+        <span class="lc-t"><b>${esc(v.title)}</b><span>${esc(v.course)}${v.locked ? ' · unlocks with the course' : ''}</span></span><span class="lc-go">${v.locked ? 'Unlock' : 'Watch'} →</span>`;
+    }
+  }
+  $('plist').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { show(+b.dataset.i); if (innerWidth > 900) window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+  $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
+  });
+  show(idx);
+</script>
+</body>
+</html>

@@ -118,6 +118,14 @@ async function route(req, env) {
       return updateLesson(env, Number(mt[1]), await readJSON(req));
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
+    if (path === '/api/admin/coupons' && m === 'GET') return listCoupons(env);
+    if (path === '/api/admin/coupons' && m === 'POST') return saveCoupon(env, await readJSON(req));
+    if ((mt = path.match(/^\/api\/admin\/coupons\/([A-Z0-9_-]+)$/)) && m === 'PATCH') {
+      const b = await readJSON(req);
+      const r = await env.DB.prepare('UPDATE coupons SET active = ? WHERE code = ? RETURNING code').bind(b.active ? 1 : 0, mt[1]).first();
+      if (!r) throw httpError(404, 'Coupon not found');
+      return listCoupons(env);
+    }
     if (path === '/api/admin/ideas') {
       if (m === 'GET') return listIdeas(env);
       if (m === 'POST') return saveIdea(env, null, await readJSON(req));
@@ -325,8 +333,8 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
           // Learners only see published videos (plus "coming soon" titles if the course opts in).
           .filter((l) => admin || l.youtube || c.show_upcoming)
           .map((l) => admin
-            ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes, description: l.description || '' }
-            : full || s.id === firstSection[c.id] || !l.youtube
+            ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration, status: l.status, notes: l.notes, description: l.description || '', paid: 'paid' in l ? !!l.paid : s.id !== firstSection[c.id] }
+            : full || !('paid' in l ? l.paid : s.id !== firstSection[c.id]) || !l.youtube
               ? { id: l.id, title: l.title, youtube: l.youtube, duration: l.duration }
               : { id: l.id, title: l.title, youtube: '', duration: l.duration, locked: true }), // paid lesson: no video id until bought
       }))
@@ -385,9 +393,10 @@ async function saveCourse(env, slugParam, b) {
     (s.lessons || []).forEach((l, li) => {
       stmts.push(
         env.DB.prepare(
-          `INSERT INTO lessons (course_id, section_id, title, youtube, duration, position, status, notes, description)
-           VALUES (?, (SELECT id FROM sections WHERE course_id = ? AND position = ?), ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(id, id, si, str(l.title, 200), str(l.youtube, 11), str(l.duration, 12), li, lessonStatus(l), str(l.notes, 5000), str(l.description, 5000))
+          `INSERT INTO lessons (course_id, section_id, title, youtube, duration, position, status, notes, description, paid)
+           VALUES (?, (SELECT id FROM sections WHERE course_id = ? AND position = ?), ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(id, id, si, str(l.title, 200), str(l.youtube, 11), str(l.duration, 12), li, lessonStatus(l), str(l.notes, 5000), str(l.description, 5000),
+          l.paid === undefined ? (si === 0 ? 0 : 1) : l.paid ? 1 : 0) // not set: first module free, the rest locked
       );
     });
   });
@@ -413,10 +422,11 @@ async function updateLesson(env, id, b) {
   const description = b.description !== undefined ? String(b.description ?? '').slice(0, 5000) : cur.description || ''; // YouTube allows 5,000 characters
   const title = b.title !== undefined && str(b.title, 200) ? str(b.title, 200) : cur.title;
   const duration = b.duration !== undefined ? str(b.duration, 12) : cur.duration;
-  const row = await env.DB.prepare('UPDATE lessons SET title = ?, youtube = ?, status = ?, notes = ?, description = ?, duration = ? WHERE id = ? RETURNING *')
-    .bind(title, youtube, status, notes, description, duration, id).first();
+  const paid = b.paid !== undefined ? (b.paid ? 1 : 0) : cur.paid ?? 1;
+  const row = await env.DB.prepare('UPDATE lessons SET title = ?, youtube = ?, status = ?, notes = ?, description = ?, duration = ?, paid = ? WHERE id = ? RETURNING *')
+    .bind(title, youtube, status, notes, description, duration, paid, id).first();
   await env.DB.prepare('UPDATE courses SET updated_at = ? WHERE id = ?').bind(now(), cur.course_id).run();
-  return json({ lesson: { id: row.id, title: row.title, youtube: row.youtube, duration: row.duration, status: row.status, notes: row.notes, description: row.description } });
+  return json({ lesson: { id: row.id, title: row.title, youtube: row.youtube, duration: row.duration, status: row.status, notes: row.notes, description: row.description, paid: !!row.paid } });
 }
 
 async function deleteCourse(env, slug) {
@@ -1099,19 +1109,84 @@ async function markPaid(env, orderId, paymentId) {
   // a renewal bought before the old year ends adds a year on top of what's left
   const cur = (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND course_slug = ? AND status = 'paid'").bind(p.user_id, p.course_slug).first())?.exp || 0;
   const expires = Math.max(t, cur) + accessDays(env) * 86400;
-  return env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
+  const done = await env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
     .bind(str(paymentId, 60), t, expires, p.id).first();
+  if (done && done.coupon_code) await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
+  return done || p;
+}
+
+/* ---------- Coupons ---------- */
+const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
+async function quote(env, slug, couponIn) {
+  const price = coursePrice(env) * 100;
+  const base = { price, discount: 0, final: price, coupon: null };
+  const code = normCode(couponIn);
+  if (!code) return base;
+  let c = null;
+  try { c = await env.DB.prepare('SELECT * FROM coupons WHERE code = ?').bind(code).first(); } catch {}
+  const bad = (message) => ({ ...base, message });
+  if (!c || !c.active) return bad(`${code} is not a valid coupon code.`);
+  if (c.expires_at && c.expires_at < now()) return bad(`${code} has expired.`);
+  if (c.max_uses != null && c.used_count >= c.max_uses) return bad(`${code} has been used up.`);
+  if (c.course_slug && c.course_slug !== slug) return bad(`${code} doesn't apply to this course.`);
+  let discount = c.percent_off ? Math.round(price * Math.min(100, c.percent_off) / 100) : Math.min(price, c.amount_off || 0);
+  let final = Math.round((price - discount) / 100) * 100; // whole rupees: 20% off ₹199 is ₹159, not ₹159.20
+  discount = price - final;
+  if (final > 0 && final < 100) { final = 100; discount = price - 100; } // Razorpay's minimum is ₹1
+  return { price, discount, final, coupon: code, message: c.percent_off ? `${code}: ${c.percent_off}% off` : `${code}: ₹${Math.round(discount / 100)} off` };
+}
+async function listCoupons(env) {
+  const rows = (await env.DB.prepare(`SELECT c.*,
+      (SELECT COALESCE(SUM(amount), 0) FROM purchases p WHERE p.coupon_code = c.code AND p.status = 'paid') AS revenue
+    FROM coupons c ORDER BY c.created_at DESC`).all()).results;
+  return json({ coupons: rows, price: coursePrice(env) });
+}
+async function saveCoupon(env, b) {
+  const code = normCode(b.code);
+  if (code.length < 3) throw httpError(400, 'Use at least 3 letters or numbers for the code');
+  const pct = Math.round(Number(b.percent_off) || 0), amt = Math.round((Number(b.amount_off_inr) || 0) * 100);
+  if ((pct > 0) === (amt > 0)) throw httpError(400, 'Set either a % discount or a ₹ discount');
+  if (pct < 0 || pct > 100) throw httpError(400, '% discount must be between 1 and 100');
+  if (amt > coursePrice(env) * 100) throw httpError(400, `₹ discount can't be more than the price (₹${coursePrice(env)})`);
+  const max = b.max_uses === '' || b.max_uses == null ? null : Math.max(1, Math.round(Number(b.max_uses)));
+  const exp = b.expires ? Math.floor(new Date(b.expires + 'T23:59:59+05:30').getTime() / 1000) : null;
+  if (exp && !Number.isFinite(exp)) throw httpError(400, 'Expiry date is not valid');
+  const course = str(b.course_slug, 60) || null;
+  try {
+    await env.DB.prepare('INSERT INTO coupons (code, percent_off, amount_off, max_uses, expires_at, course_slug, note, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)')
+      .bind(code, pct, amt, max, exp, course, str(b.note, 120), now()).run();
+  } catch (e) {
+    if (/UNIQUE|PRIMARY/i.test(e.message)) throw httpError(409, `${code} already exists`);
+    throw e;
+  }
+  return listCoupons(env);
 }
 async function payRoutes(req, env, path, m) {
+  if (path === '/api/pay/quote' && m === 'POST') {
+    // price for a course with an optional coupon, shown before paying
+    await requireUser(req, env);
+    const b = await readJSON(req);
+    return json(await quote(env, str(b.course, 60), b.coupon));
+  }
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
-    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw httpError(503, "Payments aren't set up yet. Please try again later.");
     const b = await readJSON(req);
     const course = await env.DB.prepare('SELECT slug, title FROM courses WHERE slug = ? AND published = 1').bind(str(b.course, 60)).first();
     if (!course) throw httpError(404, 'Course not found');
     const owned = await activeCourses(env, user);
     if (owned[course.slug] && owned[course.slug] - now() > 30 * 86400) throw httpError(409, `You already have ${course.title} until ${new Date(owned[course.slug] * 1000).toDateString()}.`);
-    const amount = coursePrice(env) * 100;
+    const q = await quote(env, course.slug, b.coupon);
+    if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
+    if (q.final === 0) {
+      // 100% off: no payment needed, unlock straight away
+      const id = 'free_' + crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount) VALUES (?, ?, 0, 'INR', ?, 'created', ?, ?, ?)")
+        .bind(user.id, course.slug, id, now(), q.coupon, q.discount).run();
+      const done = await markPaid(env, id, '');
+      return json({ free: true, course: course.title, expires_at: done.expires_at });
+    }
+    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw httpError(503, "Payments aren't set up yet. Please try again later.");
+    const amount = q.final;
     const r = await fetch(`${RZP(env)}/orders`, {
       method: 'POST',
       headers: { Authorization: 'Basic ' + btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`), 'Content-Type': 'application/json' },
@@ -1124,9 +1199,9 @@ async function payRoutes(req, env, path, m) {
       if (r.status === 401) throw httpError(502, user.isAdmin ? `Razorpay rejected the API keys (${why || 'authentication failed'}). RAZORPAY_KEY_SECRET must be the test secret that belongs to RAZORPAY_KEY_ID ${env.RAZORPAY_KEY_ID}.` : "Payments aren't working right now. Please try again later.");
       throw httpError(502, user.isAdmin && why ? `Razorpay said: ${why}` : "Couldn't start the payment. Please try again in a minute.");
     }
-    await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at) VALUES (?, ?, ?, 'INR', ?, 'created', ?)")
-      .bind(user.id, course.slug, amount, o.id, now()).run();
-    return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '' });
+    await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?)")
+      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount).run();
+    return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '', coupon: q.coupon });
   }
   if (path === '/api/pay/verify' && m === 'POST') {
     // the browser's proof of payment: Razorpay signs order_id|payment_id with our secret

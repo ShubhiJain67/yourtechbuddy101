@@ -255,7 +255,7 @@
           <div class="ytb-who"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>
           <a href="${ROOT}me/">📚 My courses</a>
           <a href="${ROOT}practice/">🧪 Mock interviews</a>
-          ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
+          ${u.isAdmin ? `<a href="${ROOT}admin/people.html">👥 People</a><a href="${ROOT}admin/coupons.html">🏷 Coupons</a><a href="${ROOT}admin/">🛠 Admin</a><a href="${ROOT}planner/">🎬 Planner</a><a href="${ROOT}admin/problems.html">🧩 Practice problems</a><a href="${ROOT}ideas/">💡 Ideas</a>` : ''}
           <button data-signout>Sign out</button>
         </div>
       </div>`;
@@ -349,6 +349,7 @@
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     bars: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V3"/>',
     server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
   const here = location.pathname.replace(/index\.html$/, '');
@@ -372,7 +373,10 @@
       { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
         kids: () => kid('dsa/', 'Algorithms', isOn('dsa/')) },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'courses/watch.html?c=lld', course: 'lld',
-        kids: () => kid('patterns/', 'Design patterns', isOn('patterns/')) + sub('lld', 'Mock interviews') },
+        // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
+        kids: () => { const t = isOn('lld/') ? qs.get('t') || 'oop' : '';
+          return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
+            + kid('patterns/', 'Design patterns', isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
         kids: () => sub('hld', 'Mock interviews') },
     ];
@@ -400,7 +404,7 @@
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
       ${session ? item('me/', 'My learning', 'me') : ''}
-      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('planner/', 'Content planner', 'plan')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
@@ -450,7 +454,10 @@
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
       { g: 'Pages', t: 'All courses', u: ROOT + 'courses/', ic: 'courses' },
+      { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
+      { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },
       { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'patterns/', ic: 'pattern' },
+      { g: 'Pages', t: 'Concurrency', u: ROOT + 'lld/?t=concurrency', ic: 'layers' },
       { g: 'Pages', t: 'DSA: sorting algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'LLD mock interviews', u: ROOT + 'practice/?track=lld', ic: 'layers' },
@@ -461,8 +468,10 @@
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Content planner', u: ROOT + 'planner/', ic: 'plan' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
+    await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
+    (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}patterns/?p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
@@ -560,7 +569,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, buyCourse, priceText, bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, buyCourse, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -587,9 +596,11 @@
   /* ---------------- Buying a course (Razorpay Checkout) ----------------
      Opens Razorpay's own payment window. The API creates the order and checks Razorpay's signature,
      so a purchase can't be faked from the browser. Resolves true once the course is unlocked. */
-  async function buyCourse(slug) {
+  async function buyCourse(slug, coupon) {
     if (!session) { alertBox('Sign in first, then unlock the course.'); return false; }
-    const o = await api('/api/pay/order', { method: 'POST', body: { course: slug } });
+    const code = coupon === undefined ? LS.get('ytb:coupon', '') : coupon;
+    const o = await api('/api/pay/order', { method: 'POST', body: { course: slug, coupon: code || '' } });
+    if (o.free) { track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
     await loadScript(CFG.razorpayCheckout || 'https://checkout.razorpay.com/v1/checkout.js');
     track('checkout-open', { course: slug });
     return new Promise((resolve, reject) => {
@@ -601,7 +612,7 @@
         handler: async (resp) => {
           try {
             await api('/api/pay/verify', { method: 'POST', body: resp });
-            track('purchase', { course: slug });
+            track('purchase', { course: slug, coupon: o.coupon || '' });
             resolve(true);
           } catch (e) { reject(e); }
         },
@@ -639,6 +650,9 @@
   function captureSource() {
     try {
       const q = new URLSearchParams(location.search);
+      // influencer links: ?coupon=CODE is remembered and filled in at checkout
+      const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
+      if (cp) { LS.set('ytb:coupon', cp); track('coupon-link', { code: cp }); }
       const source = (q.get('utm_source') || (q.get('yt') ? 'youtube' : '')).toLowerCase();
       if (!source) return;
       const video = (q.get('utm_campaign') || q.get('yt') || '').slice(0, 80);

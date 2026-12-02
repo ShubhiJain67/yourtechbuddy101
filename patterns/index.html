@@ -56,13 +56,13 @@
   .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
   .vid{display:flex;flex-direction:column;gap:10px}
   .vid b{font-weight:600}
-  .yt{position:relative;display:block;width:100%;max-width:720px;aspect-ratio:16/9;padding:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:#000;cursor:pointer}
-  .yt img{width:100%;height:100%;object-fit:cover;display:block;opacity:.85;transition:opacity .15s}
-  .yt:hover img{opacity:1}
-  .yt .play{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:12px;background:#f00}
-  .yt .play::after{content:"";position:absolute;left:27px;top:14px;border-style:solid;border-width:10px 0 10px 17px;border-color:transparent transparent transparent #fff}
-  .yt .yt-t{position:absolute;left:0;right:0;top:0;padding:12px 14px 28px;text-align:left;color:#fff;font:600 15px/1.35 var(--sans);background:linear-gradient(#000a,#0000)}
-  .yt iframe{width:100%;height:100%;border:0;display:block}
+  .lesson-card{display:flex;align-items:center;gap:14px;max-width:720px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none}
+  .lesson-card:hover{border-color:var(--accent)}
+  .lesson-card img,.lesson-card .lk-thumb{width:160px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-size:26px}
+  .lesson-card .lc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+  .lesson-card .lc-t span{color:var(--muted);font-size:13px}
+  .lesson-card .lc-go{color:var(--accent);font-weight:600;white-space:nowrap;padding-right:6px}
+  @media (max-width:560px){.lesson-card img,.lesson-card .lk-thumb{width:110px}}
   .java{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel2)}
   .java b{font-weight:600}
   .java span{color:var(--muted);font-size:13.5px;margin-left:8px}
@@ -108,8 +108,8 @@
         <a class="tlink" href="../practice/?track=lld">or practise in a mock interview →</a>
       </div>
       <div class="vid" id="vid" hidden>
-        <b>Video explanation</b>
-        <button class="yt" id="yt" type="button"><img id="yt-img" alt=""><span class="play" aria-hidden="true"></span><span class="yt-t" id="yt-t"></span></button>
+        <b>Watch the lesson</b>
+        <a class="lesson-card" id="yt" href="../courses/"></a>
       </div>
       <div class="self" id="self" hidden>
         <div class="self-h"><b>Practise it yourself</b></div>
@@ -153,9 +153,10 @@
     const v = await PX.videoFor(p);
     if (ex.current !== p) return;
     $('vid').hidden = !v;
-    if (v) {
-      const y = $('yt'); y.dataset.id = v.id; y.innerHTML = `<img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" alt=""><span class="play" aria-hidden="true"></span><span class="yt-t">${esc(v.title)}</span>`;
-      y.setAttribute('aria-label', `Play video: ${v.title}`);
+    if (v) { // a link into the course, not an embedded video: progress, quizzes and locking all live there
+      const y = $('yt'); y.href = '../' + v.url;
+      y.innerHTML = `${v.id ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg" alt="">` : '<span class="lk-thumb" aria-hidden="true">🔒</span>'}
+        <span class="lc-t"><b>${esc(v.title)}</b><span>${esc(v.course)}${v.locked ? ' · unlocks with the course' : ''}</span></span><span class="lc-go">${v.locked ? 'Unlock' : 'Watch'} →</span>`;
     }
     const t = await LLDCode.forPattern(p);
     if (ex.current !== p) return;
@@ -168,11 +169,6 @@
 
   // "Stuck?" opens the pattern demo code
   $('self-ans').addEventListener('click', () => { const d = document.querySelector('details.code'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  // the player loads only when clicked (no YouTube iframes on every pattern switch)
-  $('yt').addEventListener('click', (e) => {
-    const y = e.currentTarget; if (!y.dataset.id || y.querySelector('iframe')) return;
-    y.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(y.dataset.id)}?autoplay=1&rel=0" title="${esc(y.getAttribute('aria-label') || 'Video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-  });
   function drawList() {
     const cur = ex.current?.key;
     const match = (p) => !q || (p.name + ' ' + p.cat + ' ' + p.intent).toLowerCase().includes(q);

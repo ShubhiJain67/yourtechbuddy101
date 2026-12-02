@@ -1051,10 +1051,20 @@ print("GST:     ", sum(i.accept(GstVisitor()) for i in cart))
   };
 
   /* The YouTube video that explains a pattern, found by name in the channel's video titles: {id, title} or null. */
+  // the course lesson for a pattern (also locked ones: the course page shows the unlock screen for those)
   async function videoFor(p) {
     if (!lessons) {
       lessons = [];
-      try { (await YTB.getCourses()).forEach((c) => (c.sections || []).forEach((s) => s.lessons.forEach((l) => { if (l.youtube) lessons.push({ id: l.youtube, title: l.title }); }))); } catch {}
+      try {
+        (await YTB.getCourses()).forEach((c) => {
+          let n = 0;
+          (c.sections || []).forEach((s) => s.lessons.forEach((l) => {
+            n++;
+            if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, course: c.title,
+              url: `courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
+          }));
+        });
+      } catch {}
     }
     const keys = (x) => [x.name, ...(x.aliases || [])];
     return lessons.find((l) => YTB.match(l.title, P, keys) === p) || null;
