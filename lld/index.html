@@ -33,6 +33,9 @@
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
   .sec.ext .chev{transform:none}
+  .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
+  .markrow .ok{color:var(--ok);font-weight:600}
+  .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
   /* "watch the video instead": big and hard to miss */
   .vbanner{display:flex;align-items:center;gap:16px;padding:12px;border:1.5px solid var(--accent);border-radius:var(--r);background:var(--accent-soft);color:var(--text);text-decoration:none;transition:box-shadow .15s,transform .15s}
   .vbanner:hover{box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 25%,transparent);transform:translateY(-1px)}
@@ -115,6 +118,7 @@
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
       <div class="self"><b>Practise it yourself</b><p id="practice"></p>
         <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><a class="btn" href="../practice/?track=lld">Try a mock interview</a></div></div>
+      <div class="markrow" id="markrow"></div>
       <span class="kbdhint">Tip: use ← and → to move between topics.</span>
     </section>
   </div>
@@ -132,7 +136,7 @@
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
   // chapters in the same order as the LLD video course; design patterns has its own page
   const CHAPTERS = [T.get('oop'), T.get('principles'), { key: 'patterns', title: 'Design patterns', href: '../patterns/' }, T.get('concurrency')];
-  const READ = 'ytb:lld-read', read = () => YTB.LS.get(READ, {});
+  const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
   const openCh = new Set([sec.key]);
   const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
@@ -174,7 +178,7 @@
     }
     idx = i; heading();
     const it = sec.items[idx];
-    const r = read(); r[sec.key + ':' + it.key] = Date.now(); YTB.LS.set(READ, r); // counts as read once opened
+    drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
     $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
@@ -201,6 +205,22 @@
       if (!v.id) th.insertAdjacentText('afterbegin', '🔒');
     }
   }
+  // reading progress only changes when the reader says so
+  const keyOf = () => sec.key + ':' + sec.items[idx].key;
+  function drawMark() {
+    const done = !!read()[keyOf()];
+    $('markrow').innerHTML = done
+      ? `<span class="ok">✓ You've read this</span><button class="btn" data-mark="next">Next topic →</button><button class="linkbtn" data-mark="undo">Mark as unread</button>`
+      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button><button class="linkbtn" data-mark="only">Mark as read</button>`;
+  }
+  $('markrow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mark]'); if (!b) return;
+    const r = read(), k = keyOf(), a = b.dataset.mark;
+    if (a === 'undo') delete r[k]; else if (a !== 'next') r[k] = Date.now();
+    YTB.LS.set(READ, r);
+    if (a === 'read' || a === 'next') { show(idx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else { drawMark(); drawList(); }
+  });
   $('plist').addEventListener('click', (e) => {
     const ch = e.target.closest('[data-ch]');
     if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
