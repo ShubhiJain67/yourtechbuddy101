@@ -213,6 +213,7 @@
       sec = next; i = i < 0 ? sec.items.length - 1 : 0; openCh.add(sec.key);
     }
     idx = i; heading();
+    YTB.markNav(`lld/?t=${sec.key}`);
     const it = sec.items[idx];
     const locked = isLocked(idx);
     $('tbody').hidden = locked; $('lockbox').hidden = !locked;

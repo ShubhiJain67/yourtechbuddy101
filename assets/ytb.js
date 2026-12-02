@@ -378,12 +378,18 @@
     const item = (path, label, ic, extra = '') => `<a class="sn-item ${isOn(path) ? 'on' : ''}" href="${ROOT}${path}" title="${label}">${icon(ic)}<span>${label}</span>${extra}</a>`;
     const pr = isOn('practice/');
     const qs = new URLSearchParams(location.search);
+    const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const courseOn = (slug) => here === ROOT + 'courses/watch.html' && qs.get('c') === slug;
     const kid = (href, label, on) => `<a class="sn-item sn-sub ${on ? 'on' : ''}" href="${ROOT}${href}">${label}</a>`;
     // Topic sections: each has its own learning resources and mock interviews. Add a topic here.
     const SECTIONS = [
-      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
-        kids: () => kid('dsa/', 'Algorithms', isOn('dsa/')) },
+      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/?c=sorting', course: 'dsa', on: () => isOn('dsa/'),
+        // chapters, like Low level design: each opens the notes with its videos inside
+        kids: () => {
+          const D = window.YTBDSA, cats = D ? D.cats : ['Sorting', 'Building blocks', 'Problems', 'Graphs', 'Rate limiters'];
+          const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : chSlug(cats[0])) : '';
+          return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
+        } },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/?t=oop', course: 'lld',
         // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
         kids: () => { const t = isOn('lld/') ? qs.get('t') || 'oop' : '';
@@ -456,7 +462,7 @@
     // a topic's video course shows up under it as soon as the course exists
     getCourses().then((cs) => cs.forEach((c) => {
       const slot = sn.querySelector(`[data-course-slot="${c.slug}"]`); if (!slot) return;
-      if (c.slug === 'lld') { slot.remove(); return; } // LLD videos play inside each notes topic, so no separate link
+      if (c.slug === 'lld' || c.slug === 'dsa') { slot.remove(); return; } // their videos play inside each notes topic, so no separate link
       slot.outerHTML = kid(`courses/watch.html?c=${encodeURIComponent(c.slug)}`, 'Video course', courseOn(c.slug));
     })).catch(() => {});
   }
@@ -582,7 +588,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    track, buyCourse, buyPass, access, paywall, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    track, buyCourse, buyPass, access, paywall, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -637,6 +643,8 @@
       rzp.open();
     });
   }
+  /* pages that change chapter in place (DSA, LLD notes) move the sidebar highlight with this */
+  function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
   function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
 
@@ -649,7 +657,7 @@
   }
 
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
-  const PERKS = ['Every video lesson', 'All LLD notes and patterns', 'Company checklists', 'Unlimited mock interviews'];
+  const PERKS = ['Every video lesson', 'All DSA and LLD notes', 'Company checklists', 'Unlimited mock interviews'];
   function paywall({ title = 'Unlock everything on YourTechBuddy', text = '' } = {}) {
     const c = LS.get('ytb:coupon', '');
     if (c) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), c)), 0);
