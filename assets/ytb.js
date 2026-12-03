@@ -660,6 +660,7 @@
       { g: 'Pages', t: 'System design notes', u: ROOT + 'hld/', ic: 'server' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
+      { g: 'Pages', t: 'Dry run visualiser (Python, step by step)', u: ROOT + 'dryrun/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },

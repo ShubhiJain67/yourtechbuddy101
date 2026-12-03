@@ -118,6 +118,7 @@
     <span class="sp"></span>
     <button class="btn" id="reset" title="Reset to starter code">Reset</button>
     <button class="btn" id="share" title="Copy a link to this code">Share</button>
+    <button class="btn" id="dryrun" title="Step through this Python code line by line" hidden>Dry run</button>
     <button class="btn primary" id="run" title="Run (Ctrl/Cmd + Enter)">▶ Run <kbd class="hide-sm">⌘↵</kbd></button>
   </div>
 <main class="pg">
@@ -479,6 +480,7 @@ function updateLangUI() {
     l.runner === 'py' ? (pyVersion ? `Python ${pyVersion} · in browser` : 'Python · in browser') :
     (l.compiler ? l.compiler.display : 'Compiled on Wandbox');
   if (l.runner === 'py') warmPython();
+  $('dryrun').hidden = l.runner !== 'py';
   // look the compiler up once, then redraw; redrawing must not trigger another lookup (that looped forever and froze the page)
   if (l.runner === 'wandbox' && !l.compiler) pickCompiler(l).then(updateLangUI).catch(() => {});
 }
@@ -494,6 +496,11 @@ sel.addEventListener('change', () => {
 $('stdin').addEventListener('input', () => store.set('stdin', $('stdin').value));
 $('stdin').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
 $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); });
+// Python only: step through the code line by line in the dry run visualiser
+$('dryrun').addEventListener('click', async () => {
+  if (!window.YTBDryRun) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = '../assets/dryrun.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+  YTBDryRun.open(editor.get(), { stdin: $('stdin').value, title: 'Dry run · main.py' });
+});
 $('reset').addEventListener('click', () => {
   if (!confirmReset()) return;
   store.del('code:' + currentLang); editor.set(LANGS[currentLang].starter); toast('Reset to starter code');

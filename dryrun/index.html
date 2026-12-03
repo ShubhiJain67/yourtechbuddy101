@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python dry run visualiser — YourTechBuddy</title>
+<!-- link previews (WhatsApp, LinkedIn, X, Instagram DMs) -->
+<meta property="og:title" content="Python dry run visualiser — YourTechBuddy">
+<meta property="og:description" content="Paste Python code and watch it run line by line: every variable, array pointer, function call and print, step by step. Free, in your browser.">
+<meta property="og:url" content="https://yourtechbuddy101.com/dryrun/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YourTechBuddy">
+<meta property="og:image" content="https://yourtechbuddy101.com/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="YourTechBuddy: crack your DSA, LLD and system design interviews">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yourtechbuddy101.com/assets/og.jpg">
+<meta name="description" content="Paste Python code and watch it run line by line: every variable, array pointer, function call and print, step by step. Free, in your browser.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .dr-ex{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .dr-ex button{font:inherit;font-size:13.5px;font-weight:600;padding:7px 13px;border-radius:99px;border:1px solid var(--border-strong);background:var(--panel);color:var(--text);cursor:pointer;min-height:36px}
+  .dr-ex button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .dr-tips{margin:16px 0 0;font-size:13.5px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page">
+  <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste Python code and step through it line by line. See every variable change, which index each pointer is on, every function call and every print.</p></div></div>
+  <div class="dr-ex" id="ex" role="group" aria-label="Examples"></div>
+  <div id="dr"></div>
+  <p class="dr-tips">Tips: use small inputs, so the run stays short and readable. Keyboard: ← and → step back and forward; Ctrl/⌘ + Enter runs. Variables named i, j, lo, hi, mid, left, right, slow or fast are drawn under the array they point into. Your code runs only in your browser.</p>
+</main>
+<footer></footer>
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script src="../assets/dryrun.js"></script>
+<script>
+  const EX = {
+"Binary search": "def binary_search(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n\nnums = [2, 5, 8, 12, 16, 23, 37, 56]\nprint(binary_search(nums, 23))",
+"Bubble sort": "a = [5, 1, 4, 2, 8]\nn = len(a)\nfor i in range(n):\n    swapped = False\n    for j in range(n - 1 - i):\n        if a[j] > a[j + 1]:\n            a[j], a[j + 1] = a[j + 1], a[j]\n            swapped = True\n    if not swapped:\n        break\nprint(a)",
+"Two Sum (hash map)": "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i\n    return []\n\nprint(two_sum([3, 8, 4, 1, 6], 10))",
+"Sliding window": "def longest_unique(s):\n    last = {}\n    left = best = 0\n    for right, ch in enumerate(s):\n        if ch in last and last[ch] >= left:\n            left = last[ch] + 1\n        last[ch] = right\n        best = max(best, right - left + 1)\n    return best\n\nprint(longest_unique(\"abcabcbb\"))",
+"Recursion (factorial)": "def fact(n):\n    if n <= 1:\n        return 1\n    return n * fact(n - 1)\n\nprint(fact(4))",
+"Reverse a linked list": "class Node:\n    def __init__(self, val, next=None):\n        self.val = val\n        self.next = next\n\ndef reverse(head):\n    prev = None\n    cur = head\n    while cur:\n        nxt = cur.next\n        cur.next = prev\n        prev = cur\n        cur = nxt\n    return prev\n\nhead = Node(1, Node(2, Node(3)))\nnew_head = reverse(head)\nprint(new_head.val, new_head.next.val, new_head.next.next.val)",
+"BFS on a graph": "from collections import deque\n\ngraph = {'A': ['B', 'C'], 'B': ['D'], 'C': ['D', 'E'], 'D': ['F'], 'E': ['F'], 'F': []}\ndist = {'A': 0}\nq = deque(['A'])\nwhile q:\n    node = q.popleft()\n    for nb in graph[node]:\n        if nb not in dist:\n            dist[nb] = dist[node] + 1\n            q.append(nb)\nprint(dist)",
+"DP: climbing stairs": "def climb(n):\n    dp = [0] * (n + 1)\n    dp[0] = dp[1] = 1\n    for i in range(2, n + 1):\n        dp[i] = dp[i - 1] + dp[i - 2]\n    return dp[n]\n\nprint(climb(6))"
+};
+  const names = Object.keys(EX);
+  const fromLink = new URLSearchParams(location.hash.slice(1)).get('code');
+  let pick = fromLink ? null : names[0];
+  const box = document.getElementById('ex');
+  const unb64 = (s) => { try { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } catch { return ''; } };
+  const dr = YTBDryRun.mount(document.getElementById('dr'), { code: (fromLink && unb64(fromLink)) || EX[names[0]], title: 'Your code (Python)' });
+  const draw = () => { box.innerHTML = names.map((n) => `<button type="button" aria-pressed="${n === pick}">${YTB.esc(n)}</button>`).join(''); };
+  box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.textContent; draw(); dr.setCode(EX[pick]); dr.run(); });
+  draw();
+  YTB.track && YTB.track('dryrun-open');
+</script>
+</body>
+</html>
