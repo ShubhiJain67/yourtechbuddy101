@@ -3133,6 +3133,498 @@
     },
   });
 
+  /* ---------------- trees & heaps ---------------- */
+  // spec: [value, leftSpec, rightSpec]; laid out by inorder position (x) and depth (y)
+  function mkTree(spec) {
+    const val = [], left = [], right = [], depth = [], par = [];
+    (function add(s, d, p) {
+      if (!s) return -1;
+      const id = val.length; val.push(s[0]); left.push(-1); right.push(-1); depth.push(d); par.push(p);
+      left[id] = add(s[1], d + 1, id); right[id] = add(s[2], d + 1, id);
+      return id;
+    })(spec, 0, -1);
+    const order = [];
+    (function io(i) { if (i < 0) return; io(left[i]); order.push(i); io(right[i]); })(0);
+    const n = val.length, maxD = Math.max(...depth), xs = [];
+    order.forEach((id, k) => (xs[id] = n === 1 ? 320 : 60 + (k * 525) / (n - 1)));
+    const nodes = val.map((v, i) => [String(v), xs[i], 40 + (maxD ? (depth[i] / maxD) * 230 : 0)]);
+    const edges = [];
+    val.forEach((_, i) => { if (left[i] >= 0) edges.push([i, left[i]]); if (right[i] >= 0) edges.push([i, right[i]]); });
+    return { val, left, right, depth, par, nodes, edges, n };
+  }
+  function treeRec(spec) {
+    const T = mkTree(spec), g = rec(T.edges, false, null, { nodes: T.nodes, tree: true });
+    g.T = T; g.E = (a, b) => eIdx(T.edges, a, b);
+    return g;
+  }
+  const T1 = [1, [2, [4], [5]], [3, null, [6]]];
+
+  /* heap drawn as a tree (index i has children 2i+1, 2i+2) plus the array underneath */
+  function heapRec(cap) {
+    const levels = Math.floor(Math.log2(cap)) + 1, nodes = [];
+    for (let i = 0; i < cap; i++) {
+      const L = Math.floor(Math.log2(i + 1)), p = i - (2 ** L - 1), w = 525 / 2 ** L;
+      nodes.push(['', 60 + (p + 0.5) * w, 40 + (L * 230) / Math.max(1, levels - 1)]);
+    }
+    const edges = []; for (let i = 1; i < cap; i++) edges.push([(i - 1) >> 1, i]);
+    const g = rec(edges, false, null, { nodes, tree: true });
+    g.frameH = (a, note, info = '', cls = {}, ecls = {}, extra = []) => {
+      g.nodes = nodes.map((nd, i) => [i < a.length ? String(a[i]) : '', nd[1], nd[2]]);
+      g.hide = nodes.map((_, i) => i).filter((i) => i >= a.length);
+      clr(g.nm); clr(g.em); clr(g.lab); Object.assign(g.nm, cls); Object.assign(g.em, ecls);
+      for (let i = Math.max(1, a.length); i < cap; i++) g.em[i - 1] = 'hid';
+      a.forEach((_, i) => (g.lab[i] = 'i' + i));
+      g.ds = [{ t: 'array', v: a, hi: Object.keys(cls).map(Number).filter((i) => cls[i] === 'cur') }, ...extra];
+      return g.snap(note, info);
+    };
+    g.edgeTo = (i) => i - 1;
+    return g;
+  }
+
+  Object.assign(V, {
+    /* ----- trees ----- */
+    *treeBasics() {
+      const g = treeRec(T1), T = g.T;
+      yield g.snap('A binary tree: every node has at most two children. Node 1 is the root (no parent).', 'Here: 6 nodes, 5 edges (always n − 1)');
+      clr(g.nm); [3, 4, 5].forEach((i) => (g.nm[i] = 'done'));
+      yield g.snap('Leaves have no children: 4, 5 and 6.');
+      clr(g.nm); T.val.forEach((_, i) => (g.lab[i] = 'depth ' + T.depth[i]));
+      yield g.snap('Depth = edges from the root. Height of the tree = the deepest depth, here 2.', 'Balanced trees have height about log n; a "stick" has height n − 1');
+      clr(g.lab); [1, 3, 4].forEach((i) => (g.nm[i] = 'path')); [g.E(1, 3), g.E(1, 4)].forEach((k) => (g.em[k] = 'tree'));
+      yield g.snap('Every node is the root of its own subtree: 2 with 4 and 5 is a complete small tree. That is why recursion fits trees so well.');
+      clr(g.nm); clr(g.em);
+      const size = [];
+      function* go(i) {
+        if (i < 0) return 0;
+        g.nm[i] = 'path';
+        const l = yield* go(T.left[i]), r = yield* go(T.right[i]);
+        size[i] = 1 + l + r; g.nm[i] = 'done'; g.lab[i] = 'size ' + size[i];
+        yield g.snap(`count(${T.val[i]}) = 1 + left ${l} + right ${r} = ${size[i]}.`, 'Solve left, solve right, combine at the node');
+        return size[i];
+      }
+      yield* go(0);
+      yield g.snap(`The tree has ${size[0]} nodes. Height, sum, max and mirror all follow this same shape.`);
+    },
+    *preorder() { yield* traverse('pre'); },
+    *inorder() { yield* traverse('in'); },
+    *postorder() { yield* traverse('post'); },
+    *levelOrder() {
+      const g = treeRec([1, [2, null, [5]], [3, null, [4]]]), T = g.T, q = [0], out = [], right = [];
+      const P = () => (g.ds = [{ t: 'queue', v: q.map((i) => T.val[i]) }, { t: 'levels', v: out.map((l) => '[' + l.join(',') + ']') }, { t: 'right side view', v: right }]);
+      P(); g.nm[0] = 'q';
+      yield g.snap('Level order: a queue, and before each level read its size, so you know exactly how many nodes belong to this level.', 'BFS on a tree');
+      while (q.length) {
+        const size = q.length, lvl = [];
+        P();
+        yield g.snap(`Queue holds ${size} node${size > 1 ? 's' : ''}: that is the whole next level.`);
+        for (let k = 0; k < size; k++) {
+          const i = q.shift(); lvl.push(T.val[i]); g.nm[i] = 'cur';
+          [T.left[i], T.right[i]].forEach((c) => { if (c >= 0) { q.push(c); g.nm[c] = 'q'; g.em[g.E(i, c)] = 'tree'; } });
+          if (k === size - 1) right.push(T.val[i]);
+          P();
+          yield g.snap(`Take ${T.val[i]}, queue its children.${k === size - 1 ? ` It is the last of its level: visible from the right.` : ''}`);
+          g.nm[i] = 'done';
+        }
+        out.push(lvl);
+      }
+      P();
+      yield g.snap(`Levels: ${out.map((l) => '[' + l.join(', ') + ']').join(' ')}. Right side view: ${right.join(', ')}.`, 'Zigzag order: reverse every other level');
+    },
+    *treeHeight() {
+      const g = treeRec([1, [2, [4, [5]]], [3]]), T = g.T, h = [];
+      let bad = -1;
+      yield g.snap('Each call returns the height of its subtree (in nodes). A node is balanced if its two children differ by at most 1.', 'Post-order: children first, then the node');
+      function* go(i) {
+        if (i < 0) return 0;
+        g.nm[i] = 'path';
+        const l = yield* go(T.left[i]), r = yield* go(T.right[i]);
+        h[i] = 1 + Math.max(l, r); g.lab[i] = `h=${h[i]}`;
+        const ok = Math.abs(l - r) <= 1; if (!ok && bad < 0) bad = i;
+        g.nm[i] = ok ? 'done' : 'bad';
+        yield g.snap(`${T.val[i]}: left ${l}, right ${r} → height ${h[i]}. ${ok ? 'Balanced here.' : `Differ by ${Math.abs(l - r)}: NOT balanced.`}`);
+        return h[i];
+      }
+      yield* go(0);
+      yield g.snap(`Height ${h[0]}. ${bad >= 0 ? `Not balanced: node ${T.val[bad]} is the first that fails.` : 'Balanced.'} One pass: O(n).`, 'Return -1 as soon as a subtree is unbalanced to stop early');
+    },
+    *diameter() {
+      const g = treeRec(T1), T = g.T;
+      let best = 0, at = -1;
+      yield g.snap('Diameter: the longest path between any two nodes (in edges). Each call returns its height, and at every node left + right is a candidate path through it.', 'The answer is a global best, not the return value');
+      function* go(i) {
+        if (i < 0) return 0;
+        g.nm[i] = 'path';
+        const l = yield* go(T.left[i]), r = yield* go(T.right[i]);
+        if (l + r > best) { best = l + r; at = i; }
+        g.lab[i] = `h=${1 + Math.max(l, r)}`; g.nm[i] = 'done';
+        yield g.snap(`${T.val[i]}: path through it = left ${l} + right ${r} = ${l + r} edges. Best so far ${best}.`);
+        return 1 + Math.max(l, r);
+      }
+      yield* go(0);
+      g.nm[at] = 'cur';
+      yield g.snap(`Diameter = ${best}, through node ${T.val[at]} (for example 4 → 2 → 1 → 3 → 6).`);
+    },
+    *pathSum() {
+      const g = treeRec([5, [4, [11, [7], [2]]], [8, [13], [4, null, [1]]]]), T = g.T, target = 22, path = [], found = [];
+      g.ds = [{ t: 'path', v: [] }];
+      yield g.snap(`Root-to-leaf path with sum ${target}. Carry the remaining sum down; add the node to the path on the way in and remove it on the way back.`, 'Backtracking on a tree');
+      function* go(i, rem) {
+        if (i < 0) return;
+        path.push(i); g.nm[i] = 'path'; rem -= T.val[i]; g.lab[i] = `need ${rem}`;
+        if (T.par[i] >= 0) g.em[g.E(T.par[i], i)] = 'tree';
+        g.ds = [{ t: 'path', v: path.map((p) => T.val[p]) }, { t: 'found', v: found }];
+        const leaf = T.left[i] < 0 && T.right[i] < 0;
+        if (leaf) {
+          const ok = rem === 0; if (ok) found.push(path.map((p) => T.val[p]).join('→'));
+          g.ds[1].v = found;
+          if (ok) path.forEach((p) => (g.nm[p] = 'done'));
+          yield g.snap(leaf && ok ? `Leaf ${T.val[i]} with 0 left: ${path.map((p) => T.val[p]).join(' + ')} = ${target}. Found!` : `Leaf ${T.val[i]}: ${rem} left over, not a match.`);
+          if (ok) path.forEach((p) => (g.nm[p] = 'path'));
+        } else {
+          yield g.snap(`Visit ${T.val[i]}: still need ${rem}.`);
+          yield* go(T.left[i], rem); yield* go(T.right[i], rem);
+        }
+        path.pop(); delete g.nm[i]; delete g.lab[i];
+        if (T.par[i] >= 0) delete g.em[g.E(T.par[i], i)];
+      }
+      yield* go(0, target);
+      g.ds = [{ t: 'found', v: found }];
+      yield g.snap(`Paths with sum ${target}: ${found.join(', ')}.`, 'Path Sum III (any downward path): prefix sums in a map, like subarray sum = k');
+    },
+    *verticalOrder() {
+      const g = treeRec([1, [2, [4], [5]], [3, [6], [7]]]), T = g.T, col = [], cols = new Map(), q = [[0, 0]];
+      const P = () => { const ks = [...cols.keys()].sort((a, b) => a - b); g.tbl = { head: ['column', ...ks], rows: [['nodes', ...ks.map((k) => cols.get(k).join(','))], ['top view', ...ks.map((k) => cols.get(k)[0])], ['bottom view', ...ks.map((k) => cols.get(k).slice(-1)[0])]], hi: {} }; };
+      yield g.snap('Give each node a column: root 0, left child −1, right child +1. Walk level by level so higher nodes are listed first in each column.', 'Top view = first in each column, bottom view = last');
+      while (q.length) {
+        const [i, c] = q.shift(); col[i] = c;
+        if (!cols.has(c)) cols.set(c, []); cols.get(c).push(T.val[i]);
+        g.nm[i] = 'cur'; g.lab[i] = `col ${c}`; P();
+        yield g.snap(`${T.val[i]} is in column ${c}.`);
+        g.nm[i] = 'done';
+        if (T.left[i] >= 0) q.push([T.left[i], c - 1]);
+        if (T.right[i] >= 0) q.push([T.right[i], c + 1]);
+      }
+      yield g.snap('Read the columns left to right. Note 5 and 6 share column 0 with the root: BFS order puts 1 first.');
+    },
+    *buildTree() {
+      const pre = [3, 9, 20, 15, 7], ino = [9, 3, 15, 20, 7], g = treeRec([3, [9], [20, [15], [7]]]), T = g.T, idx = new Map(ino.map((v, i) => [v, i]));
+      const byVal = new Map(T.val.map((v, i) => [v, i])); let p = 0;
+      g.hide = T.val.map((_, i) => i); T.edges.forEach((_, k) => (g.em[k] = 'hid'));
+      const S = (lo, hi, pi) => { g.ds = [{ t: 'preorder', v: pre, hi: pi == null ? [] : [pi] }, { t: `inorder [${lo}..${hi}]`, v: ino.map((v, i) => (i >= lo && i <= hi ? v : '·')) }]; };
+      S(0, 4);
+      yield g.snap('Build the tree from preorder and inorder. Preorder\'s next value is always the root of the current part; its spot in inorder splits left from right.', 'A value → index map makes each split O(1): O(n) total');
+      function* build(lo, hi, parent) {
+        if (lo > hi) return;
+        const v = pre[p], at = idx.get(v), id = byVal.get(v); S(lo, hi, p); p++;
+        g.hide = g.hide.filter((x) => x !== id); g.nm[id] = 'cur';
+        if (parent != null) g.em[g.E(parent, id)] = 'tree';
+        yield g.snap(`Next in preorder: ${v} is the root here. In inorder it sits at ${at}: [${ino.slice(lo, at).join(', ') || '—'}] go left, [${ino.slice(at + 1, hi + 1).join(', ') || '—'}] go right.`);
+        g.nm[id] = 'done';
+        yield* build(lo, at - 1, id); yield* build(at + 1, hi, id);
+      }
+      yield* build(0, 4, null);
+      g.ds = null;
+      yield g.snap('Tree rebuilt. Postorder + inorder works the same way, taking roots from the END of postorder.');
+    },
+    *bstInsert() {
+      const keys = [50, 30, 70, 20, 40, 60, 80], g = treeRec([50, [30, [20], [40]], [70, [60], [80]]]), T = g.T, byVal = new Map(T.val.map((v, i) => [v, i]));
+      g.hide = T.val.map((_, i) => i); T.edges.forEach((_, k) => (g.em[k] = 'hid'));
+      yield g.snap(`Insert ${keys.join(', ')} into a BST: smaller keys go left, larger go right.`, 'Every key in a left subtree < node < every key in the right subtree');
+      for (const k of keys) {
+        let cur = 0; const id = byVal.get(k), walk = [];
+        if (id) { while (cur !== id) { walk.push(T.val[cur]); cur = k < T.val[cur] ? T.left[cur] : T.right[cur]; } }
+        g.hide = g.hide.filter((x) => x !== id); clr(g.nm); g.nm[id] = 'cur';
+        if (T.par[id] >= 0) g.em[g.E(T.par[id], id)] = '';
+        yield g.snap(id ? `${k}: ${walk.map((w) => `${k < w ? '<' : '>'} ${w} go ${k < w ? 'left' : 'right'}`).join(', ')}. Attach it there.` : `${k} becomes the root.`);
+      }
+      clr(g.nm);
+      const q = 65; let cur = 0, floor = null, ceil = null; const path = [];
+      while (cur >= 0) { path.push(cur); if (T.val[cur] <= q) { floor = T.val[cur]; cur = T.right[cur]; } else { ceil = T.val[cur]; cur = T.left[cur]; } }
+      path.forEach((i) => (g.nm[i] = 'path'));
+      yield g.snap(`Search for ${q}: walk ${path.map((i) => T.val[i]).join(' → ')}. On the way, the last key ≤ ${q} is the floor (${floor}) and the last key ≥ ${q} is the ceiling (${ceil}).`, 'O(height): log n if balanced, n if not');
+    },
+    *bstDelete() {
+      const g = treeRec([50, [30, [20], [40, [35]]], [70, [60], [80]]]), T = g.T, by = new Map(T.val.map((v, i) => [v, i]));
+      yield g.snap('Delete from a BST. Three cases: a leaf (just remove it), one child (lift the child up), two children (copy in the successor, then delete the successor).');
+      const n20 = by.get(20); g.nm[n20] = 'bad';
+      yield g.snap('Delete 20: a leaf. Remove it.');
+      g.hide = [n20]; delete g.nm[n20];
+      const n30 = by.get(30), n35 = by.get(35), n40 = by.get(40);
+      g.nm[n30] = 'cur'; g.nm[n40] = 'path'; g.nm[n35] = 'src';
+      yield g.snap('Delete 30: with 20 gone it has one child, 40. Lift 40 (with its subtree) into 30\'s place.', 'The subtree keeps its shape');
+      g.hide = [n20, n30]; clr(g.nm);
+      g.edges = T.edges.filter(([a, b]) => b !== n20 && b !== n30 && a !== n30).concat([[0, n40]]);
+      clr(g.em);
+      yield g.snap('30 is gone; 50 now points to 40.');
+      const n50 = 0; g.nm[n50] = 'cur'; g.nm[by.get(60)] = 'src';
+      yield g.snap('Delete 50 (the root, two children). Its successor is the smallest key on the right: go right once, then left all the way: 60.');
+      g.nodes = T.nodes.map((nd) => nd.slice()); g.nodes[0][0] = '60';
+      g.hide = [n20, n30, by.get(60)]; g.edges = g.edges.filter(([, b]) => b !== by.get(60)); clr(g.nm); g.nm[0] = 'done';
+      yield g.snap('Copy 60 into the root and delete the old 60 (it had no left child, so it is an easy case). Still a valid BST.', 'Delete is O(height)');
+    },
+    *validateBst() {
+      const g = treeRec([5, [1], [4, [3], [6]]]), T = g.T;
+      let fail = null;
+      yield g.snap('Validate a BST: pass each node an allowed range. Going left, the upper bound becomes the parent; going right, the lower bound becomes the parent.', 'Checking only parent vs child is not enough');
+      function* go(i, lo, hi) {
+        if (i < 0 || fail != null) return;
+        const v = T.val[i], ok = v > lo && v < hi;
+        g.lab[i] = `(${lo === -Infinity ? '−∞' : lo}, ${hi === Infinity ? '∞' : hi})`; g.nm[i] = ok ? 'done' : 'bad';
+        yield g.snap(ok ? `${v} fits in ${g.lab[i]}.` : `${v} must be in ${g.lab[i]} but it is not. Invalid BST!`);
+        if (!ok) { fail = v; return; }
+        yield* go(T.left[i], lo, v); yield* go(T.right[i], v, hi);
+      }
+      yield* go(0, -Infinity, Infinity);
+      yield g.snap(fail == null ? 'Every node fits: valid.' : `Not a valid BST: ${fail} is on the right of 5, so it must be bigger than 5.`, 'Alternative: an inorder walk must be strictly increasing');
+    },
+    *kthSmallest() {
+      const g = treeRec([50, [30, [20], [40]], [70, [60], [80]]]), T = g.T, k = 3, out = [];
+      let ans = null;
+      g.ds = [{ t: 'inorder so far', v: [] }];
+      yield g.snap(`Kth smallest (k = ${k}): inorder of a BST visits keys in sorted order. Count as you go and stop at the ${k}rd.`, 'O(h + k)');
+      function* go(i) {
+        if (i < 0 || ans != null) return;
+        g.nm[i] = 'path';
+        yield* go(T.left[i]); if (ans != null) return;
+        out.push(T.val[i]); g.nm[i] = out.length === k ? 'cur' : 'done'; g.ds = [{ t: 'inorder so far', v: out }];
+        if (out.length === k) { ans = T.val[i]; yield g.snap(`${T.val[i]} is visit #${k}: the answer.`); return; }
+        yield g.snap(`Visit ${T.val[i]} (#${out.length}).`);
+        yield* go(T.right[i]);
+      }
+      yield* go(0);
+    },
+    *lcaBst() {
+      const g = treeRec([6, [2, [0], [4, [3], [5]]], [8, [7], [9]]]), T = g.T;
+      for (const [p, q] of [[3, 5], [2, 9]]) {
+        clr(g.nm); clr(g.lab);
+        let cur = 0;
+        T.val.forEach((v, i) => { if (v === p || v === q) g.nm[i] = 'path'; });
+        yield g.snap(`LCA of ${p} and ${q} in a BST: walk from the root. Both smaller → go left; both bigger → go right; otherwise they split here.`);
+        for (;;) {
+          const v = T.val[cur]; g.nm[cur] = 'cur';
+          if (p < v && q < v) { yield g.snap(`${p} and ${q} are both < ${v}: go left.`); g.nm[cur] = ''; cur = T.left[cur]; }
+          else if (p > v && q > v) { yield g.snap(`${p} and ${q} are both > ${v}: go right.`); g.nm[cur] = ''; cur = T.right[cur]; }
+          else { g.nm[cur] = 'done'; yield g.snap(`${p} and ${q} are on different sides of ${v} (or one of them is ${v}). LCA(${p}, ${q}) = ${v}.`, 'O(height)'); break; }
+        }
+      }
+    },
+    *lcaTree() {
+      const g = treeRec([3, [5, [6], [2, [7], [4]]], [1, [0], [8]]]), T = g.T, p = 6, q = 4;
+      T.val.forEach((v, i) => { if (v === p || v === q) g.nm[i] = 'path'; });
+      yield g.snap(`LCA in any binary tree (no ordering). Each call answers: does my subtree contain ${p} or ${q}? The first node where both sides say yes is the LCA.`, 'Post-order, O(n)');
+      let ans = -1;
+      function* go(i) {
+        if (i < 0) return null;
+        const l = yield* go(T.left[i]), r = yield* go(T.right[i]);
+        let res;
+        if (T.val[i] === p || T.val[i] === q) res = T.val[i];
+        else if (l != null && r != null) { res = T.val[i]; if (ans < 0) ans = i; }
+        else res = l ?? r;
+        g.lab[i] = res == null ? 'null' : `→ ${res}`;
+        if (ans === i) { g.nm[i] = 'done'; yield g.snap(`${T.val[i]}: left found ${l}, right found ${r}. Both sides: ${T.val[i]} is the LCA.`); }
+        else if (res != null && g.nm[i] !== 'path') { g.nm[i] = 'q'; yield g.snap(`${T.val[i]} passes up ${res}.`); }
+        else if (res != null) yield g.snap(`${T.val[i]} is one of the targets: return itself.`);
+        return res;
+      }
+      yield* go(0);
+      yield g.snap(`LCA(${p}, ${q}) = ${T.val[ans]}.`);
+    },
+    *serialize() {
+      const g = treeRec([1, [2], [3, [4], [5]]]), T = g.T, out = [];
+      yield g.snap('Serialize: preorder, writing # for every missing child. The # markers are what make the shape unique.');
+      function* ser(i) {
+        if (i < 0) { out.push('#'); g.ds = [{ t: 'string', v: out }]; yield g.snap('Empty child: write #.'); return; }
+        out.push(T.val[i]); g.nm[i] = 'cur'; g.ds = [{ t: 'string', v: out }];
+        yield g.snap(`Write ${T.val[i]}.`);
+        g.nm[i] = 'done';
+        yield* ser(T.left[i]); yield* ser(T.right[i]);
+      }
+      yield* ser(0);
+      clr(g.nm); g.hide = T.val.map((_, i) => i); T.edges.forEach((_, k) => (g.em[k] = 'hid'));
+      let p = 0;
+      yield g.snap(`"${out.join(',')}". Deserialize: read the tokens in the same order and rebuild.`);
+      function* des(parent) {
+        const t = out[p++]; g.ds = [{ t: 'reading', v: out, hi: [p - 1] }];
+        if (t === '#') { yield g.snap('#: no node here, return null.'); return -1; }
+        const id = T.val.indexOf(t); g.hide = g.hide.filter((x) => x !== id); g.nm[id] = 'cur';
+        if (parent >= 0) g.em[g.E(parent, id)] = 'tree';
+        yield g.snap(`${t}: make the node, then build its left and right from the next tokens.`);
+        g.nm[id] = 'done';
+        yield* des(id); yield* des(id);
+        return id;
+      }
+      yield* des(-1);
+      yield g.snap('Same tree back. Both directions are O(n).');
+    },
+    *parentMap() {
+      const g = treeRec([3, [5, [6], [2, [7], [4]]], [1, [0], [8]]]), T = g.T, target = 1, K = 2;
+      yield g.snap(`All nodes at distance ${K} from node ${T.val[target]}. A tree only points down, so first record every node's parent. Then BFS from the target in all three directions.`, 'Turns the tree into an undirected graph');
+      T.val.forEach((_, i) => { if (T.par[i] >= 0) g.lab[i] = `parent ${T.val[T.par[i]]}`; });
+      yield g.snap('Step 1: one DFS fills the parent map.');
+      clr(g.lab);
+      const dist = new Map([[target, 0]]); let frontier = [target]; g.nm[target] = 'cur'; g.lab[target] = 'd=0';
+      yield g.snap(`Step 2: BFS from ${T.val[target]}. Neighbours = left, right AND parent.`);
+      for (let d = 1; d <= K; d++) {
+        const next = [];
+        for (const u of frontier) for (const v of [T.left[u], T.right[u], T.par[u]]) {
+          if (v < 0 || dist.has(v)) continue;
+          dist.set(v, d); next.push(v); g.nm[v] = d === K ? 'done' : 'q'; g.lab[v] = 'd=' + d;
+          g.em[g.E(u, v)] = 'tree';
+        }
+        frontier = next;
+        yield g.snap(`Distance ${d}: ${next.map((i) => T.val[i]).join(', ')}.`);
+      }
+      yield g.snap(`Answer: ${frontier.map((i) => T.val[i]).join(', ')}.`, 'Burning tree, infection spread: same trick');
+    },
+
+    /* ----- heaps ----- */
+    *heapPQ() {
+      const g = dpRec(), h = [];
+      const push = (x) => { h.push(x); let i = h.length - 1; while (i && h[(i - 1) >> 1] > h[i]) { [h[i], h[(i - 1) >> 1]] = [h[(i - 1) >> 1], h[i]]; i = (i - 1) >> 1; } };
+      const pop = () => { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && h[l] < h[m]) m = l; if (r < h.length && h[r] < h[m]) m = r; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return top; };
+      const out = [];
+      const draw = (hi = {}) => { g.top = [strip('min-heap array', h.length ? h : ['—'], hi), strip('popped', out)]; g.tables = []; };
+      draw();
+      yield g.snap('A priority queue always hands you the smallest item next. A min-heap does it: peek O(1), push and pop O(log n).', 'Java: PriorityQueue · Python: heapq');
+      for (const x of [5, 3, 8, 1, 9, 2]) { push(x); draw({ 0: 'path' }); yield g.snap(`push(${x}). The smallest, ${h[0]}, is always at index 0.`); }
+      for (let k = 0; k < 4; k++) { const x = pop(); out.push(x); draw({ 0: 'path' }); yield g.snap(`pop() → ${x}. The next smallest moves to the front.`); }
+      yield g.snap(`Popped in order: ${out.join(', ')}. Pushing n items and popping them all is heap sort: O(n log n).`, 'The "How a heap works" topic shows the sift up / sift down inside');
+    },
+    *siftUp() {
+      const g = heapRec(8), a = [2, 5, 3, 9, 6, 4, 8];
+      yield g.frameH(a, 'Push 1 into this min-heap. Step 1: put it at the end of the array (the next free spot in the bottom row).', 'Parent of i is (i − 1) / 2');
+      a.push(1); let i = a.length - 1;
+      yield g.frameH(a, '1 is at the end. It may be smaller than its parent: sift it up.', '', { [i]: 'cur' });
+      while (i && a[(i - 1) >> 1] > a[i]) {
+        const p = (i - 1) >> 1;
+        yield g.frameH(a, `${a[i]} < parent ${a[p]}: swap.`, '', { [i]: 'cur', [p]: 'src' }, { [g.edgeTo(i)]: 'cmp' });
+        [a[i], a[p]] = [a[p], a[i]]; i = p;
+      }
+      yield g.frameH(a, i ? `${a[i]} ≥ its parent: stop.` : `${a[i]} reached the root: stop.`, 'At most one swap per level: O(log n)', { [i]: 'done' });
+    },
+    *siftDown() {
+      const g = heapRec(8), a = [1, 2, 3, 5, 6, 4, 8, 9];
+      yield g.frameH(a, 'Pop the min (1). Step 1: move the LAST element to the root, then shrink the array.', 'Children of i are 2i + 1 and 2i + 2', { 0: 'bad' });
+      a[0] = a.pop(); let i = 0;
+      yield g.frameH(a, `${a[0]} sits at the root and is too big. Sift it down: swap with the SMALLER child.`, '', { 0: 'cur' });
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < a.length && a[l] < a[m]) m = l; if (r < a.length && a[r] < a[m]) m = r;
+        if (m === i) break;
+        yield g.frameH(a, `Children ${a[l] ?? '—'} and ${a[r] ?? '—'}: smaller is ${a[m]} < ${a[i]}, swap.`, '', { [i]: 'cur', [m]: 'src' }, { [g.edgeTo(m)]: 'cmp' });
+        [a[i], a[m]] = [a[m], a[i]]; i = m;
+      }
+      yield g.frameH(a, `${a[i]} ${2 * i + 1 < a.length ? 'is ≤ its children' : 'has no children left'}: stop. The new min ${a[0]} is at the root.`, 'O(log n)', { [i]: 'done', 0: i ? 'path' : 'done' });
+    },
+    *buildHeap() {
+      const g = heapRec(8), a = [9, 5, 8, 2, 6, 3, 1, 4];
+      yield g.frameH(a, 'Build a heap from an unsorted array in O(n): sift DOWN every non-leaf, starting from the last one and moving back to the root.', 'Leaves (the second half) are already valid heaps');
+      for (let s = (a.length >> 1) - 1; s >= 0; s--) {
+        let i = s;
+        yield g.frameH(a, `Fix the subtree under index ${s} (${a[s]}).`, '', { [s]: 'cur' });
+        for (;;) {
+          const l = 2 * i + 1, r = l + 1; let m = i;
+          if (l < a.length && a[l] < a[m]) m = l; if (r < a.length && a[r] < a[m]) m = r;
+          if (m === i) break;
+          [a[i], a[m]] = [a[m], a[i]];
+          yield g.frameH(a, `Swap ${a[m]} down with ${a[i]}.`, '', { [m]: 'cur', [i]: 'src' }, { [g.edgeTo(m)]: 'cmp' });
+          i = m;
+        }
+      }
+      yield g.frameH(a, `Done: a valid min-heap. Most nodes are near the bottom and move very little, so the total is O(n), not O(n log n).`, '', { 0: 'done' });
+    },
+    *topK() {
+      const a = [1, 1, 1, 2, 2, 3, 4, 4, 4, 4], k = 2, g = dpRec(), cnt = new Map();
+      a.forEach((x) => cnt.set(x, (cnt.get(x) || 0) + 1));
+      const h = [];
+      const draw = (c = {}) => { g.top = [strip('nums', a)]; g.tables = []; g.ds = [{ t: 'counts', v: [...cnt].map(([x, c2]) => `${x}×${c2}`) }, { t: `min-heap of size ${k} (count, num)`, v: [...h].sort((x, y) => x[0] - y[0]).map(([c2, x]) => `${c2},${x}`) }]; };
+      draw();
+      yield g.snap(`Top ${k} most frequent. Count with a map, then keep a MIN-heap of only ${k} entries. Anything weaker than the heap's smallest gets pushed out.`, 'O(n log k) instead of sorting everything');
+      for (const [x, c] of cnt) {
+        h.push([c, x]); h.sort((p, q) => p[0] - q[0]); draw();
+        yield g.snap(`Push (${c}, ${x}).`);
+        if (h.length > k) { const [c2, y] = h.shift(); draw(); yield g.snap(`Heap has ${k + 1}: pop the smallest, (${c2}, ${y}). It cannot be in the top ${k}.`); }
+      }
+      yield g.snap(`Top ${k}: ${h.sort((p, q) => q[0] - p[0]).map(([, x]) => x).join(', ')}.`, 'Kth largest element, k closest points: same shape');
+    },
+    *kWay() {
+      const L = [[2, 6, 8], [3, 6, 7], [1, 3, 4]], g = dpRec(), idx = [0, 0, 0], out = [], K = 5;
+      let h = L.map((l, i) => [l[0], i]);
+      const draw = () => { g.top = L.map((l, i) => strip(`list ${i}`, l, Object.fromEntries(l.map((_, j) => [j, j < idx[i] ? 'dim' : j === idx[i] ? 'cur' : ''])))).concat([strip('merged', out)]); g.tables = []; g.ds = [{ t: 'min-heap (value, list)', v: [...h].sort((a, b) => a[0] - b[0]).map(([v, i]) => `${v}, L${i}`) }]; };
+      draw();
+      yield g.snap('K-way merge: put the first element of each list in a min-heap. Pop the smallest, then push the next element from the SAME list.', 'Heap never holds more than k items: O(N log k)');
+      while (h.length && out.length < K) {
+        h.sort((a, b) => a[0] - b[0]); const [v, i] = h.shift(); out.push(v); idx[i]++;
+        if (idx[i] < L[i].length) h.push([L[i][idx[i]], i]);
+        draw();
+        yield g.snap(`Pop ${v} from list ${i}${idx[i] < L[i].length ? `, push its next value ${L[i][idx[i]]}` : ', that list is empty'}.`, `${out.length} out`);
+      }
+      yield g.snap(`The ${K}th smallest overall is ${out[K - 1]}.`, 'Merge k Sorted Lists, smallest range covering k lists');
+    },
+    *twoHeaps() {
+      const g = dpRec(), lo = [], hi = [], med = [];
+      const draw = () => { g.top = [strip('small half (max-heap)', lo.length ? [...lo].sort((a, b) => b - a) : ['—'], lo.length ? { 0: 'cur' } : {}), strip('large half (min-heap)', hi.length ? [...hi].sort((a, b) => a - b) : ['—'], hi.length ? { 0: 'cur' } : {}), strip('medians', med)]; g.tables = []; };
+      draw();
+      yield g.snap('Running median: the smaller half lives in a max-heap, the larger half in a min-heap. Keep their sizes equal (or the small side one bigger). The median sits at the tops.', 'add O(log n), median O(1)');
+      for (const x of [5, 15, 1, 3, 8]) {
+        lo.push(x); hi.push(Math.max(...lo)); lo.splice(lo.indexOf(Math.max(...lo)), 1);
+        if (hi.length > lo.length) { const m = Math.min(...hi); hi.splice(hi.indexOf(m), 1); lo.push(m); }
+        const m = lo.length > hi.length ? Math.max(...lo) : (Math.max(...lo) + Math.min(...hi)) / 2;
+        med.push(Number.isInteger(m) ? m : m.toFixed(1)); draw();
+        yield g.snap(`Add ${x}: push to the small side, move its max across, rebalance. Tops ${Math.max(...lo)}${hi.length ? ` and ${Math.min(...hi)}` : ''} → median ${med[med.length - 1]}.`);
+      }
+      yield g.snap(`Medians after each add: ${med.join(', ')}.`, 'Sliding window median adds lazy deletion');
+    },
+    *meetingRooms() {
+      const m = [[0, 30], [5, 10], [15, 20], [25, 35], [5, 12]].sort((a, b) => a[0] - b[0]), g = dpRec(), ends = [];
+      let rooms = 0;
+      const draw = (i) => { g.top = [strip('meetings (sorted by start)', m.map(([s, e]) => `${s}–${e}`), i == null ? {} : { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'min-heap of end times', v: [...ends].sort((a, b) => a - b) }, { t: 'rooms', v: [rooms] }]; };
+      draw();
+      yield g.snap('Meeting Rooms II: sort by start time. A min-heap holds the end time of every busy room, so the top is the room that frees up first.', 'O(n log n)');
+      for (let i = 0; i < m.length; i++) {
+        const [s, e] = m[i]; ends.sort((a, b) => a - b);
+        if (ends.length && ends[0] <= s) { const f = ends.shift(); ends.push(e); draw(i); yield g.snap(`${s}–${e}: the earliest room frees at ${f} ≤ ${s}. Reuse it (pop ${f}, push ${e}).`); }
+        else { ends.push(e); rooms++; draw(i); yield g.snap(`${s}–${e}: ${ends.length > 1 ? `the earliest room is busy until ${Math.min(...ends.slice(0, -1))}` : 'no rooms yet'}. Open a new room.`); }
+      }
+      yield g.snap(`${rooms} rooms needed.`, 'Task scheduler, CPU scheduling: same heap of "free at" times');
+    },
+    *ropes() {
+      const g = dpRec(); let h = [4, 3, 2, 6], cost = 0;
+      const draw = (c = {}) => { h.sort((a, b) => a - b); g.top = [strip('ropes (min-heap)', h, c)]; g.tables = []; g.ds = [{ t: 'total cost', v: [cost] }]; };
+      draw();
+      yield g.snap('Connect all ropes; joining two costs their total length. Greedy: always join the two SHORTEST ropes, since early joins get paid again later. A min-heap hands them over.', 'Huffman coding uses the same idea');
+      while (h.length > 1) {
+        draw({ 0: 'cur', 1: 'cur' });
+        const a = h.shift(), b = h.shift(); cost += a + b; h.push(a + b);
+        yield g.snap(`Pop ${a} and ${b}, join them for ${a + b}, push ${a + b} back. Total ${cost}.`);
+      }
+      draw({ 0: 'path' });
+      yield g.snap(`Minimum total cost: ${cost}. O(n log n).`, 'Heap + greedy: IPO, furthest building, course schedule III');
+    },
+  });
+
+  /* pre / in / post-order: the same walk, only where the node is "visited" moves */
+  function* traverse(kind) {
+    const g = treeRec([1, [2, [4], [5]], [3]]), T = g.T, out = [], stack = [];
+    const name = { pre: 'Preorder (node, left, right)', in: 'Inorder (left, node, right)', post: 'Postorder (left, right, node)' }[kind];
+    const P = () => (g.ds = [{ t: 'call stack', v: stack.map((i) => T.val[i]) }, { t: 'output', v: out }]);
+    P();
+    yield g.snap(`${name}. Every traversal walks the same path; the only difference is WHEN the node is written out.`, kind === 'in' ? 'On a BST, inorder gives sorted order' : kind === 'pre' ? 'Copying / serializing a tree' : 'Deleting a tree, evaluating expressions');
+    function* go(i) {
+      if (i < 0) return;
+      stack.push(i); g.nm[i] = 'path'; if (T.par[i] >= 0) g.em[g.E(T.par[i], i)] = 'cmp'; P();
+      const visit = function* () { out.push(T.val[i]); g.nm[i] = 'done'; P(); yield g.snap(`Write ${T.val[i]}.`); };
+      if (kind === 'pre') yield* visit(); else yield g.snap(`Enter ${T.val[i]}.`);
+      yield* go(T.left[i]);
+      if (kind === 'in') yield* visit();
+      yield* go(T.right[i]);
+      if (kind === 'post') yield* visit();
+      stack.pop(); P();
+    }
+    yield* go(0);
+    yield g.snap(`${name.split(' ')[0]}: ${out.join(', ')}.`, 'Iterative versions use an explicit stack');
+  }
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
     const { edges, directed, w, nodes, hide, tree } = f.graph, narrow = window.innerWidth < 640, R = tree && narrow ? 16 : 21;
@@ -3413,9 +3905,28 @@
     'min-stack': [['minStack', 'Min stack']],
     'largest-rectangle': [['histogram', 'Largest rectangle']],
     'stack-simulation': [['asteroids', 'Asteroid collision']],
+    'tree-basics': [['treeBasics', 'Terms + recursion']],
+    'tree-traversals': [['preorder', 'Preorder'], ['inorder', 'Inorder'], ['postorder', 'Postorder']],
+    'level-order': [['levelOrder', 'Level order']],
+    'tree-dfs-values': [['treeHeight', 'Height + balanced'], ['diameter', 'Diameter']],
+    'tree-paths': [['pathSum', 'Path sum']],
+    'tree-views': [['verticalOrder', 'Vertical order + views']],
+    'tree-construct': [['buildTree', 'Preorder + inorder']],
+    'bst-operations': [['bstInsert', 'Insert + search'], ['bstDelete', 'Delete']],
+    'validate-bst': [['validateBst', 'Validate'], ['kthSmallest', 'Kth smallest']],
+    lca: [['lcaBst', 'In a BST'], ['lcaTree', 'In any tree']],
+    'serialize-tree': [['serialize', 'Serialize + rebuild']],
+    'tree-parent-map': [['parentMap', 'Distance K']],
+    'heap-operations': [['heapPQ', 'Priority queue']],
+    'heap-internals': [['siftUp', 'Push (sift up)'], ['siftDown', 'Pop (sift down)'], ['buildHeap', 'Build heap']],
+    'top-k': [['topK', 'Top K frequent']],
+    'k-way-merge': [['kWay', 'Merge k lists']],
+    'two-heaps': [['twoHeaps', 'Running median']],
+    'heap-scheduling': [['meetingRooms', 'Meeting rooms']],
+    'heap-greedy': [['ropes', 'Connect ropes']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
-  const ARR2_VIZ = ['removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
+  const ARR2_VIZ = ['heapPQ', 'topK', 'kWay', 'twoHeaps', 'meetingRooms', 'ropes', 'removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
   const DP_VIZ = ['prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
   const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
   // the original bar-chart animations take a random array; everything else draws its own fixed example
