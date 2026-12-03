@@ -70,7 +70,8 @@
   .it input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--ok);cursor:pointer}
   .it .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .it .nm{font-size:15px;font-weight:500;cursor:pointer}
-  @media (max-width:900px){ .it .nm{display:block;padding:6px 0} .it input{width:22px;height:22px} .chips .ext{padding:8px 14px} }
+  @media (max-width:900px){ .it .nm{padding:6px 0} .it input{width:22px;height:22px} .chips .ext{padding:8px 14px} }
+  @media (max-width:600px){ .it .body{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:4px} .it .nm{flex:0 1 auto} .it .body > .chips{margin-left:auto} .it .body > :not(.nm):not(.chips){flex-basis:100%} }
   .it .star{color:#d9a441;margin-left:4px}
   .it .lock{font-size:12px;color:var(--muted);margin-left:6px;font-weight:400}
   .it .hint{font-size:13.5px;color:var(--muted);line-height:1.5}

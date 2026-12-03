@@ -476,3 +476,25 @@ body.shell > header { view-transition-name: ytb-side; }
   .crumb a{display:inline-block;padding:10px 0}
   button.link{padding:10px 6px}
 }
+
+/* ---------- Phones: spacing and type fixes shared by every page ---------- */
+@media (max-width:600px){
+  /* topic pages (DSA, LLD, HLD): the topic is the page, not a card inside a card, so text gets the full width */
+  body .panel.view{padding:2px 0 0;border:0;background:none;box-shadow:none;border-radius:0}
+  /* complexity tiles three across instead of 4 + 2 */
+  body .cx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  body .cx div{min-width:0}
+  /* "Use it when" label above its text, not squeezed beside it */
+  body .when{flex-direction:column;gap:4px}
+  /* practice questions: underline hugs the text */
+  body .lc li a{border-bottom:0;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+  /* "Inside this topic" chips: label on its own line, chips two to a row */
+  body .pv-inside{font-size:12.5px;gap:6px} body .pv-inside b{flex-basis:100%}
+  /* payment box: "for 1 year · Year-end sale" on its own line under the price */
+  body .pw .pw-price small{display:block;margin-top:2px}
+  /* roadmap boxes: break long words with a hyphen, never mid-word ("Backtrackin g") */
+  body .rm-n b{overflow-wrap:normal;word-break:normal;-webkit-hyphens:auto;hyphens:auto}
+  /* footer links big enough to tap */
+  footer{font-size:13.5px;line-height:2}
+  footer a{display:inline-block;padding:4px 2px}
+}

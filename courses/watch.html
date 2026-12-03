@@ -279,7 +279,7 @@
 
   /* ---------- Paid access: first module free, the rest unlocks with the site-wide pass ---------- */
   const A = course.access || null, hasLocked = lessons.some((l) => l.locked);
-  const price = A ? `₹${A.price}` : YTB.priceText();
+  const price = YTB.nowPrice(); // the sale price while a sale runs
   const until = (t) => new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   function drawAccess() {
     const el = $('acc'); if (!el || !A) return;
