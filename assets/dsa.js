@@ -3625,6 +3625,383 @@
     yield g.snap(`${name.split(' ')[0]}: ${out.join(', ')}.`, 'Iterative versions use an explicit stack');
   }
 
+  /* ---------------- recursion & backtracking, greedy, strings ---------------- */
+  // lay out any rooted tree (kids[i] = child ids) by leaf order (x) and depth (y)
+  function layoutNary(labels, kids, root = 0) {
+    const depth = [], xs = []; let leaf = 0;
+    (function go(i, d) { depth[i] = d; kids[i].forEach((c) => go(c, d + 1)); xs[i] = kids[i].length ? (xs[kids[i][0]] + xs[kids[i][kids[i].length - 1]]) / 2 : leaf++; })(root, 0);
+    const maxD = Math.max(...depth);
+    const nodes = labels.map((l, i) => [String(l), 60 + (xs[i] / Math.max(1, leaf - 1)) * 525, 40 + (maxD ? depth[i] / maxD : 0) * 230]);
+    const edges = []; kids.forEach((cs, i) => cs.forEach((c) => edges.push([i, c])));
+    return { nodes, edges };
+  }
+  /* a choice tree that appears node by node as the recursion reaches it */
+  function* growTree(T, intro, introInfo, visitMsg, leafMsg, done) {
+    const { nodes, edges } = layoutNary(T.label, T.kids);
+    const g = rec(edges, false, null, { nodes, tree: true }), out = [];
+    g.hide = nodes.map((_, i) => i); edges.forEach((_, k) => (g.em[k] = 'hid'));
+    const path = [];
+    g.ds = [{ t: 'found', v: [] }];
+    yield g.snap(intro, introInfo);
+    function* go(i) {
+      g.hide = g.hide.filter((x) => x !== i); path.push(i);
+      const k = edges.findIndex(([, b]) => b === i); if (k >= 0) g.em[k] = 'cmp';
+      path.forEach((p) => (g.nm[p] = 'path')); g.nm[i] = 'cur';
+      if (!T.kids[i].length) {
+        if (T.ok[i]) { out.push(T.res[i]); g.nm[i] = 'done'; } else g.nm[i] = T.pruned[i] ? 'bad' : 'q';
+        g.ds = [{ t: 'found', v: out }];
+        yield g.snap(leafMsg(i));
+      } else {
+        yield g.snap(visitMsg(i));
+        for (const c of T.kids[i]) { yield* go(c); }
+        g.nm[i] = 'q';
+      }
+      path.pop(); if (k >= 0 && g.em[k] === 'cmp') g.em[k] = '';
+    }
+    yield* go(0);
+    yield g.snap(done(out), '');
+  }
+
+  Object.assign(V, {
+    /* ----- recursion & backtracking ----- */
+    *recDigits() {
+      const g = dpRec(), st = [];
+      const draw = (c = {}) => { g.top = [strip('call stack (bottom → top)', st.length ? st.map((f) => f.s) : ['—'], c)]; g.tables = []; };
+      draw();
+      yield g.snap('sumDigits(n) = last digit + sumDigits(n without its last digit). Base case: a single digit is its own sum. Trust the smaller call.', 'Every call waits on the stack until the smaller one returns');
+      let n = 98765;
+      while (n >= 10) { st.push({ n, s: `sum(${n})` }); draw({ [st.length - 1]: 'cur' }); yield g.snap(`sum(${n}) = ${n % 10} + sum(${Math.floor(n / 10)}). Call deeper.`); n = Math.floor(n / 10); }
+      st.push({ n, s: `sum(${n})` }); draw({ [st.length - 1]: 'path' });
+      yield g.snap(`sum(${n}) is a base case: return ${n}.`);
+      let ret = n; st.pop();
+      while (st.length) { const f = st.pop(); ret += f.n % 10; st.push({ n: f.n, s: `sum(${f.n}) = ${ret}` }); draw({ [st.length - 1]: 'path' }); yield g.snap(`Back in sum(${f.n}): ${f.n % 10} + returned value = ${ret}. Return it.`); st.pop(); }
+      draw();
+      yield g.snap(`sum(98765) = ${ret}. Depth = number of digits, so O(log n) time and stack space.`, 'Every recursion needs: a base case, and a smaller call that moves toward it');
+    },
+    *subsetsTree() {
+      const a = [1, 2, 3], T = { label: [], kids: [], ok: [], res: [], pruned: [] };
+      (function build(i, cur) { const id = T.label.length; T.label.push(i === 0 ? '{}' : '{' + cur.join(',') + '}'); T.kids.push([]); T.ok.push(i === a.length); T.res.push('{' + cur.join(',') + '}'); T.pruned.push(false); if (i < a.length) { T.kids[id].push(build(i + 1, [...cur, a[i]])); T.kids[id].push(build(i + 1, cur)); } return id; })(0, []);
+      yield* growTree(T, 'Subsets of {1, 2, 3}: at each level decide one element, pick it (left) or skip it (right). Each leaf is one subset.', '2 choices × 3 elements = 2³ = 8 leaves',
+        (i) => `At ${T.label[i]}: next, pick or skip the next element.`,
+        (i) => `Leaf: ${T.res[i]} is a subset.`,
+        (out) => `All ${out.length} subsets. O(2ⁿ · n). With duplicates in the input, sort and skip equal neighbours when skipping.`);
+    },
+    *permTree() {
+      const s = 'abc', T = { label: [], kids: [], ok: [], res: [], pruned: [] };
+      (function build(cur, used) { const id = T.label.length; T.label.push(cur || '""'); T.kids.push([]); T.ok.push(cur.length === s.length); T.res.push(cur); T.pruned.push(false); for (let i = 0; i < s.length; i++) if (!used[i]) { used[i] = true; T.kids[id].push(build(cur + s[i], used)); used[i] = false; } return id; })('', []);
+      yield* growTree(T, 'Permutations of "abc": fill one position at a time with any letter not used yet, recurse, then un-use it on the way back.', '3 × 2 × 1 = 6 leaves: O(n · n!)',
+        (i) => `"${T.label[i] === '""' ? '' : T.label[i]}": try every unused letter next.`,
+        (i) => `Leaf: "${T.res[i]}" uses every letter.`,
+        (out) => `All ${out.length} permutations: ${out.join(', ')}.`);
+    },
+    *combSum() {
+      const c = [2, 3, 5], target = 8, g = dpRec(), path = [], found = [];
+      const draw = (hi = {}) => { g.top = [strip('candidates', c, hi), strip('current pick', path.length ? path : ['—'])]; g.tables = []; g.ds = [{ t: 'remaining', v: [target - path.reduce((a, b) => a + b, 0)] }, { t: 'found', v: found.map((f) => `[${f.join(',')}]`) }]; };
+      draw();
+      yield g.snap(`Combination Sum: pick from {${c.join(', ')}} (reuse allowed) to make ${target}. Only pick at index ≥ the last pick, so [2,3,3] and [3,2,3] are not both counted.`, 'Recurse with i to allow reuse, i + 1 to forbid it');
+      function* go(start, rem) {
+        if (rem === 0) { found.push([...path]); draw(); yield g.snap(`Remaining 0: [${path.join(', ')}] works!`); return; }
+        for (let i = start; i < c.length; i++) {
+          if (c[i] > rem) { draw({ [i]: 'bad' }); yield g.snap(`${c[i]} > remaining ${rem}: prune. Bigger candidates are worse, so stop this loop.`); break; }
+          path.push(c[i]); draw({ [i]: 'cur' });
+          yield g.snap(`Pick ${c[i]}: remaining ${rem - c[i]}.`);
+          yield* go(i, rem - c[i]);
+          path.pop(); draw();
+        }
+      }
+      yield* go(0, target);
+      yield g.snap(`Combinations: ${found.map((f) => `[${f.join(', ')}]`).join(' ')}.`, 'Sorting the candidates is what makes the early break safe');
+    },
+    *nQueens() {
+      const n = 4, g = gridRec(Array.from({ length: n }, () => Array(n).fill('·').join(' ')), (x) => (x === 'Q' ? 'land' : 'open')), cols = [];
+      const attacked = (r, c) => cols.some((cc, rr) => cc === c || Math.abs(cc - c) === r - rr);
+      const paint = (r, c, bad) => {
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.st[i][j] = ''; g.v[i][j] = cols[i] === j ? 'Q' : '·'; }
+        cols.forEach((cc, rr) => (g.st[rr][cc] = 'done'));
+        if (r != null) g.st[r][c] = bad ? 'bad' : 'cur';
+        g.ds = [{ t: 'queen column per row', v: cols }];
+      };
+      paint();
+      yield g.snap('N-Queens (n = 4): place one queen per row so none share a column or diagonal. Try each column; if a row has no safe column, undo the previous queen.', 'Backtracking: give up on a path as soon as it breaks a rule');
+      let sol = null;
+      function* place(r) {
+        if (r === n) { sol = [...cols]; paint(); yield g.snap(`All ${n} queens placed: a solution! Columns ${cols.join(', ')}.`); return true; }
+        for (let c = 0; c < n; c++) {
+          if (attacked(r, c)) { paint(r, c, true); yield g.snap(`Row ${r}, column ${c}: attacked by an earlier queen. Skip.`); continue; }
+          cols.push(c); paint(r, c); yield g.snap(`Row ${r}, column ${c} is safe: place a queen and go to row ${r + 1}.`);
+          if (yield* place(r + 1)) return true;
+          cols.pop(); paint(); yield g.snap(`Row ${r + 1} had no safe column. Backtrack: remove the queen from row ${r}, column ${c}.`);
+        }
+        return false;
+      }
+      yield* place(0);
+      yield g.snap(`Done. Sets for used columns and both diagonals (r − c and r + c) make each check O(1).`, 'Word Search and Sudoku use the same try / recurse / undo');
+    },
+    *genParens() {
+      const n = 3, g = dpRec(), out = [];
+      let cur = '';
+      const draw = (open, close) => { g.top = [strip('building', cur ? [...cur] : ['—'])]; g.tables = []; g.ds = [{ t: 'open / close used', v: [`${open} / ${close}`] }, { t: 'found', v: out }]; };
+      draw(0, 0);
+      yield g.snap(`Generate every valid set of ${n} bracket pairs. Add "(" while some are left; add ")" only if it would close an open one. Invalid strings are never built.`, 'Counting what is left prunes early');
+      function* go(open, close) {
+        if (cur.length === 2 * n) { out.push(cur); draw(open, close); yield g.snap(`"${cur}" is complete.`); return; }
+        if (open < n) { cur += '('; draw(open + 1, close); yield g.snap(`Add "(" (${open + 1} of ${n} opened).`); yield* go(open + 1, close); cur = cur.slice(0, -1); }
+        if (close < open) { cur += ')'; draw(open, close + 1); yield g.snap(`Add ")": there is an open one to close.`); yield* go(open, close + 1); cur = cur.slice(0, -1); }
+      }
+      yield* go(0, 0);
+      yield g.snap(`${out.length} strings (the Catalan number for n = ${n}).`);
+    },
+
+    /* ----- greedy ----- */
+    *greedyCoins() {
+      const g = dpRec();
+      for (const [coins, amt, best] of [[[25, 10, 5, 1], 30, '25 + 5'], [[4, 3, 1], 6, '3 + 3']]) {
+        let rem = amt; const used = [];
+        g.top = [strip('coins (largest first)', coins)]; g.tables = []; g.ds = [{ t: 'greedy takes', v: [] }];
+        yield g.snap(`Make ${amt} with coins {${coins.join(', ')}}, always taking the largest coin that fits.`);
+        while (rem) { const c = coins.find((x) => x <= rem); used.push(c); rem -= c; g.top = [strip('coins (largest first)', coins, { [coins.indexOf(c)]: 'cur' })]; g.ds = [{ t: 'greedy takes', v: used }]; yield g.snap(`Take ${c}, ${rem} left.`); }
+        const ok = used.length === best.split('+').length;
+        yield g.snap(ok ? `Greedy used ${used.length} coins, which is optimal for these coins.` : `Greedy used ${used.length} coins, but ${best} needs only 2. Greedy FAILS here: this needs DP.`, ok ? 'Real-currency coin systems are designed so greedy works' : 'One counter-example is enough to reject a greedy idea');
+      }
+    },
+    *jumpGame() {
+      const a = [2, 3, 1, 1, 4], g = dpRec();
+      let far = 0;
+      const draw = (i) => { g.top = [strip('max jump', a, { ...span(a.length, 0, Math.min(far, a.length - 1), 'lft'), ...(i != null ? { [i]: 'cur' } : {}) }, i != null ? { [i]: 'i' } : {})]; g.tables = []; g.ds = [{ t: 'farthest reachable', v: [far] }]; };
+      draw();
+      yield g.snap('Jump Game: can you reach the last index? Walk left to right and keep the farthest index reachable so far. If you ever stand beyond it, you are stuck.', 'O(n), no DP needed');
+      for (let i = 0; i < a.length; i++) {
+        if (i > far) { draw(i); yield g.snap(`Index ${i} is beyond the farthest reachable (${far}): stuck. Answer: false.`); return; }
+        far = Math.max(far, i + a[i]); draw(i);
+        yield g.snap(`From ${i} you can reach ${i + a[i]}. Farthest = ${far}.${far >= a.length - 1 ? ' That covers the last index!' : ''}`);
+        if (far >= a.length - 1) break;
+      }
+      yield g.snap('Answer: true.', 'Jump Game II (fewest jumps) is BFS by levels on the same idea');
+    },
+    *gasStation() {
+      const gas = [1, 2, 3, 4, 5], cost = [3, 4, 5, 1, 2], g = dpRec();
+      let tank = 0, total = 0, start = 0;
+      const draw = (i) => { g.tables = [{ title: '', head: ['station', ...gas.map((_, k) => k)], rows: [['gas', ...gas], ['cost', ...cost], ['gain', ...gas.map((x, k) => x - cost[k])]], c: i == null ? {} : { [`2,${i + 1}`]: 'cur', ...(start <= i ? Object.fromEntries(Array.from({ length: i - start + 1 }, (_, k) => [`2,${start + k + 1}`, k + start === i ? 'cur' : 'src'])) : {}) } }]; g.ds = [{ t: 'tank since start', v: [tank] }, { t: 'start candidate', v: [start] }, { t: 'total gain', v: [total] }]; };
+      draw();
+      yield g.snap('Gas Station: which start lets you drive the full circle? If the tank goes negative between start and i, no station in that stretch can be the start: jump the start to i + 1.', 'If total gain ≥ 0, the surviving start works');
+      for (let i = 0; i < gas.length; i++) {
+        const d = gas[i] - cost[i]; tank += d; total += d; draw(i);
+        if (tank < 0) { yield g.snap(`Station ${i}: gain ${d}, tank ${tank} < 0. Nothing from ${start} to ${i} works. Start over at ${i + 1}.`); start = i + 1; tank = 0; }
+        else yield g.snap(`Station ${i}: gain ${d}, tank ${tank}. Still fine.`);
+      }
+      draw();
+      yield g.snap(total >= 0 ? `Total gain ${total} ≥ 0, so start at station ${start}.` : 'Total gain is negative: impossible, -1.', 'One pass, O(n)');
+    },
+    *cookies() {
+      const kids = [1, 2, 3].sort((a, b) => a - b), cook = [3, 1].sort((a, b) => a - b), g = dpRec();
+      let i = 0, j = 0, fed = 0;
+      const draw = (c1 = {}, c2 = {}) => { g.top = [strip('greed (sorted)', kids, c1, ptrs([[i, 'i']])), strip('cookies (sorted)', cook, c2, ptrs([[j, 'j']]))]; g.tables = []; g.ds = [{ t: 'children fed', v: [fed] }]; };
+      draw();
+      yield g.snap('Assign Cookies: sort both. Give the smallest cookie that satisfies the least greedy child. Wasting a big cookie on an easy child can only hurt.', 'Sort, then two pointers');
+      while (i < kids.length && j < cook.length) {
+        if (cook[j] >= kids[i]) { fed++; draw({ [i]: 'path' }, { [j]: 'path' }); yield g.snap(`Cookie ${cook[j]} ≥ greed ${kids[i]}: child fed.`); i++; j++; }
+        else { draw({ [i]: 'cur' }, { [j]: 'bad' }); yield g.snap(`Cookie ${cook[j]} < greed ${kids[i]}: too small for anyone left. Throw it away.`); j++; }
+      }
+      draw();
+      yield g.snap(`${fed} children fed.`, 'Boats to Save People, Two City Scheduling: sort first');
+    },
+    *intervalSched() {
+      const iv = [[1, 2], [2, 3], [3, 4], [1, 3]].sort((a, b) => a[1] - b[1]), g = dpRec(), keep = [], drop = [];
+      const T = 4;
+      const draw = (cur) => {
+        const c = {};
+        iv.forEach((x, r) => { for (let t = x[0]; t < x[1]; t++) c[`${r},${t + 1}`] = keep.includes(r) ? 'path' : drop.includes(r) ? 'dim' : r === cur ? 'cur' : 'src'; });
+        g.tables = [{ title: 'sorted by END time', head: ['interval', ...Array.from({ length: T }, (_, t) => `${t}–${t + 1}`)], rows: iv.map((x) => [`[${x[0]},${x[1]}]`, ...Array(T).fill('')]), c }];
+        g.ds = [{ t: 'removed', v: [drop.length] }];
+      };
+      draw();
+      yield g.snap('Non-overlapping intervals: keep as many as possible. Sort by END time and always keep the one that finishes first; it leaves the most room for the rest.', 'Removed = total − kept');
+      let end = -Infinity;
+      for (let r = 0; r < iv.length; r++) {
+        const [s, e] = iv[r];
+        if (s >= end) { keep.push(r); end = e; draw(r); yield g.snap(`[${s},${e}] starts at ${s} ≥ last end: keep it. New end ${e}.`); }
+        else { drop.push(r); draw(r); yield g.snap(`[${s},${e}] starts before ${end}: it overlaps, remove it.`); }
+      }
+      yield g.snap(`Remove ${drop.length}.`, 'Same: minimum arrows to burst balloons, max meetings in one room');
+    },
+    *mergeIntervals() {
+      const iv = [[1, 3], [2, 4], [6, 8], [9, 10]], g = dpRec(), merged = [], DAY = 12;
+      const draw = (cur) => {
+        const c = {};
+        iv.forEach((x, r) => { for (let t = x[0]; t < x[1]; t++) c[`${r},${t + 1}`] = r === cur ? 'cur' : 'src'; });
+        merged.forEach(([s, e]) => { for (let t = s; t < e; t++) c[`${iv.length},${t + 1}`] = 'path'; });
+        g.tables = [{ title: '', head: ['', ...Array.from({ length: DAY }, (_, t) => t)], rows: [...iv.map((x) => [`[${x[0]},${x[1]}]`, ...Array(DAY).fill('')]), ['merged', ...Array(DAY).fill('')]], c }];
+        g.ds = [{ t: 'merged', v: merged.map(([s, e]) => `[${s},${e}]`) }];
+      };
+      draw();
+      yield g.snap('Merge intervals: sort by start, walk once. If the next one starts before the current one ends, stretch the current one; otherwise close it and start a new one.', 'O(n log n) for the sort');
+      for (let r = 0; r < iv.length; r++) {
+        const [s, e] = iv[r], last = merged[merged.length - 1];
+        if (last && s <= last[1]) { last[1] = Math.max(last[1], e); draw(r); yield g.snap(`[${s},${e}] overlaps [${last[0]},…]: stretch it to end at ${last[1]}.`); }
+        else { merged.push([s, e]); draw(r); yield g.snap(`[${s},${e}] starts after the current one ends: new merged interval.`); }
+      }
+      const free = []; let t = 0;
+      merged.forEach(([s, e]) => { if (s > t) free.push(`[${t},${s}]`); t = e; }); if (t < DAY) free.push(`[${t},${DAY}]`);
+      g.ds.push({ t: 'free slots', v: free });
+      yield g.snap(`Merged: ${merged.map(([s, e]) => `[${s},${e}]`).join(' ')}. The gaps between them are the free slots: ${free.join(' ')}.`, 'Insert Interval and Interval Intersections are variations of this walk');
+    },
+    *sweepLine() {
+      const people = [[1950, 1961], [1960, 1971], [1970, 1981]], ev = [];
+      people.forEach(([b, d]) => { ev.push([b, +1]); ev.push([d, -1]); });
+      ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const g = dpRec(); let cur = 0, best = 0, year = null;
+      const draw = (i) => { g.top = [strip('events (year, ±1)', ev.map(([y, d]) => `${y} ${d > 0 ? '+1' : '−1'}`), i == null ? {} : { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'alive now', v: [cur] }, { t: 'best', v: [year ? `${best} in ${year}` : '—'] }]; };
+      draw();
+      yield g.snap('Sweep line: every life becomes a +1 at birth and a −1 at death. Sort the events and keep a running count. At equal years, process deaths (−1) first, because death years are not counted.', 'O(n log n)');
+      for (let i = 0; i < ev.length; i++) {
+        cur += ev[i][1];
+        if (cur > best) { best = cur; year = ev[i][0]; }
+        draw(i); yield g.snap(`${ev[i][0]}: ${ev[i][1] > 0 ? 'a birth' : 'a death'}, ${cur} alive.${cur === best && year === ev[i][0] ? ' New maximum!' : ''}`);
+      }
+      yield g.snap(`Most people alive: ${best}, first in ${year}.`, 'Meeting rooms, car pooling, skyline: the same events');
+    },
+    *removeKDigits() {
+      const s = '1432219', k0 = 3, g = dpRec(), st = [];
+      let k = k0;
+      const draw = (i, c = {}) => { g.top = [strip('num', [...s], { ...(i != null ? { [i]: 'cur' } : {}), ...c }), strip('stack (answer so far)', st.length ? st : ['—'])]; g.tables = []; g.ds = [{ t: 'removals left', v: [k] }]; };
+      draw();
+      yield g.snap(`Remove ${k0} digits from ${s} to make the smallest number. A bigger digit before a smaller one should go: pop while the top of the stack is bigger than the new digit and removals are left.`, 'Monotonic stack + greedy');
+      for (let i = 0; i < s.length; i++) {
+        const popped = [];
+        while (k && st.length && st[st.length - 1] > s[i]) { popped.push(st.pop()); k--; }
+        st.push(s[i]); draw(i);
+        yield g.snap(popped.length ? `${s[i]} is smaller than ${popped.join(', ')} before it: drop ${popped.length === 1 ? 'it' : 'them'}, push ${s[i]}.` : `Push ${s[i]}.`);
+      }
+      while (k) { st.pop(); k--; }
+      draw();
+      yield g.snap(`Answer: ${st.join('').replace(/^0+/, '') || '0'}.`, 'Remove Duplicate Letters, Create Maximum Number: same pattern');
+    },
+
+    /* ----- strings ----- */
+    *stringBasics() {
+      const s = 'hello', g = dpRec(), out = [];
+      g.top = [strip('s', [...s], {}, Object.fromEntries([...s].map((c, i) => [i, c.charCodeAt(0) - 97])))]; g.tables = [];
+      yield g.snap('Characters are numbers. c − \'a\' maps a..z to 0..25 (shown under each letter), perfect for a count array of size 26.', 'Java: s.charAt(i) − \'a\' · Python: ord(c) − ord(\'a\')');
+      g.ds = [{ t: 'list being built', v: out }];
+      yield g.snap('Strings are immutable: s = s + c copies the whole string each time, O(n²) overall. Build in a list (StringBuilder) and join once.');
+      for (let i = s.length - 1; i >= 0; i--) { out.push(s[i]); g.top = [strip('s', [...s], { [i]: 'cur' })]; g.ds = [{ t: 'list being built', v: out }]; yield g.snap(`Append '${s[i]}'.`); }
+      yield g.snap(`join → "${out.join('')}". Each append is O(1), so reversing is O(n).`);
+    },
+    *anagramCount() {
+      const a = 'anagram', b = 'nagaram', g = dpRec(), cnt = {};
+      const letters = [...new Set([...a, ...b])].sort();
+      const draw = (s, i, c = {}) => { g.top = [strip('s', [...a], s === 0 ? { [i]: 'cur' } : {}), strip('t', [...b], s === 1 ? { [i]: 'cur' } : {})]; g.tables = [{ title: 'count[c − \'a\'] (only letters that appear)', head: ['letter', ...letters], rows: [['count', ...letters.map((l) => cnt[l] || 0)]], c }]; };
+      draw(-1);
+      yield g.snap(`Is "${b}" an anagram of "${a}"? Count letters instead of sorting: +1 for every letter of s, −1 for every letter of t. All zeros means yes.`, 'O(n) with a 26-int array');
+      for (let i = 0; i < a.length; i++) { cnt[a[i]] = (cnt[a[i]] || 0) + 1; draw(0, i, { [`0,${letters.indexOf(a[i]) + 1}`]: 'cur' }); yield g.snap(`s[${i}] = '${a[i]}': count +1.`); }
+      for (let i = 0; i < b.length; i++) { cnt[b[i]] = (cnt[b[i]] || 0) - 1; draw(1, i, { [`0,${letters.indexOf(b[i]) + 1}`]: cnt[b[i]] < 0 ? 'cur' : 'src' }); yield g.snap(`t[${i}] = '${b[i]}': count −1.`); }
+      const ok = letters.every((l) => !cnt[l]);
+      draw(-1, -1, Object.fromEntries(letters.map((l, i) => [`0,${i + 1}`, cnt[l] ? 'cur' : 'path'])));
+      yield g.snap(ok ? 'Every count is 0: anagram.' : 'Some count is not 0: not an anagram.', 'Group Anagrams: use the count array as the map key');
+    },
+    *expandCenter() {
+      const s = 'abaab', n = s.length, g = dpRec();
+      let count = 0, best = '';
+      const draw = (l, r, c = {}) => { g.top = [strip('s', [...s], { ...(l <= r && l >= 0 ? span(n, l, r) : {}), ...c }, ptrs([[l, 'l'], [r, 'r']]))]; g.tables = []; g.ds = [{ t: 'palindromes counted', v: [count] }, { t: 'longest', v: [best || '—'] }]; };
+      draw(-1, -1);
+      yield g.snap(`Every palindrome has a center: a letter (odd length) or a gap between letters (even length). "${s}" has ${2 * n - 1} centers; grow outwards from each while the two ends match.`, 'O(n²) time, O(1) space');
+      for (let c = 0; c < 2 * n - 1; c++) {
+        let l = c >> 1, r = l + (c & 1);
+        if (s[l] !== s[r]) { draw(l, r, { [l]: 'bad', [r]: 'bad' }); yield g.snap(`Center between ${l} and ${r}: '${s[l]}' ≠ '${s[r]}', nothing here.`); continue; }
+        while (l >= 0 && r < n && s[l] === s[r]) {
+          count++; if (r - l + 1 > best.length) best = s.slice(l, r + 1);
+          draw(l, r, span(n, l, r, 'path'));
+          yield g.snap(`"${s.slice(l, r + 1)}" is a palindrome. Grow one step out.`);
+          l--; r++;
+        }
+      }
+      draw(-1, -1);
+      yield g.snap(`${count} palindromic substrings; the longest is "${best}".`, 'Manacher\'s algorithm does it in O(n), rarely needed in interviews');
+    },
+    *decodeString() {
+      const s = '3[a2[c]]', g = dpRec(), nums = [], strs = [];
+      let cur = '', k = 0;
+      const draw = (i) => { g.top = [strip('s', [...s], { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'count stack', v: nums }, { t: 'string stack', v: strs.map((x) => `"${x}"`) }, { t: 'current', v: [`"${cur}"`] }]; };
+      draw(-1);
+      yield g.snap('Decode "3[a2[c]]". On "[" save the current string and the count on stacks and start fresh. On "]" repeat what you built and glue it to the saved string.', 'Nested formats → a stack');
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i]; let msg;
+        if (/\d/.test(ch)) { k = k * 10 + +ch; msg = `Digit: count = ${k}.`; }
+        else if (ch === '[') { nums.push(k); strs.push(cur); k = 0; cur = ''; msg = 'Open: push the count and the current string, start a fresh one.'; }
+        else if (ch === ']') { const t = nums.pop(), prev = strs.pop(); cur = prev + cur.repeat(t); msg = `Close: repeat ×${t} and attach to "${prev}": "${cur}".`; }
+        else { cur += ch; msg = `Letter: current = "${cur}".`; }
+        draw(i); yield g.snap(msg);
+      }
+      yield g.snap(`Decoded: "${cur}".`);
+    },
+    *trieBuild() {
+      const words = ['apple', 'app', 'apply', 'ape', 'bat'], label = ['root'], kids = [[]], ch = [{}], end = [false], cnt = [0];
+      for (const w of words) { let u = 0; for (const c of w) { if (ch[u][c] == null) { ch[u][c] = label.length; label.push(c); kids.push([]); ch.push({}); end.push(false); cnt.push(0); kids[u].push(ch[u][c]); } u = ch[u][c]; cnt[u]++; } end[u] = true; }
+      const { nodes, edges } = layoutNary(label, kids), g = rec(edges, false, null, { nodes, tree: true }), shown = new Set([0]);
+      const show = () => { g.hide = nodes.map((_, i) => i).filter((i) => !shown.has(i)); edges.forEach(([a, b], k) => (g.em[k] = shown.has(b) ? (g.em[k] === 'hid' ? '' : g.em[k] || '') : 'hid')); };
+      show(); g.lab[0] = '';
+      yield g.snap('A trie stores words letter by letter; words with the same prefix share a path. A marked node means "a word ends here".', 'Insert and search cost O(word length)');
+      for (const w of words) {
+        let u = 0; clr(g.nm); const path = [];
+        for (const c of w) { u = ch[u][c]; path.push(u); shown.add(u); }
+        show(); path.forEach((p) => (g.nm[p] = 'path')); path.forEach((p) => { if (end[p] && p !== u) g.nm[p] = 'done'; }); g.nm[u] = 'done';
+        yield g.snap(`Insert "${w}": walk the letters that exist, create the missing ones, and mark the last node as a word end (green).`);
+      }
+      clr(g.nm); nodes.forEach((_, i) => { if (end[i]) g.nm[i] = 'done'; });
+      const p1 = [ch[0].a, ch[ch[0].a].p];
+      p1.forEach((p) => (g.nm[p] = 'cur')); g.lab[p1[1]] = `${cnt[p1[1]]} words below`;
+      yield g.snap(`Prefix "ap": walk a → p. ${cnt[p1[1]]} words pass through this node, so ${cnt[p1[1]]} words start with "ap".`, 'Store a pass-through counter on every node');
+      clr(g.lab); clr(g.nm); nodes.forEach((_, i) => { if (end[i]) g.nm[i] = 'done'; });
+      let u = 0; for (const c of 'appl') u = ch[u][c];
+      g.nm[u] = 'cur';
+      yield g.snap(`Search "appl": the path exists, but its last node is not marked as a word end. So "appl" is a prefix, not a word.`, 'Autocomplete, word search II, longest common prefix');
+    },
+    *kmpLps() {
+      const p = 'aabaaab', lps = Array(p.length).fill(null), g = dpRec();
+      lps[0] = 0;
+      let len = 0, i = 1;
+      const draw = (c = {}) => { g.tables = [{ title: 'lps[i] = longest proper prefix of p[0..i] that is also its suffix', head: ['i', ...[...p].map((_, k) => k)], rows: [['p', ...p], ['lps', ...lps.map(show)]], c }]; g.ds = [{ t: 'len (current match)', v: [len] }]; };
+      draw({ '1,1': 'path' });
+      yield g.snap(`KMP failure table for "${p}". lps[0] = 0. len = length of the prefix we are currently matching.`, 'Built in O(m)');
+      while (i < p.length) {
+        if (p[i] === p[len]) { len++; lps[i] = len; draw({ [`0,${i + 1}`]: 'cur', [`0,${len}`]: 'src', [`1,${i + 1}`]: 'path' }); yield g.snap(`p[${i}] = p[${len - 1}] = '${p[i]}': the match grows. lps[${i}] = ${len}.`); i++; }
+        else if (len) { const old = len; len = lps[len - 1]; draw({ [`0,${i + 1}`]: 'cur', [`1,${old}`]: 'src' }); yield g.snap(`p[${i}] ≠ p[${old}]: fall back to len = lps[${old - 1}] = ${len} and try again (don't move i).`); }
+        else { lps[i] = 0; draw({ [`0,${i + 1}`]: 'cur', [`1,${i + 1}`]: 'path' }); yield g.snap(`p[${i}] ≠ p[0] and len is 0: lps[${i}] = 0.`); i++; }
+      }
+      draw();
+      yield g.snap(`lps = [${lps.join(', ')}].`);
+    },
+    *kmpMatch() {
+      const t = 'ababcabcabababd', p = 'ababd', lps = [0, 0, 1, 2, 0], g = dpRec();
+      let i = 0, j = 0;
+      const draw = (c = {}) => { g.top = [strip('text', [...t], { ...span(t.length, i - j, i - 1, 'lft'), ...c }, ptrs([[i, 'i']])), strip('pattern', [...p], span(p.length, 0, j - 1, 'path'), ptrs([[j, 'j']]))]; g.tables = []; g.ds = [{ t: 'lps', v: lps }]; };
+      draw();
+      yield g.snap(`Find "${p}" in the text. i never moves backwards. On a mismatch, j jumps to lps[j − 1]: that much of the pattern is already known to match.`, 'O(n + m)');
+      while (i < t.length) {
+        if (t[i] === p[j]) { i++; j++; draw(); yield g.snap(`Match: ${j} character${j > 1 ? 's' : ''} of the pattern matched.`); if (j === p.length) { draw(span(t.length, i - j, i - 1, 'path')); yield g.snap(`Full match at index ${i - j}!`); return; } }
+        else if (j) { const old = j; j = lps[j - 1]; draw({ [i]: 'bad' }); yield g.snap(`Mismatch at text[${i}]. j: ${old} → lps[${old - 1}] = ${j}. Text stays where it is.`); }
+        else { draw({ [i]: 'bad' }); yield g.snap(`Mismatch with nothing matched: move i on.`); i++; }
+      }
+    },
+    *rabinKarp() {
+      const t = 'abcabdcab', p = 'cab', m = p.length, B = 26, M = 101, g = dpRec();
+      const val = (c) => c.charCodeAt(0) - 96, hashOf = (s) => [...s].reduce((h, c) => (h * B + val(c)) % M, 0);
+      const ph = hashOf(p), pow = B ** (m - 1) % M, found = [];
+      let h = hashOf(t.slice(0, m));
+      const draw = (i, cls) => { g.top = [strip('text', [...t], span(t.length, i, i + m - 1, cls), ptrs([[i, 'window']]))]; g.tables = []; g.ds = [{ t: `hash("${p}")`, v: [ph] }, { t: 'window hash', v: [h] }, { t: 'found at', v: found }]; };
+      draw(0, 'lft');
+      yield g.snap(`Rabin-Karp: compare hashes, not strings. hash = Σ letter × 26^k mod ${M}. Sliding the window updates the hash in O(1): remove the left letter, shift, add the right letter.`, 'Only compare letters when the hashes match');
+      for (let i = 0; i + m <= t.length; i++) {
+        if (i) { h = ((h - val(t[i - 1]) * pow % M + M) * B + val(t[i + m - 1])) % M; }
+        const eq = h === ph, real = eq && t.slice(i, i + m) === p;
+        if (real) found.push(i);
+        draw(i, real ? 'path' : eq ? 'src' : 'lft');
+        yield g.snap(eq ? (real ? `Window "${t.slice(i, i + m)}": hash ${h} matches, and the letters match too. Found at ${i}.` : `Hash ${h} matches but the letters differ: a collision. Checking letters catches it.`) : `Window "${t.slice(i, i + m)}": hash ${h} ≠ ${ph}. Skip without comparing letters.`);
+      }
+      yield g.snap(`"${p}" found at ${found.join(', ')}. Expected O(n + m).`, 'Repeated DNA sequences, longest duplicate substring (with binary search)');
+    },
+  });
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
     const { edges, directed, w, nodes, hide, tree } = f.graph, narrow = window.innerWidth < 640, R = tree && narrow ? 16 : 21;
@@ -3924,11 +4301,31 @@
     'two-heaps': [['twoHeaps', 'Running median']],
     'heap-scheduling': [['meetingRooms', 'Meeting rooms']],
     'heap-greedy': [['ropes', 'Connect ropes']],
+    'recursion-basics': [['recDigits', 'Sum of digits']],
+    subsets: [['subsetsTree', 'Pick or skip tree']],
+    combinations: [['combSum', 'Combination sum']],
+    permutations: [['permTree', 'Permutation tree']],
+    backtracking: [['nQueens', 'N-Queens']],
+    'backtracking-strings': [['genParens', 'Generate parentheses']],
+    'greedy-basics': [['greedyCoins', 'When greedy fails']],
+    'greedy-choice': [['jumpGame', 'Jump game'], ['gasStation', 'Gas station']],
+    'greedy-sorting': [['cookies', 'Assign cookies']],
+    'interval-scheduling': [['intervalSched', 'Non-overlapping intervals']],
+    'merge-intervals': [['mergeIntervals', 'Merge + free slots']],
+    'sweep-line': [['sweepLine', 'Most people alive']],
+    'greedy-stack': [['removeKDigits', 'Remove K digits']],
+    'string-basics': [['stringBasics', 'Codes + building']],
+    'char-counting': [['anagramCount', 'Valid anagram']],
+    'expand-center': [['expandCenter', 'Expand around center']],
+    'string-parsing': [['decodeString', 'Decode string']],
+    trie: [['trieBuild', 'Insert + prefix']],
+    kmp: [['kmpLps', 'Build LPS table'], ['kmpMatch', 'Match']],
+    'rabin-karp': [['rabinKarp', 'Rolling hash']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
-  const ARR2_VIZ = ['heapPQ', 'topK', 'kWay', 'twoHeaps', 'meetingRooms', 'ropes', 'removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
-  const DP_VIZ = ['prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
-  const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
+  const ARR2_VIZ = ['recDigits', 'combSum', 'genParens', 'greedyCoins', 'jumpGame', 'cookies', 'sweepLine', 'removeKDigits', 'stringBasics', 'expandCenter', 'decodeString', 'kmpMatch', 'rabinKarp', 'heapPQ', 'topK', 'kWay', 'twoHeaps', 'meetingRooms', 'ropes', 'removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
+  const DP_VIZ = ['gasStation', 'intervalSched', 'mergeIntervals', 'anagramCount', 'kmpLps', 'prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
+  const GRID_VIZ = ['nQueens', 'gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
   // the original bar-chart animations take a random array; everything else draws its own fixed example
   const BAR_VIZ = ['bubble', 'selection', 'insertion', 'mergeSort', 'quick', 'heap', 'counting', 'merge', 'partition', 'dutch', 'gap', 'linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
   T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = !BAR_VIZ.includes(t.viz); t.weighted = WEIGHTED.includes(t.viz); } });
