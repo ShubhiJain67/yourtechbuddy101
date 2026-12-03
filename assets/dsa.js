@@ -4002,6 +4002,239 @@
     },
   });
 
+  /* ---------------- matrix, bits, math, advanced, design, big-O ---------------- */
+  const bin = (x, w = 4) => (x >>> 0).toString(2).padStart(w, '0').slice(-w).split('');
+
+  Object.assign(V, {
+    *bigO() {
+      const ns = [1, 10, 100, 1000, 1e6], g = dpRec();
+      const fmt = (x) => (x >= 1e15 ? '∞ (never)' : x >= 1e12 ? (x / 1e12).toFixed(0) + ' T' : x >= 1e9 ? (x / 1e9).toFixed(x < 1e10 ? 1 : 0) + ' B' : x >= 1e6 ? (x / 1e6).toFixed(x < 1e7 ? 1 : 0) + ' M' : x >= 1e3 ? (x / 1e3).toFixed(x < 1e4 ? 1 : 0) + ' K' : String(Math.round(x)));
+      const rows = [['O(1)', () => 1], ['O(log n)', (n) => Math.max(1, Math.log2(n))], ['O(n)', (n) => n], ['O(n log n)', (n) => n * Math.max(1, Math.log2(n))], ['O(n²)', (n) => n * n], ['O(2ⁿ)', (n) => (n > 60 ? 1e16 : 2 ** n)]];
+      let shown = 0;
+      const draw = () => { g.tables = [{ title: 'roughly how many steps', head: ['n →', ...ns.map(fmt)], rows: rows.map(([l, f]) => [l, ...ns.map((n, i) => (i < shown ? fmt(f(n)) : ''))]), c: Object.fromEntries(rows.flatMap((r, ri) => ns.map((_, ci) => [`${ri},${ci + 1}`, ci === shown - 1 ? (rows[ri][1](ns[ci]) > 1e8 ? 'cur' : 'src') : '']))) }]; };
+      draw();
+      yield g.snap('Big-O tells you how the work grows when the input grows. Watch each complexity as n gets bigger.', 'A computer does about 10⁸ simple steps per second');
+      const notes = ['n = 1: everything is instant.', 'n = 10: still nothing to worry about.', 'n = 100: 2ⁿ is already hopeless.', 'n = 1,000: n² is a million steps, still fine.', 'n = 1,000,000: n² is 10¹², hours of work. n log n is 20 million: well under a second.'];
+      for (shown = 1; shown <= ns.length; shown++) { draw(); yield g.snap(notes[shown - 1], 'Blue = too slow (over ~10⁸ steps)'); }
+      yield g.snap('Read the constraints: n ≤ 20 allows 2ⁿ, n ≤ 1,000 allows n², n up to 10⁵–10⁶ needs n log n or better.', 'Drop constants and smaller terms: 3n² + 5n is O(n²)');
+    },
+    *spiral() {
+      const R = 3, C = 4, g = gridRec(Array.from({ length: R }, (_, r) => Array.from({ length: C }, (_, c) => r * C + c + 1).join(' ')), () => 'open'), out = [];
+      let top = 0, bot = R - 1, left = 0, right = C - 1;
+      const visit = (r, c, side) => { g.st[r][c] = 'cur'; out.push(g.v[r][c]); g.ds = [{ t: 'output', v: out }, { t: 'bounds', v: [`top ${top}`, `bottom ${bot}`, `left ${left}`, `right ${right}`] }]; return g.snap(`${side}: take ${g.v[r][c]}.`); };
+      g.ds = [{ t: 'output', v: [] }];
+      yield g.snap('Spiral order: walk the outer ring (right, down, left, up), then shrink the four bounds and repeat on the inner ring.', 'Check the bounds again before the left and up walks, for single rows or columns');
+      while (top <= bot && left <= right) {
+        for (let c = left; c <= right; c++) { yield visit(top, c, 'Top row, left to right'); g.st[top][c] = 'done'; }
+        top++;
+        for (let r = top; r <= bot; r++) { yield visit(r, right, 'Right column, downwards'); g.st[r][right] = 'done'; }
+        right--;
+        if (top <= bot) { for (let c = right; c >= left; c--) { yield visit(bot, c, 'Bottom row, right to left'); g.st[bot][c] = 'done'; } bot--; }
+        if (left <= right) { for (let r = bot; r >= top; r--) { yield visit(r, left, 'Left column, upwards'); g.st[r][left] = 'done'; } left++; }
+      }
+      yield g.snap(`Spiral: ${out.join(', ')}. Every cell once: O(rows × cols).`);
+    },
+    *rotateMatrix() {
+      const n = 3, g = gridRec(Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => r * n + c + 1).join(' ')), () => 'open');
+      const clear = () => g.st.forEach((row) => row.fill(''));
+      yield g.snap('Rotate 90° clockwise in place: first transpose (swap across the diagonal), then reverse each row.', 'O(n²) time, O(1) extra space');
+      for (let r = 0; r < n; r++) for (let c = r + 1; c < n; c++) {
+        clear(); g.st[r][c] = 'cur'; g.st[c][r] = 'src';
+        yield g.snap(`Transpose: swap (${r},${c}) = ${g.v[r][c]} with (${c},${r}) = ${g.v[c][r]}.`);
+        [g.v[r][c], g.v[c][r]] = [g.v[c][r], g.v[r][c]];
+      }
+      clear();
+      yield g.snap('Transposed: rows became columns.');
+      for (let r = 0; r < n; r++) { clear(); g.v[r].reverse(); g.v[r].forEach((_, c) => (g.st[r][c] = 'path')); yield g.snap(`Reverse row ${r}.`); }
+      clear();
+      yield g.snap('Rotated 90° clockwise. (Counter-clockwise: transpose, then reverse each column.)');
+    },
+    *bitBasics() {
+      const a = 12, b = 10, g = dpRec();
+      const row = (l, x) => [l, ...bin(x), x];
+      const head = ['', '8', '4', '2', '1', 'value'];
+      const ops = [['a & b', a & b, 'AND: 1 only where both are 1'], ['a | b', a | b, 'OR: 1 where either is 1'], ['a ^ b', a ^ b, 'XOR: 1 where they differ'], ['a << 1', (a << 1) & 15, 'Shift left: × 2 (top bit falls off in 4 bits)'], ['a >> 1', a >> 1, 'Shift right: ÷ 2, rounding down']];
+      g.tables = [{ title: '', head, rows: [row('a', a), row('b', b)], c: {} }];
+      yield g.snap('Every integer is a row of bits. a = 12 is 1100, b = 10 is 1010.', 'Bit i has value 2^i');
+      for (const [l, v, msg] of ops) { g.tables[0].rows.push(row(l, v)); const r = g.tables[0].rows.length - 1; g.tables[0].c = Object.fromEntries([1, 2, 3, 4].map((c) => [`${r},${c}`, 'cur'])); yield g.snap(`${l} = ${v}. ${msg}.`); }
+      let x = 13, count = 0;
+      g.tables = [{ title: 'count set bits: x & (x − 1) clears the lowest 1', head, rows: [row('x', x)], c: {} }];
+      yield g.snap('Trick: x & (x − 1) removes the lowest set bit. Repeat until 0 and count the steps.');
+      while (x) { x &= x - 1; count++; g.tables[0].rows.push(row(`step ${count}`, x)); yield g.snap(`x = x & (x − 1) = ${x}.`, `bits counted: ${count}`); }
+      yield g.snap(`13 has ${count} set bits. x & (x − 1) == 0 also tests "is x a power of two?".`, 'x & −x keeps only the lowest set bit (used by Fenwick trees)');
+    },
+    *xorSingle() {
+      const a = [4, 1, 2, 1, 2], g = dpRec(); let x = 0;
+      const rows = [];
+      const draw = (i) => { g.top = [strip('nums', a, i == null ? {} : { [i]: 'cur' })]; g.tables = [{ title: 'running XOR', head: ['', '4', '2', '1', 'value'], rows, c: rows.length ? Object.fromEntries([1, 2, 3].map((c) => [`${rows.length - 1},${c}`, 'cur'])) : {} }]; };
+      draw();
+      yield g.snap('Single Number: every value appears twice except one. x ^ x = 0 and x ^ 0 = x, and order does not matter, so XOR everything: pairs cancel out.', 'O(n) time, O(1) space');
+      for (let i = 0; i < a.length; i++) { x ^= a[i]; rows.push([`^ ${a[i]}`, ...bin(x, 3), x]); draw(i); yield g.snap(`XOR in ${a[i]}: running value ${x}.`); }
+      yield g.snap(`Everything paired cancelled. The single number is ${x}.`, 'Missing Number: XOR all indexes and all values');
+    },
+    *bitSubsets() {
+      const items = ['a', 'b', 'c'], n = 3, g = dpRec(), rows = [];
+      const draw = (m) => { g.tables = [{ title: 'bit i set = take item i', head: ['mask', 'c', 'b', 'a', 'subset'], rows, c: m == null ? {} : Object.fromEntries([1, 2, 3].map((c) => [`${m},${c}`, rows[m][c] === '1' ? 'cur' : 'src'])) }]; };
+      draw();
+      yield g.snap('Each number from 0 to 2ⁿ − 1 is a subset: bit i says whether item i is in it. No recursion needed.', '(mask >> i) & 1 tests bit i');
+      for (let m = 0; m < 1 << n; m++) { const s = items.filter((_, i) => (m >> i) & 1); rows.push([m, ...bin(m, 3), '{' + s.join(',') + '}']); draw(m); yield g.snap(`mask ${m} = ${bin(m, 3).join('')}: {${s.join(', ')}}.`); }
+      yield g.snap(`All ${1 << n} subsets. The same masks are the states in bitmask DP.`);
+    },
+    *gcd() {
+      let a = 48, b = 18; const g = dpRec(), rows = [];
+      const draw = () => { g.tables = [{ title: '', head: ['step', 'a', 'b', 'a mod b'], rows, c: rows.length ? { [`${rows.length - 1},3`]: 'cur' } : {} }]; };
+      draw();
+      yield g.snap(`GCD(${a}, ${b}) by Euclid: gcd(a, b) = gcd(b, a mod b). Anything that divides a and b also divides a mod b.`, 'Stops when b is 0');
+      let k = 1;
+      while (b) { rows.push([k++, a, b, a % b]); draw(); yield g.snap(`${a} mod ${b} = ${a % b}. Now gcd(${b}, ${a % b}).`); [a, b] = [b, a % b]; }
+      rows.push(['done', a, 0, '']); g.tables[0].c = { [`${rows.length - 1},1`]: 'path' };
+      yield g.snap(`b is 0, so the GCD is ${a}. O(log min(a, b)) steps. LCM = a × b / GCD.`);
+    },
+    *sieve() {
+      const N = 30, cols = 6, vals = Array.from({ length: N - 1 }, (_, i) => i + 2);
+      const rows = [];
+      for (let i = 0; i < vals.length; i += cols) { const chunk = vals.slice(i, i + cols).map(String); while (chunk.length < cols) chunk.push('·'); rows.push(chunk.join(' ')); }
+      const g = gridRec(rows, (x) => (x === '·' ? 'water' : 'open'));
+      const pos = (v) => [Math.floor((v - 2) / cols), (v - 2) % cols];
+      const crossed = new Set();
+      yield g.snap(`Sieve of Eratosthenes: all primes up to ${N}. Take the next number that is not crossed out: it is prime. Cross out its multiples, starting from its square.`, 'O(n log log n)');
+      for (let p = 2; p * p <= N; p++) {
+        if (crossed.has(p)) continue;
+        const [r, c] = pos(p); g.st[r][c] = 'done';
+        yield g.snap(`${p} is prime. Cross out ${p * p}, ${p * p + p}, … (smaller multiples were already crossed by smaller primes).`);
+        for (let m = p * p; m <= N; m += p) { if (!crossed.has(m)) { crossed.add(m); const [x, y] = pos(m); g.st[x][y] = 'bad'; } }
+        yield g.snap(`Multiples of ${p} crossed out.`);
+      }
+      vals.forEach((v) => { if (!crossed.has(v)) { const [r, c] = pos(v); g.st[r][c] = 'done'; } });
+      yield g.snap(`Stop once p² > ${N}. Everything not crossed out is prime: ${vals.filter((v) => !crossed.has(v)).join(', ')}.`);
+    },
+    *fastPow() {
+      const base0 = 3, e0 = 13, g = dpRec(), rows = [];
+      let base = base0, e = e0, res = 1;
+      const draw = () => { g.tables = [{ title: `${base0}^${e0}: walk the bits of ${e0} = ${e0.toString(2)}`, head: ['bit', 'base', 'use it?', 'result'], rows, c: rows.length ? { [`${rows.length - 1},3`]: 'cur' } : {} }]; };
+      draw();
+      yield g.snap(`Fast exponentiation: ${base0}^${e0}. ${e0} = ${e0.toString(2)} in binary, so ${base0}^${e0} = ${base0}^8 × ${base0}^4 × ${base0}^1. Square the base each step; multiply it in when the bit is 1.`, 'O(log e) multiplications instead of e');
+      let k = 0;
+      while (e) { const bit = e & 1; if (bit) res *= base; rows.push([k++, base, bit ? 'yes' : 'no', res]); draw(); yield g.snap(`Bit ${bit}: ${bit ? `result × ${base} = ${res}` : 'skip'}. Then base = ${base}² = ${base * base}.`); base *= base; e >>= 1; }
+      yield g.snap(`${base0}^${e0} = ${res} with ${rows.length} squarings. In interviews, take everything mod 10⁹ + 7 as you go.`, 'The same trick powers matrices (Fibonacci in O(log n))');
+    },
+    *fenwick() {
+      const a = [3, 2, -1, 6, 5, 4, -3, 3], n = a.length, t = Array(n + 1).fill(0), g = dpRec();
+      for (let i = 1; i <= n; i++) for (let j = i; j <= n; j += j & -j) t[j] += a[i - 1];
+      const draw = (c = {}) => { g.tables = [{ title: 'tree[i] holds the sum of the last (i & −i) values ending at i', head: ['i', ...a.map((_, i) => i + 1)], rows: [['binary', ...a.map((_, i) => (i + 1).toString(2))], ['covers', ...a.map((_, i) => { const k = i + 1, l = k - (k & -k) + 1; return l === k ? `${k}` : `${l}..${k}`; })], ['a', ...a], ['tree', ...t.slice(1)]], c }]; };
+      draw();
+      yield g.snap('Fenwick tree (Binary Indexed Tree): prefix sums and point updates, both O(log n). Index i covers a block whose size is its lowest set bit.', 'i & −i = lowest set bit');
+      let i = 6, sum = 0; const path = [];
+      while (i > 0) { sum += t[i]; path.push(i); draw(Object.fromEntries(path.map((p) => [`3,${p}`, p === i ? 'cur' : 'src']))); yield g.snap(`prefix(6): add tree[${i}] (covers ${i - (i & -i) + 1}..${i}) = ${t[i]}. Sum ${sum}. Then i −= i & −i → ${i - (i & -i)}.`); i -= i & -i; }
+      yield g.snap(`prefix(6) = ${sum} in ${path.length} steps instead of 6.`);
+      i = 3; const d = 2; const up = [];
+      while (i <= n) { t[i] += d; up.push(i); draw(Object.fromEntries(up.map((p) => [`3,${p}`, p === i ? 'cur' : 'path']))); yield g.snap(`update(3, +${d}): tree[${i}] += ${d}. Then i += i & −i → ${i + (i & -i)}.`); i += i & -i; }
+      yield g.snap('Every block that contains index 3 was updated. Range sum l..r = prefix(r) − prefix(l − 1).', 'Count of smaller numbers after self, range sum queries');
+    },
+    *segTree() {
+      const a = [2, 1, 5, 3, 4], L = [], Rr = [], S = [], kids = [];
+      (function build(l, r) { const id = L.length; L.push(l); Rr.push(r); S.push(0); kids.push([]); if (l === r) S[id] = a[l]; else { const m = (l + r) >> 1, x = build(l, m), y = build(m + 1, r); kids[id] = [x, y]; S[id] = S[x] + S[y]; } return id; })(0, a.length - 1);
+      const { nodes, edges } = layoutNary(S.map(String), kids), g = rec(edges, false, null, { nodes, tree: true });
+      S.forEach((_, i) => (g.lab[i] = L[i] === Rr[i] ? `[${L[i]}]` : `[${L[i]}..${Rr[i]}]`));
+      g.ds = [{ t: 'array', v: a }];
+      yield g.snap('Segment tree: each node stores the sum of a range; the leaves are the array. Built bottom-up in O(n).', 'Label = the range it covers; number = its sum');
+      const ql = 1, qr = 3; let total = 0;
+      yield g.snap(`Query sum of [${ql}..${qr}]. At each node: fully inside → use its sum; fully outside → skip; overlapping → ask both children.`);
+      function* q(i) {
+        if (Rr[i] < ql || L[i] > qr) { g.nm[i] = 'bad'; yield g.snap(`[${L[i]}..${Rr[i]}] is outside: skip.`); return; }
+        if (ql <= L[i] && Rr[i] <= qr) { total += S[i]; g.nm[i] = 'done'; g.ds = [{ t: 'array', v: a }, { t: 'sum so far', v: [total] }]; yield g.snap(`[${L[i]}..${Rr[i]}] is fully inside: take ${S[i]}. Sum ${total}.`); return; }
+        g.nm[i] = 'path'; yield g.snap(`[${L[i]}..${Rr[i]}] partly overlaps: go to both children.`);
+        for (const c of kids[i]) yield* q(c);
+      }
+      yield* q(0);
+      yield g.snap(`Sum of [${ql}..${qr}] = ${total}. Any range touches O(log n) nodes; an update changes one leaf and its ancestors.`, 'Swap sum for min or max to answer range-min queries');
+    },
+    *cloneGraph() {
+      const pos = [[90, 70], [250, 70], [250, 230], [90, 230]], E = [[0, 1], [1, 2], [2, 3], [3, 0]];
+      const nodes = [...pos.map((p, i) => [String(i + 1), p[0], p[1]]), ...pos.map((p, i) => [`${i + 1}'`, p[0] + 310, p[1]])];
+      const g = rec(E.concat(E.map(([a, b]) => [a + 4, b + 4])), false, null, { nodes });
+      const made = new Set(), map = [];
+      const show = () => { g.hide = [4, 5, 6, 7].filter((i) => !made.has(i - 4)); g.ds = [{ t: 'map original → copy', v: map }]; };
+      E.forEach((_, k) => (g.em[k + 4] = 'hid')); show();
+      yield g.snap('Clone Graph: BFS the original, and keep a map from each original node to its copy. Make a copy the first time you see a node; wire edges between copies.', 'The map also works as the "visited" set');
+      const q = [0]; made.add(0); map.push("1→1'"); show(); g.nm[4] = 'cur';
+      yield g.snap("Copy 1 → 1'. Queue 1.");
+      while (q.length) {
+        const u = q.shift(); clr(g.nm); g.nm[u] = 'cur';
+        for (const [v] of g.adj[u]) {
+          const isNew = !made.has(v);
+          if (isNew) { made.add(v); map.push(`${v + 1}→${v + 1}'`); q.push(v); g.nm[v + 4] = 'path'; }
+          const ck = E.findIndex(([a, b]) => (a === u && b === v) || (a === v && b === u)) + 4;
+          if (g.em[ck] === 'hid') g.em[ck] = 'tree';
+          show();
+          yield g.snap(`Edge ${u + 1}-${v + 1}: ${isNew ? `${v + 1} is new, copy it and queue it. ` : `${v + 1}' already exists (found in the map). `}Connect ${u + 1}' and ${v + 1}'.`);
+        }
+      }
+      clr(g.nm);
+      yield g.snap('Every node copied once, every edge wired once: O(V + E).', 'Copy List with Random Pointer is the same map trick');
+    },
+    *radixSort() {
+      let a = [170, 45, 75, 90, 802, 24, 2, 66]; const g = dpRec();
+      g.top = [strip('array', a)]; g.tables = [];
+      yield g.snap('Radix sort: sort by the last digit, then the tens, then the hundreds. Each pass is a stable bucket sort, so earlier passes stay in order on ties.', 'O(d · (n + 10)): no comparisons');
+      for (let exp = 1; exp <= 100; exp *= 10) {
+        const b = Array.from({ length: 10 }, () => []);
+        a.forEach((x) => b[Math.floor(x / exp) % 10].push(x));
+        g.top = [strip('array', a, {}, Object.fromEntries(a.map((x, i) => [i, String(Math.floor(x / exp) % 10)])))];
+        g.ds = b.map((x, d) => ({ t: `digit ${d}`, v: x })).filter((x) => x.v.length);
+        yield g.snap(`Pass on the ${exp === 1 ? 'ones' : exp === 10 ? 'tens' : 'hundreds'} digit (shown under each number): drop each number into its bucket, keeping order.`);
+        a = b.flat(); g.top = [strip('array', a, Object.fromEntries(a.map((_, i) => [i, 'src'])))];
+        yield g.snap('Read the buckets back from 0 to 9.');
+      }
+      g.ds = null; g.top = [strip('array', a, Object.fromEntries(a.map((_, i) => [i, 'path'])))];
+      yield g.snap(`Sorted: ${a.join(', ')}.`, 'Bucket sort spreads values into ranges instead of digits');
+    },
+    *randomizedSet() {
+      const g = dpRec(), arr = [], map = new Map();
+      const draw = (c = {}) => { g.top = [strip('array', arr.length ? arr : ['—'], c)]; g.tables = []; g.ds = [{ t: 'map value → index', v: [...map].map(([k, v]) => `${k}→${v}`) }]; };
+      draw();
+      yield g.snap('Insert, Delete, GetRandom all in O(1). An array gives random access; a map gives each value\'s index. Delete swaps the value with the LAST element and pops, so nothing shifts.', '');
+      for (const v of [10, 20, 30, 40]) { map.set(v, arr.length); arr.push(v); draw({ [arr.length - 1]: 'cur' }); yield g.snap(`insert(${v}): append at index ${arr.length - 1}, store ${v} → ${arr.length - 1}.`); }
+      const del = 20, i = map.get(del), last = arr[arr.length - 1];
+      draw({ [i]: 'bad', [arr.length - 1]: 'src' });
+      yield g.snap(`remove(${del}): it is at index ${i}. Move the last value (${last}) into that slot.`);
+      arr[i] = last; map.set(last, i); arr.pop(); map.delete(del);
+      draw({ [i]: 'path' });
+      yield g.snap(`${last} now sits at ${i} (map updated); pop the end and delete ${del} from the map. O(1).`);
+      const r = 1; draw({ [r]: 'cur' });
+      yield g.snap(`getRandom(): pick a random index, e.g. ${r} → ${arr[r]}. Every value is equally likely.`);
+    },
+    *timeMap() {
+      const g = dpRec(), ts = [1, 4, 7, 10], vals = ['bar', 'bar2', 'bar3', 'bar4'];
+      g.top = [strip('timestamps for "foo"', ts), strip('values', vals)]; g.tables = [];
+      yield g.snap('Time-Based Key-Value Store: set() appends (timestamps only increase, so each key\'s list stays sorted). get(key, t) wants the latest value set at or before t: binary search.', 'set O(1), get O(log n)');
+      for (const q of [8, 3, 0]) {
+        let lo = 0, hi = ts.length - 1, ans = -1;
+        while (lo <= hi) {
+          const m = (lo + hi) >> 1;
+          g.top = [strip('timestamps for "foo"', ts, rangeCls(ts.length, lo, hi, { [m]: 'cur' }), { [lo]: 'lo', [hi]: lo === hi ? 'lo hi' : 'hi', [m]: 'mid' }), strip('values', vals)];
+          if (ts[m] <= q) { ans = m; yield g.snap(`get(foo, ${q}): ${ts[m]} ≤ ${q}, a candidate. Look right for a later one.`); lo = m + 1; }
+          else { yield g.snap(`get(foo, ${q}): ${ts[m]} > ${q}, too late. Look left.`); hi = m - 1; }
+        }
+        g.top = [strip('timestamps for "foo"', ts, ans >= 0 ? { [ans]: 'path' } : {}), strip('values', vals, ans >= 0 ? { [ans]: 'path' } : {})];
+        yield g.snap(ans >= 0 ? `get(foo, ${q}) = "${vals[ans]}" (set at ${ts[ans]}).` : `get(foo, ${q}) = "": nothing was set that early.`);
+      }
+    },
+    *hitCounter() {
+      const g = dpRec(), q = [], W = 300;
+      const draw = (c = {}) => { g.top = [strip('queue of hit times', q.length ? q : ['—'], c)]; g.tables = []; };
+      draw();
+      yield g.snap(`Hit counter: how many hits in the last ${W} seconds? Keep hit times in a queue; before answering, drop hits older than t − ${W - 1} from the front.`, 'Bucketed version: an array of 300 (time, count) slots for O(1) memory');
+      for (const t of [1, 2, 3, 300]) { q.push(t); draw({ [q.length - 1]: 'cur' }); yield g.snap(`hit(${t}).`); }
+      for (const t of [300, 301, 302]) {
+        const gone = [];
+        while (q.length && q[0] <= t - W) gone.push(q.shift());
+        draw();
+        yield g.snap(`getHits(${t}): ${gone.length ? `drop ${gone.join(', ')} (older than ${t - W + 1}). ` : ''}${q.length} hits in the window.`);
+      }
+    },
+  });
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
     const { edges, directed, w, nodes, hide, tree } = f.graph, narrow = window.innerWidth < 640, R = tree && narrow ? 16 : 21;
@@ -4321,11 +4554,27 @@
     trie: [['trieBuild', 'Insert + prefix']],
     kmp: [['kmpLps', 'Build LPS table'], ['kmpMatch', 'Match']],
     'rabin-karp': [['rabinKarp', 'Rolling hash']],
+    'big-o': [['bigO', 'How work grows']],
+    'spiral-traversal': [['spiral', 'Spiral order']],
+    'rotate-matrix': [['rotateMatrix', 'Transpose + reverse']],
+    'bit-basics': [['bitBasics', 'Operators + count bits']],
+    'xor-tricks': [['xorSingle', 'Single number']],
+    'bitmask-subsets': [['bitSubsets', 'Masks as subsets']],
+    gcd: [['gcd', 'Euclid']],
+    sieve: [['sieve', 'Primes up to 30']],
+    'fast-power': [['fastPow', 'Square and multiply']],
+    'fenwick-tree': [['fenwick', 'Query + update']],
+    'segment-tree': [['segTree', 'Range sum query']],
+    'clone-graph': [['cloneGraph', 'BFS + map']],
+    'radix-sort': [['radixSort', 'Digit by digit']],
+    'randomized-set': [['randomizedSet', 'Swap with last']],
+    'time-map': [['timeMap', 'Binary search on time']],
+    'hit-counter': [['hitCounter', 'Queue of hits']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
-  const ARR2_VIZ = ['recDigits', 'combSum', 'genParens', 'greedyCoins', 'jumpGame', 'cookies', 'sweepLine', 'removeKDigits', 'stringBasics', 'expandCenter', 'decodeString', 'kmpMatch', 'rabinKarp', 'heapPQ', 'topK', 'kWay', 'twoHeaps', 'meetingRooms', 'ropes', 'removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
-  const DP_VIZ = ['gasStation', 'intervalSched', 'mergeIntervals', 'anagramCount', 'kmpLps', 'prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
-  const GRID_VIZ = ['nQueens', 'gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
+  const ARR2_VIZ = ['radixSort', 'randomizedSet', 'timeMap', 'hitCounter', 'recDigits', 'combSum', 'genParens', 'greedyCoins', 'jumpGame', 'cookies', 'sweepLine', 'removeKDigits', 'stringBasics', 'expandCenter', 'decodeString', 'kmpMatch', 'rabinKarp', 'heapPQ', 'topK', 'kWay', 'twoHeaps', 'meetingRooms', 'ropes', 'removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
+  const DP_VIZ = ['bigO', 'bitBasics', 'xorSingle', 'bitSubsets', 'gcd', 'fastPow', 'fenwick', 'gasStation', 'intervalSched', 'mergeIntervals', 'anagramCount', 'kmpLps', 'prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
+  const GRID_VIZ = ['spiral', 'rotateMatrix', 'sieve', 'nQueens', 'gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
   // the original bar-chart animations take a random array; everything else draws its own fixed example
   const BAR_VIZ = ['bubble', 'selection', 'insertion', 'mergeSort', 'quick', 'heap', 'counting', 'merge', 'partition', 'dutch', 'gap', 'linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
   T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = !BAR_VIZ.includes(t.viz); t.weighted = WEIGHTED.includes(t.viz); } });
