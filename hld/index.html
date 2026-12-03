@@ -181,6 +181,40 @@
   .script{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--border-strong);margin-left:8px}
   .script > div{position:relative;padding:4px 0 16px 20px} .script > div::before{content:"";position:absolute;left:-7px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--accent)}
   .script b{font-size:14.5px} .script small{font:600 12px var(--mono);color:var(--muted);margin-right:8px} .script p{margin:5px 0 0;font-size:14.5px;line-height:1.6;max-width:78ch}
+  /* app-like topic: steps, one pane at a time */
+  .stepbar{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel2)}
+  .stepbar button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--muted);font:600 13px var(--sans);cursor:pointer;white-space:nowrap}
+  .stepbar button i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;font:600 11px var(--mono)}
+  .stepbar button.seen{color:var(--text)} .stepbar button.seen i{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
+  .stepbar button[aria-selected="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)} .stepbar button[aria-selected="true"] i{border-color:var(--accent);background:none;color:var(--accent)}
+  .pane{display:flex;flex-direction:column;gap:16px;min-height:220px;animation:fadein .18s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .panenav{display:flex;gap:8px;align-items:center;justify-content:space-between;padding-top:6px}
+  .panenav .hint{font-size:12.5px;color:var(--faint)}
+  /* flashcards */
+  .card{display:flex;flex-direction:column;gap:14px;padding:22px 24px;border:1.5px solid var(--border-strong);border-radius:var(--r);background:var(--panel)}
+  .card .cq{font:600 18px/1.4 var(--sans)} .card .cn{font:600 12px var(--mono);color:var(--muted)}
+  .card .ca{padding:14px 16px;border-radius:var(--r-sm);background:var(--panel2);font-size:15px;line-height:1.6}
+  .card .rate{display:flex;gap:8px;flex-wrap:wrap} .card .rate button.on{outline:2px solid var(--accent)}
+  .dots{display:flex;gap:6px} .dots span{width:10px;height:10px;border-radius:50%;background:var(--border-strong)} .dots span.k{background:var(--ok)} .dots span.p{background:#d98a2b} .dots span.m{background:#d9534f} .dots span.cur{outline:2px solid var(--accent);outline-offset:2px}
+  /* you decide (trade-offs) */
+  .dec{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .dec b{font-size:15px} .dec .opts{display:flex;gap:8px;flex-wrap:wrap}
+  .dec .opts button{flex:1 1 220px;text-align:left;padding:11px 14px;border:1.5px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel2);font:500 14px var(--sans);color:var(--text);cursor:pointer}
+  .dec .opts button:hover:not(:disabled){border-color:var(--accent)}
+  .dec .opts button.right{border-color:var(--ok);background:var(--ok-soft)} .dec .opts button.wrong{border-color:#d9534f;opacity:.75}
+  .dec .why{font-size:14.5px;line-height:1.55;color:var(--muted)}
+  /* estimator */
+  .calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel2)}
+  .calc label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)} .calc input{padding:7px 9px;border:1px solid var(--border-strong);border-radius:6px;background:var(--panel);color:var(--text);font:500 14px var(--mono);width:100%}
+  .calc-out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .calc-out div{padding:12px 14px;border-radius:var(--r-sm);border:1.5px solid var(--accent);background:var(--accent-soft)} .calc-out b{display:block;font:700 20px var(--mono);color:var(--accent)} .calc-out span{font-size:12.5px;color:var(--muted)}
+  /* clickable diagram */
+  .dg-b{cursor:pointer;transition:transform .12s,box-shadow .12s} .dg-b:hover{transform:translateY(-1px)}
+  .dg-b.hot{box-shadow:0 0 0 3px var(--accent);transform:scale(1.06)}
+  .dg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .dg-pop{padding:12px 14px;border-radius:var(--r-sm);border:1px solid var(--accent);background:var(--accent-soft);font-size:14.5px;line-height:1.5}
+  .dg-pop[hidden]{display:none} .dg-pop b{display:block;margin-bottom:3px}
   .lvl{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font:600 10.5px var(--mono);color:var(--muted);border:1px solid var(--border)}
 </style>
 </head>
@@ -203,25 +237,9 @@
       </div>
       <div class="vid" id="vid" hidden></div>
       <div class="tbody" id="tbody">
-        <div class="dz" id="dz" hidden></div>
-        <div class="flow-h" id="flow-h" hidden>How it fits together</div>
-        <div class="dg" id="flow" hidden></div>
-        <h3 class="sub-h" id="script-h" hidden>The interview, minute by minute</h3>
-        <div class="script" id="script" hidden></div>
-        <div class="tblw" id="table" hidden></div>
-        <h3 class="sub-h" id="pts-h"></h3>
-        <ul class="pts" id="pts"></ul>
-        <h3 class="sub-h" id="deep-h" hidden>Deep dives</h3>
-        <ul class="pts" id="deep" hidden></ul>
-        <h3 class="sub-h" id="trade-h" hidden>Trade-offs to say out loud</h3>
-        <div class="tblw" id="trade" hidden></div>
-        <h3 class="sub-h" id="lv-h" hidden>What each level is expected to cover</h3>
-        <div class="lv" id="lv" hidden></div>
-        <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
-        <h3 class="sub-h asks-h">Questions interviewers ask <small>Try answering first, then open</small></h3>
-        <div class="asks" id="asks"></div>
-        <div class="self"><b id="self-t">Think it through</b><p id="practice"></p>
-          <div class="acts"><a class="btn primary" id="mock" href="../practice/?track=hld" hidden>Try a system design mock interview</a><label class="selfdone"><input type="checkbox" id="self-done"> I've worked it out</label></div></div>
+        <div class="stepbar" id="stepbar" role="tablist"></div>
+        <div class="pane" id="pane"></div>
+        <div class="panenav" id="panenav"></div>
         <div class="markrow" id="markrow"></div>
       </div>
       <div class="lockbox" id="lockbox" hidden></div>
@@ -256,7 +274,13 @@
     const rows = flow.split('\n').map((line) => {
       let l = line.replace(/[↘↙↖↗]/g, '').trim(), lab = '';
       const m = l.match(/^([A-Z][A-Za-z ]{1,24}):\s+(.*)$/); if (m) { lab = m[1]; l = m[2]; }
-      const parts = l.split(/\s*(→|⇄)\s*/).filter((x) => x && x.trim());
+      // split on arrows, but not ones inside brackets like "Cache (code → URL)"
+      const parts = []; let buf = '', depth = 0;
+      for (const ch of l) {
+        if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
+        if ((ch === '→' || ch === '⇄') && !depth) { if (buf.trim()) parts.push(buf.trim()); parts.push(ch); buf = ''; } else buf += ch;
+      }
+      if (buf.trim()) parts.push(buf.trim());
       if (!parts.length) return '';
       return `<div class="dg-row">${lab ? `<span class="dg-lab">${esc(lab)}</span>` : ''}${parts.map((x) => x === '→' ? '<span class="dg-a">→</span>' : x === '⇄' ? '<span class="dg-a">⇄</span>' : `<span class="dg-b k-${kindOf(x)}">${esc(/^\(.*\)$/.test(x) ? x.slice(1, -1) : x)}</span>`).join('')}</div>`;
     }).join('');
@@ -281,7 +305,7 @@
       const ci = CHAPTERS.indexOf(sec);
       sec = CHAPTERS[(ci + (i < 0 ? -1 : 1) + CHAPTERS.length) % CHAPTERS.length]; i = i < 0 ? sec.items.length - 1 : 0;
     }
-    idx = i; heading();
+    idx = i; qi = 0; shown = false; heading();
     YTB.markNav(`hld/?t=${sec.key}`);
     const it = sec.items[idx], locked = isLocked(idx), design = !!it.level;
     // locked: only the title and the Premium box, nothing of the topic itself
@@ -289,28 +313,7 @@
     if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     $('name').textContent = it.name; $('line').textContent = it.line;
     $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
-    // a full design: requirements, estimates, API and data first, like in the interview
-    $('dz').hidden = !design;
-    if (design) $('dz').innerHTML = `<div><b>Requirements</b><ul>${li(it.reqs)}</ul></div><div><b>Scale estimates</b><p>${esc(it.scale)}</p></div>`
-      + `<div><b>API</b><ul>${it.api.map((a) => `<li><code>${esc(a)}</code></li>`).join('')}</ul></div><div><b>Data model</b><p>${esc(it.data)}</p></div>`;
-    $('flow').hidden = $('flow-h').hidden = !it.flow; $('flow').innerHTML = it.flow ? diagram(it.flow) : '';
-    $('script').hidden = $('script-h').hidden = !it.script;
-    $('script').innerHTML = (it.script || []).map(([t, h, x]) => `<div><small>${esc(t)}</small><b>${esc(h)}</b><p>${esc(x)}</p></div>`).join('');
-    $('table').hidden = !it.table;
-    $('table').innerHTML = it.table ? `<table class="tbl"><tr><th>You need</th><th>Reach for</th><th>Because</th></tr>${it.table.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '';
-    $('trade').hidden = $('trade-h').hidden = !it.tradeoffs;
-    $('trade').innerHTML = it.tradeoffs ? `<table class="tbl"><tr><th>Decision</th><th>We chose</th><th>Instead of</th><th>Why</th></tr>${it.tradeoffs.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '';
-    $('lv').hidden = $('lv-h').hidden = !it.levels;
-    $('lv').innerHTML = it.levels ? ['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('') : '';
-    $('flow-h').textContent = design ? 'High level design' : 'How it fits together';
-    $('pts-h').textContent = design ? 'How it works' : 'Key ideas';
-    $('pts').innerHTML = li(it.points);
-    $('deep').hidden = $('deep-h').hidden = !it.deep; $('deep').innerHTML = it.deep ? li(it.deep) : '';
-    $('tip').textContent = it.tip;
-    $('asks').innerHTML = (it.asks || []).map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
-    $('self-t').textContent = design ? 'Follow-up question' : 'Think it through'; $('practice').textContent = it.practice;
-    $('mock').hidden = !design;
-    $('self-done').checked = YTB.solved.has('hld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
+    steps = buildSteps(it, design); step = 0; drawStep();
     drawMark();
     document.title = `${it.name} — System design — YourTechBuddy`;
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
@@ -319,7 +322,116 @@
     $('vid').hidden = locked;
     $('vid').innerHTML = locked ? '' : `<div class="vsoon"><span><b>🎬 Video coming soon</b>The video for this topic is being recorded. Read the notes below for now.</span><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe for it ↗</a></div>`;
   }
-  $('self-done').addEventListener('change', (e) => { YTB.solved.set('hld:' + keyOf(), e.target.checked); e.target.closest('.self').classList.toggle('solved', e.target.checked); });
+  /* ---------- steps: each topic is worked through one part at a time ---------- */
+  let steps = [], step = 0;
+  const QUIZ = 'ytb:hld-quiz', quiz = () => YTB.LS.get(QUIZ, {}); // "chapter:topic:n" → k (knew) / p (partly) / m (missed)
+  function buildSteps(it, design) {
+    const S = [];
+    const learn = () => `${it.flow ? diagramBlock(it.flow) : ''}${it.script ? `<div class="script">${it.script.map(([t, h, x]) => `<div><small>${esc(t)}</small><b>${esc(h)}</b><p>${esc(x)}</p></div>`).join('')}</div>` : ''}${it.table ? `<div class="tblw"><table class="tbl"><tr><th>You need</th><th>Reach for</th><th>Because</th></tr>${it.table.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}<h3 class="sub-h">${design ? 'How it works' : 'Key ideas'}</h3><ul class="pts">${li(it.points)}</ul>${it.key === 'estimation' || it.key === 'numbers' ? calcBlock() : ''}<div class="tip"><b>Interviewers look for</b><span>${esc(it.tip)}</span></div>`;
+    if (design) {
+      S.push(['Requirements', () => `<div class="dz"><div><b>Functional and non-functional</b><ul>${li(it.reqs)}</ul></div><div><b>Scale</b><p>${esc(it.scale)}</p></div></div><h3 class="sub-h">Work the numbers yourself</h3>${calcBlock()}`]);
+      S.push(['API and data', () => `<div class="dz"><div><b>API</b><ul>${it.api.map((x) => `<li><code>${esc(x)}</code></li>`).join('')}</ul></div><div><b>Data model</b><p>${esc(it.data)}</p></div></div>`]);
+      S.push(['Design', () => `${diagramBlock(it.flow)}<h3 class="sub-h">How it works</h3><ul class="pts">${li(it.points)}</ul>`]);
+      S.push(['Deep dives', () => `<ul class="pts">${li(it.deep)}</ul><div class="tip"><b>Interviewers look for</b><span>${esc(it.tip)}</span></div>`]);
+      S.push(['You decide', () => decideBlock(it.tradeoffs)]);
+    } else S.push(['Learn', learn]);
+    S.push(['Quiz', () => quizBlock(it)]);
+    S.push([design ? 'Your turn' : 'Apply', () => `<div class="self"><b>${design ? 'Follow-up question' : 'Think it through'}</b><p>${esc(it.practice)}</p><div class="acts">${design ? '<a class="btn primary" href="../practice/?track=hld">Try a system design mock interview</a>' : ''}<label class="selfdone"><input type="checkbox" id="self-done" ${YTB.solved.has('hld:' + keyOf()) ? 'checked' : ''}> I've worked it out</label></div></div>${it.levels ? `<h3 class="sub-h">What each level is expected to cover</h3><div class="lv">${['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('')}</div>` : ''}`]);
+    return S;
+  }
+  const seenSteps = new Set();
+  function drawStep() {
+    seenSteps.add(keyOf() + ':' + step);
+    $('stepbar').innerHTML = steps.map(([n], i) => `<button role="tab" data-step="${i}" aria-selected="${i === step}" class="${seenSteps.has(keyOf() + ':' + i) && i !== step ? 'seen' : ''}"><i>${seenSteps.has(keyOf() + ':' + i) && i !== step ? '✓' : i + 1}</i>${esc(n)}</button>`).join('');
+    $('pane').innerHTML = steps[step][1](); $('pane').style.animation = 'none'; void $('pane').offsetWidth; $('pane').style.animation = '';
+    const last = step === steps.length - 1;
+    $('panenav').innerHTML = `${step ? `<button class="btn" data-go="${step - 1}">← ${esc(steps[step - 1][0])}</button>` : '<span></span>'}<span class="hint">Step ${step + 1} of ${steps.length}</span>${last ? '<span></span>' : `<button class="btn primary" data-go="${step + 1}">${esc(steps[step + 1][0])} →</button>`}`;
+    $('markrow').hidden = !last;
+    const sel = $('stepbar').querySelector('[aria-selected="true"]'); if (sel) $('stepbar').scrollLeft = sel.offsetLeft - $('stepbar').clientWidth / 2 + sel.offsetWidth / 2; // phones: keep the current step in view
+    if (window.calcInit) calcInit();
+    const sd = document.getElementById('self-done');
+    if (sd) sd.onchange = (e) => { YTB.solved.set('hld:' + keyOf(), e.target.checked); e.target.closest('.self').classList.toggle('solved', e.target.checked); };
+  }
+  $('stepbar').addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) { step = +b.dataset.step; drawStep(); } });
+  $('panenav').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { step = +b.dataset.go; drawStep(); $('stepbar').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+
+  // flashcards: think, reveal, rate yourself; what you missed shows up for revision on the overview
+  let qi = 0, shown = false;
+  function quizBlock(it) {
+    const q = quiz(), k = (n) => keyOf() + ':' + n, n = it.asks.length;
+    if (qi >= n) {
+      const r = it.asks.map((_, i) => q[k(i)]), knew = r.filter((x) => x === 'k').length;
+      return `<div class="card"><span class="cn">Done</span><div class="cq">You knew ${knew} of ${n}</div><div class="dots">${r.map((x) => `<span class="${x || ''}"></span>`).join('')}</div><p style="margin:0;color:var(--muted)">${knew === n ? 'Solid. Move on.' : 'The ones you missed are saved under "Revise" on the System design page.'}</p><div class="rate"><button class="btn" data-q="restart">Go again</button></div></div>`;
+    }
+    const [question, answer] = it.asks[qi], cur = q[k(qi)];
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><span class="cn">Question ${qi + 1} of ${n}</span><div class="dots">${it.asks.map((_, i) => `<span class="${q[k(i)] || ''} ${i === qi ? 'cur' : ''}"></span>`).join('')}</div></div>
+      <div class="cq">${esc(question)}</div>
+      ${shown ? `<div class="ca">${esc(answer)}</div><div class="rate"><span style="align-self:center;color:var(--muted);font-size:13.5px">How did you do?</span><button class="btn ${cur === 'k' ? 'on' : ''}" data-q="k">✓ Knew it</button><button class="btn ${cur === 'p' ? 'on' : ''}" data-q="p">~ Partly</button><button class="btn ${cur === 'm' ? 'on' : ''}" data-q="m">✗ Missed it</button></div>`
+        : `<p style="margin:0;color:var(--muted)">Answer it out loud or in your head first.</p><div class="rate"><button class="btn primary" data-q="show">Reveal answer</button></div>`}</div>`;
+  }
+  $('pane').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-q]'); if (!b) return;
+    const a = b.dataset.q;
+    if (a === 'show') shown = true;
+    else if (a === 'restart') { qi = 0; shown = false; }
+    else { const q = quiz(); q[keyOf() + ':' + qi] = a; YTB.LS.set(QUIZ, q); qi++; shown = false; }
+    $('pane').innerHTML = steps[step][1]();
+  });
+
+  // you decide: pick the option you'd choose for each trade-off, then see the reasoning
+  function decideBlock(rows) {
+    return `<p style="margin:0;color:var(--muted)">For each decision, pick what you'd do in the interview.</p>` + rows.map(([d, ours, alt, why], i) => {
+      const opts = (i + d.length) % 2 ? [[ours, 1], [alt, 0]] : [[alt, 0], [ours, 1]];
+      return `<div class="dec" data-dec="${i}"><b>${esc(d)}</b><div class="opts">${opts.map(([o, ok]) => `<button data-ok="${ok}">${esc(o)}</button>`).join('')}</div><div class="why" hidden>${esc(why)}</div></div>`;
+    }).join('');
+  }
+  $('pane').addEventListener('click', (e) => {
+    const b = e.target.closest('.dec .opts button'); if (!b) return;
+    const box = b.closest('.dec');
+    box.querySelectorAll('.opts button').forEach((x) => { x.disabled = true; if (x.dataset.ok === '1') x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+    const w = box.querySelector('.why'); w.hidden = false;
+    w.innerHTML = `${b.dataset.ok === '1' ? '<b style="color:var(--ok)">Right.</b> ' : '<b>Most designs pick the other one.</b> '}${w.textContent}`;
+  });
+
+  // estimator: live numbers from a few assumptions
+  function calcBlock() {
+    return `<div class="calc" id="calc"><label>Daily active users (millions)<input type="number" data-c="dau" value="100" min="0" step="any"></label><label>Writes per user per day<input type="number" data-c="w" value="2" min="0" step="any"></label><label>Reads per write<input type="number" data-c="r" value="20" min="0" step="any"></label><label>Bytes per write<input type="number" data-c="b" value="1000" min="0" step="any"></label><label>Years kept<input type="number" data-c="y" value="5" min="0" step="any"></label><label>Peak / average<input type="number" data-c="pk" value="3" min="1" step="any"></label></div><div class="calc-out" id="calc-out"></div>`;
+  }
+  const fmt = (n) => n >= 1e15 ? (n / 1e15).toFixed(1) + ' PB' : n >= 1e12 ? (n / 1e12).toFixed(1) + ' TB' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n) + ' B';
+  const num = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : n.toFixed(n < 10 ? 1 : 0);
+  window.calcInit = () => {
+    const c = document.getElementById('calc'); if (!c) return;
+    const run = () => {
+      const v = {}; c.querySelectorAll('[data-c]').forEach((i) => { v[i.dataset.c] = Math.max(0, +i.value || 0); });
+      const wps = v.dau * 1e6 * v.w / 86400, rps = wps * v.r, day = v.dau * 1e6 * v.w * v.b;
+      document.getElementById('calc-out').innerHTML = `<div><b>${num(wps)}/s</b><span>writes, ${num(wps * v.pk)}/s at peak</span></div><div><b>${num(rps)}/s</b><span>reads, ${num(rps * v.pk)}/s at peak</span></div><div><b>${fmt(day)}</b><span>new data per day</span></div><div><b>${fmt(day * 365 * v.y * 3)}</b><span>after ${v.y} years with 3 copies</span></div><div><b>${fmt(rps * v.b * 8 / 8)}/s</b><span>read bandwidth (if reads return one item)</span></div>`;
+    };
+    c.oninput = run; run();
+  };
+
+  // diagram you can poke: click a box to learn what it is, or watch a request walk through it
+  const WHAT = { client: ['Client', 'The user\'s app or browser, or another system starting the request.', 'client-server'], edge: ['Edge / CDN / DNS', 'Serves content from close to the user and absorbs traffic before it reaches you.', 'cdn'],
+    gw: ['Gateway / load balancer', 'The front door: spreads traffic, checks auth and limits, routes to services.', 'load-balancer'], cache: ['Cache / in-memory', 'Keeps hot data in memory so most reads never touch the database.', 'caching'],
+    queue: ['Queue / stream', 'Lets work happen later or fan out to many consumers, absorbing spikes.', 'queues'], data: ['Storage', 'Where data lives durably: databases, blob storage, indexes.', 'databases'], svc: ['Service', 'Your code: stateless servers or workers doing one job.', 'scaling'] };
+  const TOPIC_OF = [[/redis/i, 'redis'], [/kafka/i, 'kafka-deep'], [/blob|s3/i, 'blob-storage'], [/search|index/i, 'search'], [/cdn/i, 'cdn'], [/dns/i, 'dns'], [/gateway/i, 'api-gateway'], [/websocket|sse/i, 'realtime'], [/vector|embed/i, 'embeddings-vector'], [/ledger/i, 'payments'], [/rate limit/i, 'rate-limiting'], [/geo|cell/i, 'geo']];
+  function diagramBlock(flow) {
+    return `<div class="dg-tools"><button class="btn sm" data-walk>▶ Walk a request</button><span class="hint" style="font-size:12.5px;color:var(--faint)">Click any box to see what it does</span></div><div class="dg" id="dgm">${diagram(flow)}</div><div class="dg-pop" id="dgpop" hidden></div>`;
+  }
+  const findTopic = (k) => { for (const c of CHAPTERS) { const it = c.items.find((x) => x.key === k); if (it) return { c, it }; } return null; };
+  $('pane').addEventListener('click', (e) => {
+    if (e.target.closest('[data-walk]')) {
+      const boxes = [...document.querySelectorAll('#dgm .dg-b')]; let i = 0;
+      const tick = () => { boxes.forEach((x) => x.classList.remove('hot')); if (i < boxes.length) { boxes[i++].classList.add('hot'); setTimeout(tick, 550); } };
+      tick(); return;
+    }
+    const bx = e.target.closest('#dgm .dg-b'); if (!bx) return;
+    document.querySelectorAll('#dgm .dg-b').forEach((x) => x.classList.toggle('hot', x === bx));
+    const kind = (bx.className.match(/k-(\w+)/) || [, 'svc'])[1], [t, d, def] = WHAT[kind] || WHAT.svc;
+    const tk = (TOPIC_OF.find(([re]) => re.test(bx.textContent)) || [, def])[1], tp = findTopic(tk);
+    const pop = $('dgpop'); pop.hidden = false;
+    pop.innerHTML = `<b>${esc(bx.textContent)} · ${esc(t)}</b>${esc(d)}${tp && tp.it !== sec.items[idx] ? ` <a href="?t=${tp.c.key}&p=${tp.it.key}">Learn: ${esc(tp.it.name)} →</a>` : ''}`;
+  });
+
   function drawMark() {
     const done = !!read()[keyOf()];
     $('markrow').innerHTML = done
@@ -415,7 +527,12 @@
     const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
     const li2 = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
     const next = flat.slice(li2 + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
-    $('ov').innerHTML = roadmap() + YTB.overview({
+    // questions you missed or half-knew in the quizzes, to revise
+    const q = quiz(), weak = {};
+    Object.entries(q).forEach(([k, v]) => { if (v === 'k') return; const [c, t] = k.split(':'); weak[c + ':' + t] = (weak[c + ':' + t] || 0) + 1; });
+    const wl = Object.entries(weak).map(([k, n]) => { const [c, t] = k.split(':'), ch = getCh(c), it = ch && ch.items.find((x) => x.key === t); return it ? { c, it, n } : null; }).filter(Boolean);
+    const revise = wl.length ? `<section class="panel" style="padding:16px 20px;margin-bottom:18px"><div class="rm-h" style="margin:0 0 10px"><h2>Revise</h2><p>${wl.reduce((n, x) => n + x.n, 0)} questions you missed or half-knew</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${wl.map((x) => `<a class="btn sm" href="?t=${x.c}&p=${x.it.key}&s=quiz">${esc(x.it.name)} · ${x.n}</a>`).join('')}</div></section>` : '';
+    $('ov').innerHTML = revise + roadmap() + YTB.overview({
       chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
       cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li2 >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
     });
@@ -426,7 +543,8 @@
     if (!u.get('t') && !u.get('p')) { $('vid').innerHTML = ''; YTB.markNav('hld/'); drawOverview(); return; }
     overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
     sec = getCh(u.get('t')) || CHAPTERS[0];
-    return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
+    show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
+    if (u.get('s') === 'quiz' && steps.length) { step = steps.findIndex(([n]) => n === 'Quiz'); drawStep(); }
   }
   YTB.inPage(route);
   const known = YTB.accessNow();
