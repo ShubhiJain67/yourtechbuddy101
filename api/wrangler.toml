@@ -24,8 +24,6 @@ COURSE_ACCESS_DAYS = "365"
 #   ADMIN_EMAILS     comma-separated Google emails that get admin access
 #   YOUTUBE_API_KEY  YouTube Data API v3 key (for playlist import + durations)
 #   RESEND_API_KEY   Resend API key (free plan) for emailing resume review requests
-# "Email me this plan" (learning paths) emails visitors, so it needs a domain verified in Resend. Once yourtechbuddy101.com is
-# verified there, set PLAN_FROM below (e.g. PLAN_FROM = "YourTechBuddy <plan@yourtechbuddy101.com>"). Until then the form stays hidden.
 #   RAZORPAY_KEY_SECRET      Razorpay Key Secret (Dashboard → Account & Settings → API keys), pairs with RAZORPAY_KEY_ID above
 #   RAZORPAY_WEBHOOK_SECRET  secret you choose when adding the webhook (…/api/pay/webhook, events: order.paid)
 

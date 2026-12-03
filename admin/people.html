@@ -57,7 +57,7 @@
     ['name', 'Name'], ['created_at', 'Joined'], ['last_active', 'Last active'], ['source', 'Came from'], ['courses', 'Pass'],
     ['lessons', 'Lessons done', 1], ['mocks', 'Mocks started', 1], ['mocks_done', 'Mocks finished', 1], ['paid', 'Paid (₹)', 1], ['ai_reviews', 'AI reviews', 1], ['questions', 'Questions asked', 1], ['resumes', 'Resumes sent', 1],
   ];
-  let users = [], leads = [], sort = ['created_at', -1], q = '';
+  let users = [], sort = ['created_at', -1], q = '';
   const srcText = (s) => { if (!s) return ''; const [src, ...v] = String(s).split(':'); return (src === 'youtube' ? 'YouTube' : src) + (v.length ? ' · ' + v.join(':') : ''); };
 
   function rows() {
@@ -92,12 +92,7 @@
         <div class="tile"><b>${fromYt}</b><span>came from a YouTube video</span></div><div class="tile"><b>${buyers}</b><span>paying customers</span></div><div class="tile"><b>₹${revenue.toLocaleString('en-IN')}</b><span>total revenue (before Razorpay fees)</span></div></div>
       <div class="bar"><input id="q" type="search" placeholder="Search by name or email" value="${esc(q)}"><span class="note" id="shown"></span></div>
       <div class="tw" id="tbl"></div>
-      <p class="note">Everyone here signed in with Google. "Last active" is their latest sign-in, finished lesson or mock interview. The CSV and "Copy all emails" use the current search.</p>
-      <div class="head" style="margin-top:28px"><h2 style="margin:0">Asked for a plan by email</h2><button class="btn" id="copy-leads">Copy these emails</button></div>
-      <p class="note">From "Email me this plan" on the learning paths page: people who weren't ready to start yet. Good people to follow up with.</p>
-      <div class="tw" id="leads">${leads.length ? `<table><tr><th>Email</th><th>Plan</th><th>Asked</th><th>Email sent</th></tr>${leads.map((l) => `<tr><td>${esc(l.email)}</td><td>${l.path === 'intern' ? 'Intern → SDE1' : 'SDE1 → SDE2'}</td><td>${new Date(l.created_at * 1000).toLocaleDateString('en-IN')}</td><td>${l.sent_at ? '✓' : 'not sent (email not switched on)'}</td></tr>`).join('')}</table>` : '<p class="note">Nobody yet.</p>'}</div>`;
-    const cl = document.getElementById('copy-leads');
-    cl.onclick = async () => { const list = leads.map((l) => l.email).join(', '); try { await navigator.clipboard.writeText(list); cl.textContent = `Copied ${leads.length}`; } catch { prompt('Copy these emails:', list); } };
+      <p class="note">Everyone here signed in with Google. "Last active" is their latest sign-in, finished lesson or mock interview. The CSV and "Copy all emails" use the current search.</p>`;
     document.getElementById('q').oninput = (e) => { q = e.target.value; drawTable(); };
     document.getElementById('dl').onclick = csv;
     document.getElementById('copy').onclick = async (e) => {
@@ -117,7 +112,6 @@
     if (!YTB.user) return; // the site-wide sign-in screen shows instead
     if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
     gate('Loading…');
-    leads = await YTB.api('/api/admin/plan-leads').then((r) => r.leads).catch(() => []); // plan emails (works once migration 0018 is run)
     try { users = (await YTB.api('/api/admin/users')).users.map((u) => ({ ...u, source: u.source || '', courses: u.courses || '', paid: u.paid || 0 })); } catch (e) { return gate(`<b>Couldn't load people</b><span>${esc(e.message)}${e.status === 404 ? ' — deploy the API first (npx wrangler deploy).' : ''}</span>`); }
     draw();
   })();

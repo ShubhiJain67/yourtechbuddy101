@@ -136,18 +136,8 @@ async function route(req, env) {
     if (res) return res;
   }
 
-  // "Email me this plan" (learning paths page)
-  if (path === '/api/plan-email') {
-    if (m === 'GET') return json({ ready: planEmailReady(env) });
-    if (m === 'POST') return planEmail(req, env, await readJSON(req));
-  }
-
   if (path.startsWith('/api/admin/')) {
     await requireAdmin(req, env);
-    if (path === '/api/admin/plan-leads' && m === 'GET') {
-      const rows = (await env.DB.prepare('SELECT email, path, created_at, sent_at FROM plan_leads ORDER BY created_at DESC LIMIT 500').all()).results;
-      return json({ leads: rows });
-    }
     if ((mt = path.match(/^\/api\/admin\/courses\/([a-z0-9-]+)$/))) {
       if (m === 'PUT') return saveCourse(env, mt[1], await readJSON(req));
       if (m === 'DELETE') return deleteCourse(env, mt[1]);
@@ -282,49 +272,6 @@ async function requireUser(req, env) {
   if (!u) throw httpError(401, 'Please sign in');
   return u;
 }
-/* ---------- "Email me this plan": the week-by-week learning path, sent to someone who isn't starting today ----------
-   Sending needs RESEND_API_KEY and PLAN_FROM (an address on a domain verified in Resend). Without them the
-   request is still saved, and the page doesn't offer the form (GET /api/plan-email says ready: false). */
-const PATH_TITLES = { sde1: 'From SDE1 to SDE2 in 8 weeks', intern: 'From intern to SDE1 in 8 weeks' };
-const planEmailReady = (env) => !!(env.RESEND_API_KEY && env.PLAN_FROM);
-async function planEmail(req, env, b) {
-  const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw httpError(400, 'Enter a valid email address.');
-  const pathKey = PATH_TITLES[b.path] ? b.path : null;
-  if (!pathKey) throw httpError(400, 'Unknown plan.');
-  const ip = req.headers.get('CF-Connecting-IP') || '', t = now();
-  const fromIp = await env.DB.prepare('SELECT COUNT(*) AS n FROM plan_leads WHERE ip = ? AND created_at > ?').bind(ip, t - 86400).first();
-  if (ip && fromIp.n >= 10) throw httpError(429, "That's a lot of plans today. Please try again tomorrow.");
-  const prev = await env.DB.prepare('SELECT sent_at FROM plan_leads WHERE email = ? AND path = ?').bind(email, pathKey).first();
-  if (prev && prev.sent_at && prev.sent_at > t - 86400) return json({ ok: true, sent: true }); // already sent today
-  // the plan's weeks come from the page; only links to this site are kept
-  const site = /^https:\/\/yourtechbuddy101\.com\//;
-  const weeks = (Array.isArray(b.weeks) ? b.weeks : []).slice(0, 12).map((w) => ({
-    t: str(w && w.t, 80), items: (Array.isArray(w && w.items) ? w.items : []).slice(0, 14).map((i) => ({ l: str(i && i.l, 120), u: site.test(String(i && i.u || '')) ? String(i.u).slice(0, 300) : '' })).filter((i) => i.l),
-  })).filter((w) => w.t && w.items.length);
-  if (!weeks.length) throw httpError(400, 'The plan is empty.');
-  await env.DB.prepare('INSERT INTO plan_leads (email, path, ip, created_at, sent_at) VALUES (?, ?, ?, ?, NULL) ON CONFLICT(email, path) DO UPDATE SET ip = excluded.ip, created_at = excluded.created_at')
-    .bind(email, pathKey, ip, t).run();
-  if (!planEmailReady(env)) return json({ ok: true, sent: false });
-  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const pathUrl = `https://yourtechbuddy101.com/paths/?p=${pathKey}&utm_source=plan-email`;
-  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:620px;color:#1a2b33">
-    <h2 style="margin:0 0 6px">${esc(PATH_TITLES[pathKey])}</h2>
-    <p style="color:#5b6b73;margin:0 0 18px">Your week-by-week plan from YourTechBuddy. Do the weeks in order; about 1.5 to 2 hours a day. Tick things off on <a href="${pathUrl}">the plan page</a> as you go.</p>
-    ${weeks.map((w, i) => `<h3 style="margin:18px 0 6px;font-size:16px">Week ${i + 1}: ${esc(w.t)}</h3><ul style="margin:0;padding-left:20px;line-height:1.7">${w.items.map((x) => `<li>${x.u ? `<a href="${esc(x.u)}">${esc(x.l)}</a>` : esc(x.l)}</li>`).join('')}</ul>`).join('')}
-    <p style="margin:24px 0 0"><a href="${pathUrl}" style="background:#13707E;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Start week 1</a></p>
-    <p style="color:#8a979d;font-size:12px;margin-top:24px">You asked for this plan on yourtechbuddy101.com. Reply to this email with any question.</p></div>`;
-  const text = `${PATH_TITLES[pathKey]}\n\n` + weeks.map((w, i) => `Week ${i + 1}: ${w.t}\n` + w.items.map((x) => `- ${x.l}${x.u ? ' ' + x.u : ''}`).join('\n')).join('\n\n') + `\n\nStart here: ${pathUrl}`;
-  const r = await fetch(env.RESEND_URL || 'https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.PLAN_FROM, to: [email], reply_to: env.RESUME_TO ? env.RESUME_TO.split(',')[0].trim() : undefined, subject: `Your plan: ${PATH_TITLES[pathKey]}`, html, text }),
-  });
-  if (!r.ok) { console.log('plan email failed', r.status, await r.text().catch(() => '')); throw httpError(502, "Couldn't send the email right now. Please try again in a few minutes."); }
-  await env.DB.prepare('UPDATE plan_leads SET sent_at = ? WHERE email = ? AND path = ?').bind(t, email, pathKey).run();
-  return json({ ok: true, sent: true });
-}
-
 async function requireAdmin(req, env) {
   const u = await requireUser(req, env);
   if (!u.isAdmin) throw httpError(403, 'Admins only');

@@ -41,7 +41,6 @@
   .tag.dsa{color:#3a6fd8} .tag.lld{color:#7a5ad8} .tag.hld{color:#2a8f88} .tag.mock{color:#c0508a} .tag.do{color:#b9772a}
   .pmail{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;margin-bottom:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
   .pmail span{flex:1 1 260px;font-size:14px;color:var(--muted);line-height:1.45} .pmail b{display:block;color:var(--text);font-size:15px}
-  .pmail input{flex:1 1 200px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:500 14.5px var(--sans)}
   .pmail .pm-msg{flex:1 1 100%;font-size:13px;color:var(--muted)} .pmail .pm-msg:empty{display:none}
   .wgoal{padding:10px 18px 4px;font-size:13.5px;color:var(--muted)}
   @media (max-width:640px){ .wk .wbar{display:none} .it{padding:9px 14px} }
@@ -148,7 +147,7 @@
     $('pbody').innerHTML = `<section class="panel phero"><div class="pring"><svg viewBox="0 0 86 86" width="86" height="86"><circle class="r-bg" cx="43" cy="43" r="36"/><circle class="r-fg" cx="43" cy="43" r="36" stroke-dasharray="${(pct / 100 * 226.2).toFixed(1)} 226.2"/></svg><b>${pct}%</b></div>
         <div class="ptxt"><h2>${esc(P.title)}</h2><p>${esc(P.intro)}</p></div></section>
       ${next ? `<div class="next"><span><small>Up next · week ${next.wi + 1}</small><b>${esc(next.s[2])}</b></span>${next.s[0] === 'do' ? `<button class="btn primary" data-tick="${next.k}">Mark done</button>` : `<a class="btn primary" href="${href(next.s)}">Start →</a>`}</div>` : `<div class="next"><span><small>Done</small><b>You finished the whole path. Book a mock with a real engineer to check you're ready.</b></span><a class="btn primary" href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a></div>`}
-      ${mailOn ? `<form class="pmail" id="pmail"><span><b>Not starting today?</b>Get this 8-week plan in your inbox, with every link.</span><input type="email" required placeholder="you@email.com" value="${esc(YTB.user?.email || '')}" aria-label="Your email"><button class="btn primary">Email me the plan</button><small class="pm-msg"></small></form>` : ''}
+      <div class="pmail"><span><b>Not starting today?</b>Download this 8-week plan as a PDF, with every link, and start when you're ready.</span><button class="btn" type="button" id="pdf">⬇ Download plan (PDF)</button><small class="pm-msg"></small></div>
       <div class="weeks">${P.weeks.map((w, wi) => {
         const k = w.s.map((_, si) => id(P, wi, si)), c = k.filter((x) => d[x]).length;
         return `<details class="wk ${c === k.length ? 'done' : wi === curWeek ? 'cur' : ''}" ${wi === curWeek ? 'open' : ''}><summary><span class="wn">${c === k.length ? '✓' : wi + 1}</span><span class="wt"><b>Week ${wi + 1}: ${esc(w.t)}</b><span>${c} of ${k.length} done</span></span><span class="wbar"><i style="width:${Math.round(c / k.length * 100)}%"></i></span><span class="wc">${c}/${k.length}</span></summary>
@@ -169,21 +168,49 @@
     }
   });
   window.addEventListener('ytb:synced', draw);
-  // "Email me this plan": only offered when the site can actually send it
-  let mailOn = false;
-  if (YTB.apiOn) YTB.api('/api/plan-email').then((r) => { mailOn = !!r.ready; if (mailOn) draw(); }).catch(() => {});
+  // "Download plan (PDF)": built in the browser with jsPDF (loaded only when someone clicks), every step a link
   const abs = (h) => 'https://yourtechbuddy101.com/' + h.replace(/^\.\.\//, '');
-  $('pbody').addEventListener('submit', async (e) => {
-    const f = e.target.closest('#pmail'); if (!f) return;
-    e.preventDefault();
-    const btn = f.querySelector('button'), msg = f.querySelector('.pm-msg'), P = cur;
-    btn.disabled = true; msg.textContent = 'Sending…';
-    const weeks = P.weeks.map((w) => ({ t: w.t, items: w.s.map((s) => ({ l: s[2], u: href(s) ? abs(href(s)) : '' })) }));
+  const plain = (t) => String(t).replace(/→/g, 'to').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E]/g, '');
+  $('pbody').addEventListener('click', async (e) => {
+    const b = e.target.closest('#pdf'); if (!b) return;
+    const msg = b.parentNode.querySelector('.pm-msg'), P = cur;
+    b.disabled = true; msg.textContent = 'Making your PDF…';
     try {
-      const r = await YTB.api('/api/plan-email', { method: 'POST', body: { email: f.querySelector('input').value, path: P.key, weeks } });
-      msg.textContent = r.sent ? '✓ Sent. Check your inbox (and spam, just in case).' : '✓ Saved.';
-      YTB.track('plan-email', { path: P.key });
-    } catch (err) { msg.textContent = err.message; btn.disabled = false; }
+      await YTB.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48;
+      const d = done(); let y = M;
+      const room = (h) => { if (y + h > H - M) { doc.addPage(); y = M; } };
+      const lines = (t, size, style, color, x = M, w = W - 2 * M, lh = 1.4) => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); const L = doc.splitTextToSize(plain(t), w); room(L.length * size * lh); L.forEach((l) => { doc.text(l, x, y + size); y += size * lh; }); };
+      doc.setFillColor(19, 112, 126); doc.rect(0, 0, W, 6, 'F');
+      lines('YourTechBuddy - yourtechbuddy101.com', 9, 'normal', [110, 120, 125]); y += 4;
+      lines(P.title, 22, 'bold', [20, 30, 35]); y += 2;
+      lines(P.intro, 10.5, 'normal', [80, 90, 95]); y += 6;
+      lines('Tick each box as you finish it. Every line is a link to the topic on the site.', 9.5, 'italic', [110, 120, 125]); y += 8;
+      P.weeks.forEach((w, wi) => {
+        room(60); y += 8;
+        lines(`Week ${wi + 1}: ${w.t}`, 13.5, 'bold', [19, 112, 126]);
+        lines(w.g, 9.5, 'normal', [110, 120, 125]); y += 3;
+        w.s.forEach((st, si) => {
+          room(20); const ok = !!d[id(P, wi, si)], tag = TAG[st[0]], h = href(st);
+          doc.setDrawColor(150); doc.setLineWidth(0.8); doc.rect(M, y + 2, 9, 9);
+          if (ok) { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(30, 140, 80); doc.text('x', M + 2, y + 9.5); }
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(120, 130, 135); doc.text(tag.toUpperCase(), M + 16, y + 9.5);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...(h ? [19, 90, 110] : [40, 50, 55]));
+          const label = doc.splitTextToSize(plain(st[2]), W - 2 * M - 70)[0];
+          if (h) doc.textWithLink(label, M + 62, y + 10, { url: abs(h) }); else doc.text(label, M + 62, y + 10);
+          y += 17;
+        });
+      });
+      y += 10; room(40);
+      lines(`Your progress is saved on the site: ${abs('paths/?p=' + P.key)}`, 9.5, 'normal', [80, 90, 95]);
+      doc.link(M, y - 14, W - 2 * M, 14, { url: abs('paths/?p=' + P.key) });
+      const pages = doc.getNumberOfPages();
+      for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text(`${i} / ${pages}`, W - M, H - 24, { align: 'right' }); }
+      doc.save(`YourTechBuddy ${P.key === 'intern' ? 'Intern to SDE1' : 'SDE1 to SDE2'} plan.pdf`);
+      msg.textContent = '✓ Downloaded. Every line in the PDF is a link.';
+      YTB.track('plan-pdf', { path: P.key });
+    } catch (err) { msg.textContent = "Couldn't make the PDF. Check your connection and try again."; console.warn(err); }
+    b.disabled = false;
   });
   draw();
 </script>
