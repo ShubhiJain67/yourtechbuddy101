@@ -231,7 +231,6 @@ a:hover .thumb .play,a:focus-visible .thumb .play{opacity:1}
 
 .chip:empty{display:none}
 .tag{font:500 12px var(--sans);color:var(--muted);border-radius:99px;padding:2px 9px;background:var(--panel2)}
-.soon{font:500 11px var(--sans);color:var(--muted);border:1px dashed var(--border-strong);border-radius:99px;padding:1px 8px;white-space:nowrap}
 .note{color:var(--muted);font-size:14px}
 .hint{color:var(--muted)}
 .skel{background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));background-size:200% 100%;animation:skel 1.2s infinite;border-radius:var(--r-sm)}
@@ -301,11 +300,6 @@ footer a:hover{color:var(--text)}
   main:has(#pl:not([hidden])) .ph h1{font-size:19px;margin:0;color:var(--muted);font-weight:600}
   main:has(#pl:not([hidden])) .ph p{display:none}
   main:has(#pl:not([hidden])) .ph{margin-bottom:10px}
-  /* "video coming soon" becomes a slim strip */
-  .vsoon,.soon{padding:10px 12px!important;gap:10px!important}
-  .vsoon span{min-width:0!important;font-size:13.5px} .vsoon span br,.soon p{display:none}
-  .vsoon .btn,.soon .btn{min-height:32px;padding:5px 10px;font-size:13px}
-  .soon-ic{width:32px!important;height:32px!important}
 }
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

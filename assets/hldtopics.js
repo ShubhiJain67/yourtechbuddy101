@@ -1,7 +1,7 @@
 /* System design (HLD) course: building blocks first, then full designs. Generated from the HLD course plan.
    Building block topic: line, points, optional flow, tip (what interviewers look for), practice, asks ([question, model answer]).
    Design topic (level set): line, reqs, scale, api, data, flow, points, deep, tip, practice, asks.
-   Shown by hld/index.html?t=<chapter>&p=<topic>. Every topic says "Video coming soon" until its video is out. */
+   Shown by hld/index.html?t=<chapter>&p=<topic>. */
 (function () {
   const S = [
  {

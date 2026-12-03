@@ -111,10 +111,6 @@
   .dz b{display:block;font-size:13px;margin-bottom:6px} .dz ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
   .dz p{margin:0;font-size:14px;line-height:1.55} .dz code{font:12.5px var(--mono)}
   .sub-h{font:600 15px var(--sans);margin:0 0 -6px}
-  .vsoon{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:var(--r-sm);background:var(--panel2);font-size:13.5px}
-  .vsoon .vs-more{display:none} .vsoon .btn{min-height:30px;padding:4px 10px;font-size:13px}
-  .vsoon span{flex:1;min-width:0;line-height:1.4;color:var(--muted)} .vsoon b{display:inline;color:var(--text);font-weight:600}
-  @media (max-width:640px){ .vsoon .vs-more{display:none} .vsoon b{font-size:14px} }
 
   /* architecture diagram drawn from the flow text: one row of boxes per line */
   .dg{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);overflow-x:auto}
@@ -289,9 +285,7 @@
     document.title = `${it.name} — System design — YourTechBuddy`;
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
     drawList();
-    // videos are being recorded: say so (locked topics show only the Premium box)
-    $('vid').hidden = locked;
-    $('vid').innerHTML = locked ? '' : `<div class="vsoon"><span><b>🎬 Video coming soon</b><span class="vs-more">The video for this topic is being recorded. Read the notes below for now.</span></span><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe for it ↗</a></div>`;
+    $('vid').hidden = true; $('vid').innerHTML = ''; // a video appears here once one exists for the topic
   }
   /* ---------- steps: each topic is worked through one part at a time ---------- */
   let steps = [], step = 0;
@@ -492,7 +486,7 @@
     overviewOn = true;
     $('pl').hidden = true; $('ov').hidden = false;
     $('title').textContent = 'System design';
-    $('intro').textContent = 'Everything a good company expects you to know: the building blocks one at a time, then full designs, each with the questions interviewers actually ask. Videos are coming soon; every topic has written notes now.';
+    $('intro').textContent = 'Everything a good company expects you to know: the building blocks one at a time, then full designs, each with the questions interviewers actually ask.';
     document.title = 'System design notes — YourTechBuddy';
     const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it) => ({ c, it, k: c.key + ':' + it.key })));
     const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
