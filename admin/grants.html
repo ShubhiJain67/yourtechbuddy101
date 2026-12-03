@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premium access — YourTechBuddy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
+  .card{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);padding:18px;margin-bottom:20px;max-width:860px}
+  .card h2{margin:0 0 4px;font-size:17px} .card p.sub{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.5}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+  label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+  label b{color:var(--text);font-weight:600}
+  input,select,textarea{padding:9px 11px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg);font:14px var(--sans);color:var(--text)}
+  textarea{min-height:90px;resize:vertical;font-family:var(--mono);font-size:13.5px;line-height:1.5}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  .msg{font-size:13.5px;color:var(--muted)} .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+  .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+  .tools input{min-width:240px}
+  .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 9px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{font:600 12.5px var(--sans);color:var(--muted)} tr:last-child td{border-bottom:0}
+  tr.off td{color:var(--muted)}
+  .pill{display:inline-block;font:600 11.5px var(--sans);padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
+  .pill.off{background:var(--panel2);color:var(--muted)} .pill.wait{background:var(--warn-soft);color:var(--warn)}
+  .lnk{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+  .lnk.danger{color:var(--err)}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  const { esc } = YTB, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  let grants = [], filter = '';
+  const fmt = (t) => t ? new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const daysLeft = (t) => Math.max(0, Math.ceil((t * 1000 - Date.now()) / 864e5));
+
+  function draw() {
+    const active = grants.filter((g) => g.active).length;
+    app.innerHTML = `<div class="head"><h1>Premium access</h1></div>
+      <section class="card"><h2>Give Premium by email</h2>
+        <p class="sub">They get the full Premium package (every topic, video, mock interview and the prep planner) when they sign in with this Google email. It works even if they haven't signed up yet. Giving an email again changes its end date.</p>
+        <form id="f">
+          <label><b>Emails</b><textarea id="f-emails" placeholder="one or more emails, separated by commas, spaces or new lines" required></textarea></label>
+          <div class="grid" style="margin-top:12px">
+            <label><b>For how long</b><select id="f-days"><option value="7">1 week</option><option value="30" selected>1 month</option><option value="90">3 months</option><option value="180">6 months</option><option value="365">1 year</option><option value="custom">Custom…</option></select></label>
+            <label id="f-custom" hidden><b>Days</b><input id="f-n" type="number" min="1" max="3650" placeholder="45"></label>
+            <label style="grid-column:span 2"><b>Note (optional)</b><input id="f-note" maxlength="120" placeholder="e.g. Reviewer, friend, creator: Rahul"></label>
+          </div>
+          <div class="row"><button class="btn primary">Give Premium</button><span class="msg" id="f-msg"></span></div>
+        </form></section>
+      <div class="tools"><input id="q" placeholder="Search email or note" value="${esc(filter)}" aria-label="Search"><span class="msg">${active} active · ${grants.length} total</span></div>
+      <div class="tw"><table><thead><tr><th>Email</th><th>Status</th><th>Until</th><th>Signed in?</th><th>Note</th><th></th></tr></thead>
+        <tbody>${grants.filter((g) => !filter || (g.email + ' ' + g.note + ' ' + g.name).toLowerCase().includes(filter.toLowerCase())).map((g) => `<tr class="${g.active ? '' : 'off'}">
+          <td>${esc(g.email)}${g.name ? `<br><small style="color:var(--muted)">${esc(g.name)}</small>` : ''}</td>
+          <td>${g.active ? `<span class="pill">Active · ${daysLeft(g.expires_at)} days left</span>` : '<span class="pill off">Ended</span>'}</td>
+          <td>${fmt(g.expires_at)}</td>
+          <td>${g.signed_up ? (g.last_login ? 'Yes, last ' + fmt(g.last_login) : 'Yes') : '<span class="pill wait">Not yet</span>'}</td>
+          <td>${esc(g.note)}</td>
+          <td><button class="lnk" data-extend="${esc(g.email)}">+30 days</button> · <button class="lnk danger" data-del="${esc(g.email)}">Remove</button></td></tr>`).join('')
+          || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">Nobody yet. Add emails above.</td></tr>'}</tbody></table></div>`;
+    $('f-days').onchange = () => { $('f-custom').hidden = $('f-days').value !== 'custom'; };
+    $('q').oninput = (e) => { filter = e.target.value; const pos = e.target.selectionStart; draw(); $('q').focus(); $('q').setSelectionRange(pos, pos); };
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = $('f-msg'); msg.className = 'msg'; msg.textContent = 'Saving…';
+      const days = $('f-days').value === 'custom' ? Number($('f-n').value) : Number($('f-days').value);
+      try {
+        const n = $('f-emails').value.split(/[\s,;]+/).filter(Boolean).length;
+        grants = (await YTB.api('/api/admin/grants', { method: 'POST', body: { emails: $('f-emails').value, days, note: $('f-note').value } })).grants;
+        draw(); $('f-msg').className = 'msg ok'; $('f-msg').textContent = `Premium given to ${n} ${n === 1 ? 'person' : 'people'}.`;
+      } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+    };
+  }
+  let delArmed = null;
+  app.addEventListener('click', async (e) => {
+    const x = e.target.closest('[data-extend]');
+    if (x) {
+      const g = grants.find((y) => y.email === x.dataset.extend);
+      const base = g && g.active ? daysLeft(g.expires_at) : 0;
+      try { grants = (await YTB.api('/api/admin/grants', { method: 'POST', body: { emails: x.dataset.extend, days: base + 30 } })).grants; draw(); } catch (err) { YTB.toast ? YTB.toast(err.message) : alert(err.message); }
+      return;
+    }
+    const d = e.target.closest('[data-del]');
+    if (d) {
+      if (delArmed !== d.dataset.del) { delArmed = d.dataset.del; d.textContent = 'Click again to remove'; setTimeout(() => { if (delArmed === d.dataset.del) { delArmed = null; d.textContent = 'Remove'; } }, 4000); return; }
+      delArmed = null;
+      try { grants = (await YTB.api('/api/admin/grants/' + encodeURIComponent(d.dataset.del), { method: 'DELETE' })).grants; draw(); } catch (err) { YTB.toast ? YTB.toast(err.message) : alert(err.message); }
+    }
+  });
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return;
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    gate('Loading…');
+    try { grants = (await YTB.api('/api/admin/grants')).grants; }
+    catch (e) { return gate(`<b>Couldn't load</b><span>${esc(e.message)}${e.status === 404 ? ' (deploy the API and apply the database update first)' : ''}</span>`); }
+    draw();
+  })();
+</script>
+</body>
+</html>

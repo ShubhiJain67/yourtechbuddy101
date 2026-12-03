@@ -18,6 +18,7 @@
 //           GET/PUT/DELETE /api/admin/problems[/:slug]   (practice problems + hidden rubrics)
 // Practice: GET /api/practice/problems[/:slug], /api/practice/usage, CRUD /api/practice/attempts[/:id], POST .../review|twist|finish
 //           GET/POST /api/admin/ideas, PUT/DELETE /api/admin/ideas/:id   (private ideas board)
+//           GET/POST /api/admin/grants, DELETE /api/admin/grants/:email   (Premium given by email)
 // Plan:     GET/POST/DELETE /api/plan, POST /api/plan/done, POST /api/plan/reschedule   (Premium prep planner)
 import SharedTracks from '../../assets/tracks.js';
 
@@ -139,6 +140,12 @@ async function route(req, env) {
       const r = await env.DB.prepare(`UPDATE feedback SET ${sets.join(', ')} WHERE id = ? RETURNING id`).bind(...binds, Number(mt[1])).first();
       if (!r) throw httpError(404, 'Feedback not found');
       return listFeedback(env);
+    }
+    if (path === '/api/admin/grants' && m === 'GET') return listGrants(env);
+    if (path === '/api/admin/grants' && m === 'POST') return saveGrants(env, await readJSON(req));
+    if ((mt = path.match(/^\/api\/admin\/grants\/(.+)$/)) && m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM premium_grants WHERE email = ?').bind(decodeURIComponent(mt[1]).toLowerCase()).run();
+      return listGrants(env);
     }
     if (path === '/api/admin/coupons' && m === 'GET') return listCoupons(env);
     if (path === '/api/admin/coupons' && m === 'POST') return saveCoupon(env, await readJSON(req));
@@ -1130,9 +1137,35 @@ const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 999;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
+  let bought = 0, given = 0;
   try {
-    return (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND status = 'paid' AND expires_at > ?").bind(user.id, now()).first())?.exp || 0;
-  } catch { return 0; } // purchases table not created yet (migration not applied)
+    bought = (await env.DB.prepare("SELECT MAX(expires_at) AS exp FROM purchases WHERE user_id = ? AND status = 'paid' AND expires_at > ?").bind(user.id, now()).first())?.exp || 0;
+  } catch {} // purchases table not created yet (migration not applied)
+  try { // Premium the owner gave this email from the admin page
+    given = (await env.DB.prepare('SELECT expires_at AS exp FROM premium_grants WHERE email = ? AND expires_at > ?').bind(String(user.email || '').toLowerCase(), now()).first())?.exp || 0;
+  } catch {} // premium_grants table not created yet
+  return Math.max(bought, given);
+}
+
+/* ---------- Premium given by email (admin): reviewers, friends, creators ---------- */
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+async function listGrants(env) {
+  const rows = (await env.DB.prepare(`SELECT g.*, u.name AS user_name, u.last_login FROM premium_grants g
+    LEFT JOIN users u ON lower(u.email) = g.email ORDER BY g.updated_at DESC`).all()).results;
+  return json({ grants: rows.map((r) => ({ email: r.email, expires_at: r.expires_at, note: r.note, created_at: r.created_at, active: r.expires_at > now(), signed_up: !!r.user_name || r.last_login != null, name: r.user_name || '', last_login: r.last_login || null })) });
+}
+async function saveGrants(env, b) {
+  const emails = [...new Set(String(b.emails || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (!emails.length) throw httpError(400, 'Add at least one email.');
+  const bad = emails.filter((e) => !EMAIL_RE.test(e) || e.length > 200);
+  if (bad.length) throw httpError(400, `Not a valid email: ${bad.slice(0, 3).join(', ')}`);
+  if (emails.length > 200) throw httpError(400, 'At most 200 emails at a time.');
+  const days = Math.round(Number(b.days));
+  if (!(days >= 1 && days <= 3650)) throw httpError(400, 'Pick how long the access lasts (1 to 3650 days).');
+  const t = now(), exp = t + days * 86400, note = str(b.note, 120);
+  await env.DB.batch(emails.map((e) => env.DB.prepare(`INSERT INTO premium_grants (email, expires_at, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET expires_at = excluded.expires_at, note = CASE WHEN excluded.note <> '' THEN excluded.note ELSE premium_grants.note END, updated_at = excluded.updated_at`).bind(e, exp, note, t, t)));
+  return listGrants(env);
 }
 const accessDays = (env) => Number(env.COURSE_ACCESS_DAYS) || 365;
 const RZP = (env) => (env.RAZORPAY_API || 'https://api.razorpay.com/v1'); // RAZORPAY_API only for local testing
