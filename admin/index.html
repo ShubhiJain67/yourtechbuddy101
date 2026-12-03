@@ -111,7 +111,6 @@
   const LANGS = ['', 'javascript', 'python', 'java', 'cpp', 'c', 'go', 'rust'];
   let courses = [], cur = null, dirty = false, busy = false;
 
-  const clone = (o) => JSON.parse(JSON.stringify(o));
   const toEditable = (c) => ({
     _orig: c.slug, slug: c.slug, title: c.title, tagline: c.tagline || '', level: c.level || '', tags: c.tags || [],
     practice: c.practice || '', published: !!c.published, position: c.position || 0, show_upcoming: !!c.show_upcoming,

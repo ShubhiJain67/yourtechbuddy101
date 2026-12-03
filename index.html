@@ -29,8 +29,7 @@
   svg text.mut{fill:var(--muted)}
   svg text.acc{fill:var(--accent)}
   svg .note{fill:var(--panel2);stroke:var(--muted);stroke-width:1.3}
-  svg .note-ln{stroke:var(--muted);stroke-width:1.3;fill:none;stroke-dasharray:3 4}
-  svg text.nt{fill:var(--muted);font-size:12.5px}
+
   /* one orchestrated moment: the diagram draws itself */
   .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s ease forwards}
   .draw.dash{stroke-dasharray:none}
@@ -78,7 +77,6 @@
   .plan li::before{content:'✓';position:absolute;left:2px;top:0;color:var(--ok);font-weight:700}
   .plan .btn{align-self:flex-start}
   .pl-note{font-size:13px;color:var(--muted)} .pl-note b{font-family:var(--mono);color:var(--accent)}
-  .pl-new{margin:0;font-size:14px;font-weight:600;color:var(--accent)}
   @media (max-width:900px){ .plans{grid-template-columns:minmax(0,1fr)} .plan .btn{align-self:stretch;text-align:center} }
   .track{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s,box-shadow .12s}
   .track:hover{border-color:var(--accent);box-shadow:var(--shadow-hover)}
@@ -126,21 +124,11 @@
   .resume{display:grid;grid-template-columns:300px minmax(0,1fr);text-decoration:none;color:var(--text)}
   .resume .thumb{border-radius:0}
   .resume .body{padding:20px 24px;display:flex;flex-direction:column;gap:8px;justify-content:center}
-  .resume .eyebrow{font-size:13px;color:var(--muted)}
+
   .resume h3{margin:0;font:600 19px/1.3 var(--sans)}
   .resume .row{display:flex;align-items:center;gap:12px;margin-top:6px}
   .resume .row .progress{flex:1;max-width:320px}
   .resume .row small{color:var(--muted);font-size:13px;white-space:nowrap}
-
-  /* course cards */
-  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
-  @media (min-width:1100px){.cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-  .ccard .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
-  .ccard h3{margin:0;font:600 16px/1.35 var(--sans)}
-  .ccard p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
-  .ccard .meta{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:10px;font-size:13px;color:var(--muted)}
-  .ccard .meta .progress{flex:1}
-
 
   @media (max-width:700px){
     .explorer .acts{grid-template-columns:1fr 1fr}
@@ -201,8 +189,7 @@
       <a class="btn" href="dsa/">Start free</a>
     </div>
     <div class="plan pro">
-      <h3>Premium</h3><p class="pp"><b id="pl-price">₹999</b> for 1 year · one payment</p>
-      <p class="pl-new" id="pl-new" hidden></p>
+      <h3>Premium</h3><p class="pp"><b id="pl-price">₹499</b> for 1 year · one payment</p>
       <ul id="pl-perks"></ul>
       <button class="btn primary" data-pw-buy>Get Premium</button>
       <small class="pl-note" id="pl-note">Less than half of one 1:1 mock interview.</small>
@@ -310,24 +297,13 @@
   async function plans() {
     const a = YTB.session ? await YTB.access() : { unlocked: false };
     if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
-    const W = YTB.welcome, o = YTB.welcomeOffer();
     const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
-    const setNote = (t) => { const n = document.getElementById('pl-new'); n.textContent = t; n.hidden = !t; };
     const setPrice = (was, now, note) => { document.getElementById('pl-price').outerHTML = `<s>${was}</s><b id="pl-price">₹${now}</b>`; if (note != null) document.getElementById('pl-note').textContent = note; };
-    // signed out, no creator link: the sign-up price, valid for the first minutes after signing up
-    if (!YTB.session && W.pct && !code) { setPrice(YTB.priceText(), YTB.welcomeInr(), ""); setNote(YTB.welcomeNote(false)); }
-    if (o) {
-      document.getElementById('pl-price').outerHTML = `<s>${YTB.priceText()}</s><b id="pl-price" data-offer-price>₹${o.price}</b>`;
-      document.getElementById('pl-note').innerHTML = `⏳ Your welcome offer (${o.pct}% off) ends in <b data-offer-left>${o.left}</b>`;
-      document.getElementById('pl-note').setAttribute('data-offer-note', '');
-      return;
-    }
     if (!code || !YTB.apiOn) return;
     try {
       const q = await YTB.api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
       if (!q.coupon) return;
       setPrice(`₹${q.price / 100}`, q.final / 100, q.by ? `🎟 ${YTB.creatorLine(q)}. Applied at checkout.` : `With code ${q.coupon}, applied at checkout.`);
-      setNote('');
     } catch {}
   }
   plans();

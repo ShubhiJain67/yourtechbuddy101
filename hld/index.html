@@ -18,45 +18,29 @@
   .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
   .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
   .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
-  .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
-  .grp:first-of-type .sec{border-top:0}
-  .sec:hover{background:var(--panel2)}
-  .sec .chev{flex:none;width:12px;color:var(--accent);transition:transform .15s}
-  .grp:not(.open) .sec .chev{transform:rotate(-90deg)}
-  .sec .st{flex:1;min-width:0} .sec .cnt{flex:none;font-weight:500;font-size:12px;color:var(--muted)}
-  .grp.has-cur .sec .st{color:var(--accent)}
-  .grp:not(.open) .kids{display:none}
-  .kids{padding-bottom:6px}
+
   .topic{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 16px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-size:14px;color:var(--text);cursor:pointer}
   .topic:hover{background:var(--panel2)}
+  .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+  .plist .kids{padding:4px 0 8px}
   .topic.current{background:var(--panel2);border-left-color:var(--accent);font-weight:600}
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
-  .sec.ext .chev{transform:none}
+
   .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
   /* the lesson video plays right in the topic */
   .vid{display:flex;flex-direction:column;gap:8px}
   .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
-  .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
-  .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
   .selfdone{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:500;cursor:pointer}
   .selfdone input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
   .self.solved{border-color:var(--ok)}
-  .vthumb{display:block;width:100%;padding:0;border:1px solid var(--border);cursor:pointer}
-  .vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88;transition:opacity .15s}
-  .vthumb:hover img{opacity:1}
-  .vthumb .play{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:12px;background:#f00}
-  .vthumb .play::after{content:"";position:absolute;left:27px;top:14px;border-style:solid;border-width:10px 0 10px 17px;border-color:transparent transparent transparent #fff}
-  .vcap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
-  .vcap a{color:var(--muted)}
-  .vlock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--accent);border-radius:var(--r);background:var(--accent-soft)}
-  .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
+
   .tbody{display:flex;flex-direction:column;gap:16px}
   .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
-  .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
-  .plist .kids{padding:4px 0 8px}
+
   .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
   .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
   .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
@@ -74,42 +58,22 @@
   .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .vid{display:flex;flex-direction:column;gap:10px}
   .vid > b{font-weight:600}
-  .lesson-card{display:flex;align-items:center;gap:14px;max-width:720px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none}
-  .lesson-card:hover{border-color:var(--accent)}
-  .lesson-card img,.lesson-card .lk-thumb{width:160px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-size:26px}
-  .lesson-card .lc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-  .lesson-card .lc-t span{color:var(--muted);font-size:13px}
-  .lesson-card .lc-go{color:var(--accent);font-weight:600;white-space:nowrap;padding-right:6px}
+
   .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
   .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
-  .kbdhint{font-size:12.5px;color:var(--faint)}
+
   /* design patterns: interactive class diagram */
   .chip{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--mono);margin-bottom:8px}
   .chip[hidden]{display:none}
-  .pat{display:flex;flex-direction:column;gap:10px}
-  .pat[hidden]{display:none}
-  .dgwrap{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:14px;overflow-x:auto}
-  .dgwrap svg{display:block;width:100%;min-width:560px;height:auto}
-  .info{min-height:46px;padding:10px 14px;background:var(--panel2);border-radius:var(--r-sm);font-size:14.5px;line-height:1.5}
-  .info b{font:600 14px var(--mono);color:var(--accent)}
-  .info .tip{color:var(--muted);background:none;padding:0;display:inline}
-  .when{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.55}
-  .when b{flex:none;font-weight:600}
-  .when span{color:var(--muted)}
+
   .pts b{font-family:var(--mono);font-weight:600;font-size:13.5px}
-  .self-out[hidden]{display:none}
-  .self-out span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-  .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
-  .java{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
-  .java[hidden]{display:none}
-  .java b{font-weight:600}
+
   @media (max-width:900px){
     .pl{grid-template-columns:minmax(0,1fr)}
     .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
     .view{padding:16px}
     .vh .nav{width:100%} .vh .nav .btn{flex:1}
-    .kbdhint{display:none}
-    .lesson-card img,.lesson-card .lk-thumb{width:110px}
+
   }
 
   /* first visit on this device: a loading skeleton until we know what this visitor can open */
@@ -141,9 +105,7 @@
   .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
   .rm-n.prac{border-style:dashed}
   @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
-  /* HLD extras */
-  .flow{margin:0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);font:13px/1.7 var(--mono);white-space:pre-wrap;overflow:auto}
-  .flow-h{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:-8px}
+
   .dz{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
   .dz > div{padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel2)}
   .dz b{display:block;font-size:13px;margin-bottom:6px} .dz ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
@@ -152,13 +114,7 @@
   .vsoon{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--border-strong);border-radius:var(--r);background:var(--panel2)}
   .vsoon span{flex:1;min-width:200px;line-height:1.5;color:var(--muted)} .vsoon b{display:block;color:var(--text)}
   @media (max-width:640px){ .vsoon .vs-more{display:none} .vsoon b{font-size:14px} }
-  .asks{display:flex;flex-direction:column;gap:8px}
-  .asks details{border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel)}
-  .asks summary{padding:11px 14px;font-weight:500;font-size:14.5px;cursor:pointer;list-style:none;display:flex;gap:10px;line-height:1.45}
-  .asks summary::before{content:"Q";flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:600 11px var(--mono)}
-  .asks details[open] summary{border-bottom:1px solid var(--border)}
-  .asks details p{margin:0;padding:11px 14px 13px 44px;font-size:14.5px;line-height:1.6;color:var(--text)}
-  .asks-h{display:flex;align-items:baseline;gap:10px} .asks-h small{color:var(--muted);font-size:12.5px;font-weight:400}
+
   /* architecture diagram drawn from the flow text: one row of boxes per line */
   .dg{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);overflow-x:auto}
   .dg-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

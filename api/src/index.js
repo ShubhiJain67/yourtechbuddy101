@@ -14,7 +14,6 @@
 // Admin:    PUT    /api/admin/courses/:slug   full course tree (create or replace)
 //           DELETE /api/admin/courses/:slug
 //           GET    /api/admin/youtube?url=..&mode=video|playlist
-//           PUT    /api/admin/lessons/:id     { status, notes, description, youtube, title, duration }
 //           GET/PUT/DELETE /api/admin/problems[/:slug]   (practice problems + hidden rubrics)
 // Practice: GET /api/practice/problems[/:slug], /api/practice/usage, CRUD /api/practice/attempts[/:id], POST .../review|twist|finish
 //           GET/POST /api/admin/ideas, PUT/DELETE /api/admin/ideas/:id   (private ideas board)
@@ -142,9 +141,6 @@ async function route(req, env) {
     if ((mt = path.match(/^\/api\/admin\/courses\/([a-z0-9-]+)$/))) {
       if (m === 'PUT') return saveCourse(env, mt[1], await readJSON(req));
       if (m === 'DELETE') return deleteCourse(env, mt[1]);
-    }
-    if ((mt = path.match(/^\/api\/admin\/lessons\/(\d+)$/)) && m === 'PUT') {
-      return updateLesson(env, Number(mt[1]), await readJSON(req));
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
     if (path === '/api/admin/feedback' && m === 'GET') return listFeedback(env);
@@ -454,24 +450,6 @@ async function saveCourse(env, slugParam, b) {
 function lessonStatus(l) {
   if (LESSON_STATUSES.includes(l.status)) return l.status;
   return l.youtube ? 'published' : 'idea';
-}
-
-// Quick edits from the Planner board (status / notes / video link) without re-saving the whole course.
-async function updateLesson(env, id, b) {
-  const cur = await env.DB.prepare('SELECT * FROM lessons WHERE id = ?').bind(id).first();
-  if (!cur) throw httpError(404, 'Lesson not found — refresh the page');
-  const youtube = b.youtube !== undefined ? str(b.youtube, 11) : cur.youtube;
-  if (youtube && !/^[A-Za-z0-9_-]{11}$/.test(youtube)) throw httpError(400, `Invalid YouTube id: ${youtube}`);
-  const status = b.status !== undefined ? (LESSON_STATUSES.includes(b.status) ? b.status : cur.status) : cur.status;
-  const notes = b.notes !== undefined ? str(b.notes, 5000) : cur.notes;
-  const description = b.description !== undefined ? String(b.description ?? '').slice(0, 5000) : cur.description || ''; // YouTube allows 5,000 characters
-  const title = b.title !== undefined && str(b.title, 200) ? str(b.title, 200) : cur.title;
-  const duration = b.duration !== undefined ? str(b.duration, 12) : cur.duration;
-  const paid = b.paid !== undefined ? (b.paid ? 1 : 0) : cur.paid ?? 1;
-  const row = await env.DB.prepare('UPDATE lessons SET title = ?, youtube = ?, status = ?, notes = ?, description = ?, duration = ?, paid = ? WHERE id = ? RETURNING *')
-    .bind(title, youtube, status, notes, description, duration, paid, id).first();
-  await env.DB.prepare('UPDATE courses SET updated_at = ? WHERE id = ?').bind(now(), cur.course_id).run();
-  return json({ lesson: { id: row.id, title: row.title, youtube: row.youtube, duration: row.duration, status: row.status, notes: row.notes, description: row.description, paid: !!row.paid } });
 }
 
 async function deleteCourse(env, slug) {
@@ -1156,7 +1134,7 @@ Rules:
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
 // One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
-const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 999;
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 499;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
@@ -1219,8 +1197,7 @@ async function markPaid(env, orderId, paymentId) {
   const expires = Math.max(t, cur) + accessDays(env) * 86400;
   const done = await env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
     .bind(str(paymentId, 60), t, expires, p.id).first();
-  // a coupon only counts as used when its discount was applied: on a welcome-offer sale the code is kept just to credit the creator
-  if (done && done.coupon_code && done.offer !== 'welcome') await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
+  if (done && done.coupon_code) await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
   return done || p;
 }
 
@@ -1250,36 +1227,8 @@ async function listFeedback(env) {
   return json({ feedback: rows });
 }
 
-/* ---------- Welcome offer: WELCOME_PCT% off if you buy within WELCOME_MINUTES of signing up ---------- */
-// Real deadline: it's worked out from users.created_at here, so the timer on the site can't be gamed and never resets.
-const welcomeCfg = (env) => ({ pct: Number(env.WELCOME_PCT) || 50, mins: Number(env.WELCOME_MINUTES) || 15 });
-async function welcomeOffer(env, user) {
-  if (!user || user.isAdmin) return null;
-  const { pct, mins } = welcomeCfg(env);
-  if (pct <= 0) return null;
-  let u = null;
-  try { u = await env.DB.prepare('SELECT created_at, source FROM users WHERE id = ?').bind(user.id).first(); }
-  catch { u = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?').bind(user.id).first(); } // source column not added yet
-  if (!u) return null;
-  // people who arrived through a creator's link get that creator's discount instead of the welcome offer
-  if (String(u.source || '').startsWith('creator:')) return null;
-  const ends = u.created_at + mins * 60;
-  if (ends <= now()) return null;
-  // only for a first purchase
-  try { if (await env.DB.prepare("SELECT 1 FROM purchases WHERE user_id = ? AND status = 'paid' LIMIT 1").bind(user.id).first()) return null; } catch {}
-  return { pct, ends_at: ends, mins };
-}
-
 /* ---------- Coupons ---------- */
 const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
-// Offers never stack: the buyer gets either the coupon or the welcome offer, whichever is bigger, never both.
-async function quote(env, slug, couponIn, offer = null) {
-  const q = await couponQuote(env, slug, couponIn);
-  if (!offer) return q;
-  let final = Math.floor((q.price * (100 - offer.pct)) / 100 / 100) * 100; // whole rupees, rounded down (50% of ₹999 = ₹499)
-  if (final >= q.final) return { ...q, offer }; // the coupon is already as good or better
-  return { ...q, discount: q.price - final, final, welcome: true, offer, message: `Welcome offer: ${offer.pct}% off` + (q.coupon ? ` (better than ${q.coupon})` : '') };
-}
 async function couponQuote(env, slug, couponIn) {
   const price = coursePrice(env) * 100;
   const base = { price, discount: 0, final: price, coupon: null };
@@ -1391,7 +1340,7 @@ async function payRoutes(req, env, path, m) {
     // price with an optional coupon, shown before paying. Public: it only answers for a code you already have,
     // so a creator's link can show its discount before the visitor signs in.
     const b = await readJSON(req);
-    return json(await quote(env, PASS, b.coupon, await welcomeOffer(env, await optionalUser(req, env))));
+    return json(await couponQuote(env, PASS, b.coupon));
   }
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
@@ -1399,8 +1348,8 @@ async function payRoutes(req, env, path, m) {
     const course = { slug: PASS, title: 'Premium package' }; // one pass unlocks the whole site
     const has = await passExpiry(env, user);
     if (has && has - now() > 30 * 86400) throw httpError(409, `You already have the Premium package until ${new Date(has * 1000).toDateString()}.`);
-    const q = await quote(env, PASS, b.coupon, await welcomeOffer(env, user));
-    if (b.coupon && !q.coupon && !q.welcome) throw httpError(400, q.message || 'That coupon code is not valid.');
+    const q = await couponQuote(env, PASS, b.coupon);
+    if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
     if (q.final === 0) {
       // 100% off: no payment needed, unlock straight away
       const id = 'free_' + crypto.randomUUID();
@@ -1424,7 +1373,7 @@ async function payRoutes(req, env, path, m) {
       throw httpError(502, user.isAdmin && why ? `Razorpay said: ${why}` : "Couldn't start the payment. Please try again in a minute.");
     }
     await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount, offer) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?, ?)")
-      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, q.welcome ? 'welcome' : null).run();
+      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, null).run();
     return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '', coupon: q.coupon });
   }
   if (path === '/api/pay/verify' && m === 'POST') {
@@ -1454,7 +1403,7 @@ async function payRoutes(req, env, path, m) {
   if (path === '/api/pay/access' && m === 'GET') {
     const user = await requireUser(req, env);
     const pass = user.isAdmin ? null : await passExpiry(env, user);
-    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user), offer: pass ? null : await welcomeOffer(env, user), now: now() });
+    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user), now: now() });
   }
   return null;
 }

@@ -75,7 +75,6 @@
       const pct = liveCount ? Math.min(100, Math.round((done / liveCount) * 100)) : 0;
       const last = read('ytb:last:' + c.slug);
       const lastQ = last && typeof last === 'object' ? (last.v ? '&v=' + encodeURIComponent(last.v) : '&l=' + last.l) : '';
-      const groups = (c.sections || []).filter((s) => s.lessons.some((l) => l.youtube)).length;
       // total watch time from lesson durations ("12:34" or "1:02:03")
       const secs = live.reduce((n, l) => n + String(l.duration || '').split(':').reduce((a, x) => a * 60 + (+x || 0), 0), 0);
       const hrs = secs ? (secs >= 3600 ? `${Math.round(secs / 360) / 10} hours` : `${Math.round(secs / 60)} min`) : '';

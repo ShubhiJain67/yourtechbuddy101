@@ -24,7 +24,7 @@
   .sec .chev{flex:none;width:12px;color:var(--accent);transition:transform .15s}
   .grp:not(.open) .sec .chev{transform:rotate(-90deg)}
   .sec .st{flex:1;min-width:0} .sec .cnt{flex:none;font-weight:500;font-size:12px;color:var(--muted)}
-  .grp.has-cur .sec .st{color:var(--accent)}
+
   .grp:not(.open) .kids{display:none}
   .kids{padding-bottom:6px}
   .topic{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 16px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-size:14px;color:var(--text);cursor:pointer}
@@ -32,7 +32,7 @@
   .topic.current{background:var(--panel2);border-left-color:var(--accent);font-weight:600}
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
-  .sec.ext .chev{transform:none}
+
   .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
@@ -79,15 +79,10 @@
   .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .vid{display:flex;flex-direction:column;gap:10px}
   .vid > b{font-weight:600}
-  .lesson-card{display:flex;align-items:center;gap:14px;max-width:720px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none}
-  .lesson-card:hover{border-color:var(--accent)}
-  .lesson-card img,.lesson-card .lk-thumb{width:160px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-size:26px}
-  .lesson-card .lc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-  .lesson-card .lc-t span{color:var(--muted);font-size:13px}
-  .lesson-card .lc-go{color:var(--accent);font-weight:600;white-space:nowrap;padding-right:6px}
+
   .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
   .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
-  .kbdhint{font-size:12.5px;color:var(--faint)}
+
   /* design patterns: interactive class diagram */
   .chip{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--mono);margin-bottom:8px}
   .chip[hidden]{display:none}
@@ -113,8 +108,7 @@
     .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
     .view{padding:16px}
     .vh .nav{width:100%} .vh .nav .btn{flex:1}
-    .kbdhint{display:none}
-    .lesson-card img,.lesson-card .lk-thumb{width:110px}
+
   }
 
   /* first visit on this device: a loading skeleton until we know what this visitor can open */
@@ -208,7 +202,7 @@
   let sec = getCh(q.get('t')) || CHAPTERS[0];
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
   const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
-  // the first few topics of each chapter are free; the rest are part of the ₹999 pass
+  // the first few topics of each chapter are free; the rest are part of the ₹499 pass
   const FREE = 1; // only the first topic of each chapter is free
   let acc = { unlocked: false, admin: false };
   const isLocked = (i) => !acc.unlocked && i >= FREE;

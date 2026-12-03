@@ -962,7 +962,6 @@ print("GST:     ", sum(i.accept(GstVisitor()) for i in cart))
         g = `<line class="ln${dash}" x1="${sx}" y1="${y}" x2="${x2}" y2="${y}"/>${HEAD[head](x2, y, leftToRight ? 'right' : 'left')}${dia ? HEAD.diamond(x1, y, leftToRight ? 'right' : 'left', e.type === 'comp') : ''}${e.label ? `<text class="mut" x="${mid}" y="${y - 8}" text-anchor="middle">${esc(e.label)}</text>` : ''}`;
       } else {
         const down = e.dirDown;
-        const grp = e.fanIn || e.fanOut;
         let sx = a.x + a.w / 2, ex = b.x + b.w / 2;
         const sy = down ? a.y + a.h : a.y, ey = down ? b.y : b.y + b.h;
         let midY;
