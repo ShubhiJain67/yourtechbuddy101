@@ -118,6 +118,24 @@
   .pl.loading::after{left:272px;right:0;height:520px}
   @media (max-width:900px){ .pl.loading::before{display:none} .pl.loading::after{left:0} }
   @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
+
+  /* ---------- DSA roadmap: every node opens the next unread topic of its chapter ---------- */
+  .rm{position:relative;padding:20px 18px 22px;margin-bottom:18px}
+  .rm-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 16px} .rm-h h2{margin:0;font:700 18px var(--sans)} .rm-h p{margin:0;font-size:13.5px;color:var(--muted)}
+  .rm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .rm-lines path{fill:none;stroke:var(--border-strong);stroke-width:1.6}
+  .rm-lines path.on{stroke:var(--ok)}
+  .rm-rows{position:relative;display:flex;flex-direction:column;gap:30px}
+  .rm-row{display:flex;justify-content:center;gap:14px;flex-wrap:nowrap}
+  .rm-n{position:relative;flex:0 1 190px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1.5px solid var(--border-strong);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:transform .12s,border-color .12s}
+  .rm-n:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .rm-n b{font:600 14px var(--sans);line-height:1.25}
+  .rm-n small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rm-n .ov-bar{height:4px}
+  .rm-n.done{border-color:var(--ok);background:var(--ok-soft)}
+  .rm-n.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
+  @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
 </style>
 </head>
 <body>
@@ -362,25 +380,69 @@
   const qp = new URLSearchParams(location.search);
   // no chapter or topic in the link: the DSA overview, every chapter as a card
   const BLURB = {
+    'Getting started': "Start here: the roadmap, how to measure an algorithm, and the Python you need for DSA. In playlist order.",
+    'Design': "Design-a-data-structure rounds: pick structures by the operations, then caches, stores, counters, feeds and iterators. In playlist order.",
     'Sorting': 'Seven classic sorts, step by step, and when each one is the right choice.',
-    'Searching': 'Linear and binary search, bounds, rotated arrays and binary search on the answer.',
-    'Building blocks': 'Two pointers, sliding windows, prefix sums, Kadane, hashing, cyclic sort, merge and partition.',
-    'Matrix': 'Spiral walks, rotating in place and searching sorted matrices.',
-    'Advanced': 'For senior roles: Fenwick and segment trees, sparse tables, bitmask and digit DP.',
-    'Linked lists': 'Fast and slow pointers, and reversing in place.',
-    'Stacks & queues': 'Monotonic stacks and deques for next-greater and window max questions.',
-    'Recursion & backtracking': 'Thinking recursively, subsets, permutations and pruning a search.',
-    'Trees': 'DFS and BFS traversals, BSTs, and DFS that returns values.',
-    'Heaps': 'Priority queues, top K, and two heaps for running medians.',
+    'Searching': "One template for every binary search: bounds, rotated arrays, searching the answer, 2D and two arrays. In playlist order.",
+    'Building blocks': "Hash maps, prefix sums, Kadane, products, difference arrays, cyclic sort and matrices. In playlist order.",
+    "Two pointers": "Opposite ends, read-write pointers, 3Sum, merging, partitioning and trapping rain water. In playlist order.",
+    "Sliding window": "Fixed and variable windows, shortest and longest valid windows, counting with \"at most K\", and window maximum. In playlist order.",
+    'Matrix': "Spiral walks and rotating a matrix in place.",
+    'Advanced': 'For senior roles: Fenwick and segment trees, sparse tables, digit DP and meet in the middle.',
+    'Linked lists': "Pointers from scratch: dummy nodes, reversing, fast and slow pointers, merging, and an LRU cache. In playlist order.",
+    'Stacks & queues': "Stacks and queues, matching and parsing, min stack, monotonic stacks, histograms and simulations. In playlist order.",
+    'Recursion & backtracking': "Think recursively, then subsets, combinations, permutations, boards and strings with pruning. In playlist order.",
+    'Trees': "Traversals, DFS that returns values, paths, views, building trees, BSTs, LCA and trees as graphs. In playlist order.",
+    'Heaps': "From how a heap works to top K, K-way merge, two heaps, scheduling and heap + greedy. In playlist order.",
     'Graphs': 'From BFS and DFS to grids, cycles, topological sort, union-find, shortest paths and MSTs, in playlist order.',
-    'Greedy': 'Interval scheduling and merging intervals.',
-    'Dynamic programming': 'Memoization, tabulation, knapsack, LCS, LIS and grid DP.',
-    'Strings': 'KMP, rolling hashes and tries.',
-    'Bit manipulation': 'Masks, XOR tricks and bitmask subsets.',
-    'Math': 'GCD, the sieve of Eratosthenes and fast exponentiation.',
+    'Greedy': "When greedy is right, the classic choices, intervals, sweep line, sorting and greedy with a stack. In playlist order.",
+    'Dynamic programming': "From recursion to memo to tables, then every classic DP family and how to spot one. In playlist order.",
+    'Strings': "String basics, counting, palindromes, parsing, tries and pattern matching. In playlist order.",
+    'Bit manipulation': "Bits and masks, XOR tricks and subsets as bitmasks. In playlist order.",
+    'Math': "GCD, primes with a sieve, fast exponentiation and modular arithmetic. In playlist order.",
     'Problems': 'Classic problems built from the patterns above.',
     'Rate limiters': 'Five rate-limiting algorithms, simulated request by request.',
   };
+
+  /* ---------- the roadmap: chapters in the order to learn them; arrows show what builds on what ---------- */
+  const RM_ROWS = [['Getting started'], ['Building blocks', 'Sorting'], ['Two pointers', 'Stacks & queues', 'Matrix'],
+    ['Sliding window', 'Searching', 'Linked lists', 'Recursion & backtracking'], ['Trees'], ['Heaps', 'Strings', 'Graphs'],
+    ['Greedy', 'Dynamic programming', 'Design'], ['Bit manipulation', 'Math', 'Advanced']];
+  const RM_EDGES = [['Getting started', 'Building blocks'], ['Getting started', 'Sorting'], ['Building blocks', 'Two pointers'], ['Building blocks', 'Stacks & queues'],
+    ['Building blocks', 'Matrix'], ['Two pointers', 'Sliding window'], ['Two pointers', 'Searching'], ['Two pointers', 'Linked lists'],
+    ['Sorting', 'Searching'], ['Stacks & queues', 'Recursion & backtracking'], ['Searching', 'Trees'], ['Linked lists', 'Trees'],
+    ['Recursion & backtracking', 'Trees'], ['Trees', 'Heaps'], ['Trees', 'Strings'], ['Trees', 'Graphs'], ['Heaps', 'Greedy'], ['Graphs', 'Dynamic programming'],
+    ['Heaps', 'Design'], ['Dynamic programming', 'Bit manipulation'],
+    ['Dynamic programming', 'Math'], ['Graphs', 'Advanced']];
+  const RM_LABEL = { 'Building blocks': 'Arrays & hashing', 'Searching': 'Binary search', 'Recursion & backtracking': 'Backtracking', 'Dynamic programming': 'Dynamic programming', 'Bit manipulation': 'Bit manipulation', 'Design': 'Design a data structure' };
+  function roadmap() {
+    const r = read(), byTitle = Object.fromEntries(CH.map((c) => [c.title, c]));
+    const order = RM_ROWS.flat().filter((t) => byTitle[t]);
+    const nextCh = order.find((t) => byTitle[t].items.some((x) => !r[x.key]));     // the first chapter not finished
+    const node = (title) => {
+      const c = byTitle[title]; if (!c) return '';
+      const d = c.items.filter((x) => r[x.key]).length, nx = c.items.find((x) => !r[x.key]);
+      const state = d === c.items.length ? 'done' : title === nextCh ? 'next' : d ? 'started' : '';
+      // the node lands on what to do next: the first unread topic of the chapter (or the chapter itself once done)
+      const href = nx ? `?c=${c.key}&t=${nx.key}` : `?c=${c.key}`;
+      return `<a class="rm-n ${state}" data-rm="${esc(title)}" href="${href}" title="${nx ? `Next: ${esc(nx.name)}` : 'All read'}">
+        <b>${esc(RM_LABEL[title] || title)}</b><small>${nx ? (d ? `Next: ${esc(nx.name)}` : `${c.items.length} topics`) : '✓ All read'}</small>
+        <div class="ov-bar"><i style="width:${Math.round(d / c.items.length * 100)}%"></i></div></a>`;
+    };
+    return `<section class="panel rm" id="rm"><div class="rm-h"><h2>DSA roadmap</h2><p>Follow it top to bottom. Click any step to open the next topic to read in it.</p></div>
+      <svg class="rm-lines" aria-hidden="true"></svg><div class="rm-rows">${RM_ROWS.map((row) => `<div class="rm-row">${row.map(node).join('')}</div>`).join('')}</div></section>`;
+  }
+  function drawRmLines() {
+    const box = $('rm'); if (!box) return;
+    const svg = box.querySelector('.rm-lines'), b = box.getBoundingClientRect(), pos = {};
+    box.querySelectorAll('[data-rm]').forEach((n) => { const r = n.getBoundingClientRect(); pos[n.dataset.rm] = { x: r.left - b.left + r.width / 2, top: r.top - b.top, bot: r.bottom - b.top, done: n.classList.contains('done') }; });
+    svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+    svg.innerHTML = RM_EDGES.filter(([a, z]) => pos[a] && pos[z]).map(([a, z]) => {
+      const p = pos[a], q = pos[z], my = (p.bot + q.top) / 2;
+      return `<path class="${p.done ? 'on' : ''}" d="M${p.x},${p.bot} C${p.x},${my} ${q.x},${my} ${q.x},${q.top}"/>`;
+    }).join('');
+  }
+  new ResizeObserver(() => drawRmLines()).observe(document.getElementById('ov'));
   function drawOverview() {
     $('pl').hidden = true; $('ov').hidden = false;
     $('title').textContent = 'DSA';
@@ -388,10 +450,11 @@
     const r = read(), lastKey = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
     const li = lastKey ? list.findIndex((t) => t.key === lastKey) : -1;
     const next = list.slice(li + 1).find((t) => !r[t.key]) || list.find((t) => !r[t.key]);
-    $('ov').innerHTML = YTB.overview({
+    $('ov').innerHTML = roadmap() + YTB.overview({
       chapters: CH.map((c) => ({ title: c.title, blurb: BLURB[c.title], href: `?c=${c.key}`, items: c.items.map((t) => ({ name: t.name, done: !!r[t.key], locked: isLocked(t) })) })),
       cont: next && { href: `?c=${chOf(next).key}&t=${next.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.name} →` },
     });
+    requestAnimationFrame(drawRmLines);
   }
   // the page draws itself from the address: no ?c / ?t is the overview, otherwise a chapter or topic.
   // Sidebar chapters and overview cards switch in place through YTB.inPage, with no reload.
