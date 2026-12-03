@@ -497,7 +497,21 @@ $('stdin').addEventListener('input', () => store.set('stdin', $('stdin').value))
 $('stdin').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
 $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); });
 // Python only: step through the code line by line in the dry run visualiser
+// Premium only: free users get the Premium box instead
+const dryrunLocked = (a) => !(a && (a.unlocked || a.admin));
+addEventListener('load', () => { // the site script (YTB) loads after this one
+  if (!window.YTB) return;
+  if (dryrunLocked(YTB.accessNow())) $('dryrun').textContent = 'Dry run 🔒';
+  YTB.access().then((x) => { $('dryrun').textContent = dryrunLocked(x) ? 'Dry run 🔒' : 'Dry run'; });
+});
 $('dryrun').addEventListener('click', async () => {
+  if (!window.YTB) return;
+  if (dryrunLocked(YTB.accessNow() || await YTB.access())) {
+    const d = document.createElement('div'); d.className = 'ytb-modal';
+    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true"><button class="x" aria-label="Close">×</button>${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through this code line by line and watch every variable change. Part of Premium.' })}</div>`;
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });
+    document.body.appendChild(d); return;
+  }
   if (!window.YTBDryRun) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = '../assets/dryrun.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
   YTBDryRun.open(editor.get(), { stdin: $('stdin').value, title: 'Dry run · main.py' });
 });

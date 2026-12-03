@@ -82,6 +82,16 @@
   .mh-bar em{font-style:normal;color:var(--muted)} .mh-bar s{text-decoration:none;font:600 12px var(--mono);text-align:right}
   .mh-bar i{display:block;height:7px;border-radius:9px;background:var(--ok)} .mh-bar i.w{background:#d98a2b}
   .mh-fu{margin-top:4px;padding:8px 10px;border-radius:8px;background:var(--accent-soft);font-size:12.5px;line-height:1.45}
+  .drhero{border-color:var(--border-strong);margin-top:0}
+  .drd-code{display:flex;flex-direction:column;font:12.5px/1.6 var(--mono);background:var(--bg);border-radius:8px;padding:6px 0;white-space:pre}
+  .drd-code span{padding:0 10px;border-left:3px solid transparent} .drd-code span.on{background:rgba(20,120,140,.16);border-left-color:var(--accent)}
+  .drd-code i{font-style:normal;color:var(--faint);margin-right:10px}
+  .drd-arr{display:flex;gap:3px;flex-wrap:wrap;font:600 12.5px var(--mono)}
+  .drd-arr > span{position:relative;min-width:28px;padding:5px 4px 17px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--panel)}
+  .drd-arr > span.p{border-color:var(--accent);background:var(--accent-soft)}
+  .drd-arr small{position:absolute;bottom:2px;left:0;right:0;font-size:10px;color:var(--accent)}
+  .drd-vars{display:flex;gap:6px;flex-wrap:wrap;font:12.5px var(--mono);color:var(--muted)}
+  .drd-vars span{padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--panel)} .drd-vars span.chg{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
   @media (max-width:800px){ .mockhero{grid-template-columns:1fr;padding:16px} .mockhero h2{font-size:18px} .mh-a .btn{flex:1 1 140px} }
   /* the 1:1 block at the bottom: "Taught by" already introduces Shubhi, so only the sessions show */
   #about .about{grid-template-columns:1fr} #about .about > *{grid-column:1/-1;grid-row:auto} #about .about-me,#about .about-line{display:none}
@@ -194,6 +204,17 @@
       <span class="mh-bar"><em>Implementation</em><i style="width:50%" class="w"></i><s>5</s></span>
       <span class="mh-bar"><em>The twist</em><i style="width:70%"></i><s>7</s></span>
       <small class="mh-fu">Interviewer asks: two gates call park() at once with one spot left. What happens?</small></a>
+  </section>
+
+  <section class="panel mockhero drhero" id="drhero">
+    <div class="mh-t"><span class="mh-tag">Premium · new</span><h2>Watch your code run, line by line</h2>
+      <p>Paste any Python solution and step through it: the line running now, every variable as it changes, which index i, lo and hi point at, and every function call. Find your own bug, or finally understand a solution you copied.</p>
+      <div class="mh-a"><a class="btn primary" href="dryrun/">Open the dry run visualiser</a></div></div>
+    <a class="mh-demo dr-demo" href="dryrun/" aria-label="Open the dry run visualiser">
+      <b>binary_search(nums, 23) · step 10 of 15</b>
+      <span class="drd-code"><span><i>3</i>while lo &lt;= hi:</span><span class="on"><i>4</i>    mid = (lo + hi) // 2</span><span><i>5</i>    if nums[mid] == target:</span></span>
+      <span class="drd-arr"><span>2<small></small></span><span>5<small></small></span><span>8<small></small></span><span>12<small></small></span><span class="p">16<small>lo</small></span><span class="p">23<small>mid</small></span><span>37<small></small></span><span class="p">56<small>hi</small></span></span>
+      <span class="drd-vars"><span>lo <b>4</b></span><span>hi <b>7</b></span><span class="chg">mid <b>5</b></span><span>target <b>23</b></span></span></a>
   </section>
 
   <div class="sec-h"><h2 id="tracks-h">What you'll learn</h2></div>

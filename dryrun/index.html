@@ -30,6 +30,9 @@
   .dr-ex button{font:inherit;font-size:13.5px;font-weight:600;padding:7px 13px;border-radius:99px;border:1px solid var(--border-strong);background:var(--panel);color:var(--text);cursor:pointer;min-height:36px}
   .dr-ex button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .dr-tips{margin:16px 0 0;font-size:13.5px;color:var(--muted);line-height:1.6}
+  .dr-lock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .dr-lock .pw{margin:0}
+  @media (max-width:860px){ .dr-lock{grid-template-columns:minmax(0,1fr)} }
 </style>
 </head>
 <body>
@@ -38,8 +41,9 @@
   <div id="auth"></div>
 </header>
 <main class="page">
-  <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste Python code and step through it line by line. See every variable change, which index each pointer is on, every function call and every print.</p></div></div>
-  <div class="dr-ex" id="ex" role="group" aria-label="Examples"></div>
+  <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste Python code and step through it line by line. See every variable change, which index each pointer is on, every function call and every print. Part of Premium.</p></div></div>
+  <div id="lock" hidden></div>
+  <div class="dr-ex" id="ex" role="group" aria-label="Examples" hidden></div>
   <div id="dr"></div>
   <p class="dr-tips">Tips: use small inputs, so the run stays short and readable. Keyboard: ← and → step back and forward; Ctrl/⌘ + Enter runs. Variables named i, j, lo, hi, mid, left, right, slow or fast are drawn under the array they point into. Your code runs only in your browser.</p>
 </main>
@@ -63,10 +67,30 @@
   let pick = fromLink ? null : names[0];
   const box = document.getElementById('ex');
   const unb64 = (s) => { try { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } catch { return ''; } };
-  const dr = YTBDryRun.mount(document.getElementById('dr'), { code: (fromLink && unb64(fromLink)) || EX[names[0]], title: 'Your code (Python)' });
   const draw = () => { box.innerHTML = names.map((n) => `<button type="button" aria-pressed="${n === pick}">${YTB.esc(n)}</button>`).join(''); };
-  box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.textContent; draw(); dr.setCode(EX[pick]); dr.run(); });
-  draw();
+  let dr = null;
+  function start() {
+    if (dr) return;
+    document.getElementById('lock').hidden = true; box.hidden = false; draw();
+    dr = YTBDryRun.mount(document.getElementById('dr'), { code: (fromLink && unb64(fromLink)) || EX[names[0]], title: 'Your code (Python)' });
+    box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.textContent; draw(); dr.setCode(EX[pick]); dr.run(); });
+  }
+  // Premium only: everyone else sees what it looks like and the Premium box
+  const PREVIEW = `<div class="panel" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+    <b style="font-size:15px">What you get</b>
+    <pre style="margin:0;padding:10px 12px;border-radius:10px;background:var(--bg);font:13px/1.6 var(--mono);overflow:auto"><span style="color:var(--faint)">3 </span>    while lo <= hi:
+<span style="display:block;background:rgba(20,120,140,.16);border-left:3px solid var(--accent)"><span style="color:var(--faint)">4 </span>        mid = (lo + hi) // 2</span><span style="color:var(--faint)">5 </span>        if nums[mid] == target:</pre>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;font:600 13px var(--mono)">${[2, 5, 8, 12, 16, 23, 37, 56].map((v, i) => `<span style="position:relative;min-width:30px;padding:6px 6px 18px;text-align:center;border:1px solid ${[4, 5, 7].includes(i) ? 'var(--accent)' : 'var(--border)'};border-radius:6px">${v}<small style="position:absolute;bottom:2px;left:0;right:0;font-size:10px;color:var(--accent)">${{ 4: 'lo', 5: 'mid', 7: 'hi' }[i] || ''}</small></span>`).join('')}</div>
+    <p class="fine" style="margin:0">The line running now, every variable, where each pointer sits, and every function call: step forward and back through any Python code.</p></div>`;
+  function gate(a) {
+    if (a && (a.unlocked || a.admin)) return start();
+    if (dr) return;
+    const lock = document.getElementById('lock'); lock.hidden = false;
+    lock.innerHTML = `<div class="dr-lock">${PREVIEW}${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through your own Python code line by line. It is part of Premium, with everything else on the site.' })}</div>`;
+  }
+  const known = YTB.accessNow();
+  if (known) gate(known);
+  YTB.access().then(gate);
   YTB.track && YTB.track('dryrun-open');
 </script>
 </body>
