@@ -1224,7 +1224,7 @@
     const g = { nm, em, lab, adj, ds: null, tbl: null, N: (i) => nodes[i][0] };
     const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
     g.snap = (note, info = '') => ({
-      graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: opt.nodes, hide: opt.hide },
+      graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: opt.nodes, hide: g.hide || opt.hide, tree: opt.tree },
       nm: { ...nm }, em: { ...em }, lab: { ...lab }, note, info, ds: copy(g.ds), tbl: copy(g.tbl),
     });
     return g;
@@ -1994,10 +1994,408 @@
     yield g.snap(ap ? `Articulation points: ${found.join(', ')}. One DFS: O(V + E).` : `Bridges: ${found.join(', ')}. One DFS: O(V + E).`, '');
   }
 
+  /* ---------------- dynamic programming visualizers: tables that fill cell by cell ---------------- */
+  // dp frame: { top: input strips, tables: [{ title, head, rows: [[rowHeader, ...cells]], c: { 'r,c': cls } }] }
+  function dpRec() {
+    const g = { top: [], tables: [], ds: null };
+    g.snap = (note, info = '') => ({ dp: JSON.parse(JSON.stringify({ top: g.top, tables: g.tables })), note, info, ds: g.ds ? JSON.parse(JSON.stringify(g.ds)) : null });
+    return g;
+  }
+  const strip = (label, items, hi = {}) => ({ label, items: items.map(String), hi });
+  const show = (x) => (x === Infinity ? INF : x === -Infinity ? '−∞' : x == null ? '' : String(x));
+
+  /* recursion trees for climbing stairs: ways(n) = ways(n - 1) + ways(n - 2) */
+  function* stairsTree(memo) {
+    const n = 5, T = [];
+    const seen = new Set();
+    let leaf = 0;
+    (function build(k, depth, parent) {
+      const id = T.length, node = { k, depth, parent, kids: [], hit: memo && seen.has(k) };
+      T.push(node); if (parent != null) T[parent].kids.push(id);
+      if (!node.hit && k > 1) { build(k - 1, depth + 1, id); build(k - 2, depth + 1, id); }
+      if (memo) seen.add(k);
+      node.x = node.kids.length ? (T[node.kids[0]].x + T[node.kids[node.kids.length - 1]].x) / 2 : leaf++;
+    })(n, 0, null);
+    const maxD = Math.max(...T.map((x) => x.depth));
+    const nodes = T.map((x) => [String(x.k), 60 + (x.x / Math.max(1, leaf - 1)) * 525, 40 + (x.depth / maxD) * 230]);
+    const edges = T.filter((x) => x.parent != null).map((x) => [x.parent, T.indexOf(x)]);
+    const g = rec(edges, false, null, { nodes, tree: true }), memoTbl = {}, path = [];
+    g.hide = T.map((_, i) => i);
+    edges.forEach((_, k) => (g.em[k] = 'hid'));
+    const counts = {};
+    let calls = 0;
+    const M = () => (g.ds = memo ? [{ t: 'memo', v: Object.keys(memoTbl).sort((a, b) => a - b).map((k) => `${k}→${memoTbl[k]}`) }] : null);
+    M();
+    yield g.snap(memo
+      ? `Same recursion, but before computing ways(k) look it up in a memo table, and store each answer the first time it is computed.`
+      : `Climbing stairs: you can take 1 or 2 steps, so ways(n) = ways(n − 1) + ways(n − 2), with ways(0) = ways(1) = 1. Watch the plain recursion for n = ${n}.`, 'Node = the n of the call; label = what it returns');
+    function* run(id) {
+      const node = T[id]; calls++;
+      g.hide = g.hide.filter((x) => x !== id);
+      if (node.parent != null) g.em[edges.findIndex(([, b]) => b === id)] = 'cmp';
+      path.push(id); path.forEach((p) => (g.nm[p] = 'path')); g.nm[id] = 'cur';
+      counts[node.k] = (counts[node.k] || 0) + 1;
+      if (node.hit) {
+        g.nm[id] = 'c2'; g.lab[id] = '=' + memoTbl[node.k]; path.pop(); M();
+        yield g.snap(`ways(${node.k}) is already in the memo: return ${memoTbl[node.k]} at once. Its whole subtree is skipped.`, `Calls so far: ${calls}`);
+        return memoTbl[node.k];
+      }
+      yield g.snap(node.k <= 1 ? `ways(${node.k}) is a base case.` : `Call ways(${node.k}): it needs ways(${node.k - 1}) and ways(${node.k - 2}).`, `Calls so far: ${calls}`);
+      let v = 1;
+      if (node.k > 1) { v = 0; for (const c of node.kids) { v += yield* run(c); g.nm[id] = 'cur'; } }
+      g.lab[id] = '=' + v; path.pop();
+      const again = !memo && counts[node.k] > 1 && node.k > 1;
+      g.nm[id] = again ? 'bad' : 'done';
+      if (memo) memoTbl[node.k] = v; M();
+      yield g.snap(again ? `ways(${node.k}) = ${v}, but we already worked this out before. Wasted work!` : `ways(${node.k}) returns ${v}${memo ? ' and is saved in the memo' : ''}.`, `Calls so far: ${calls}`);
+      return v;
+    }
+    const ans = yield* run(0);
+    yield g.snap(memo
+      ? `ways(${n}) = ${ans} with only ${calls} calls. Each n is computed once: O(n) time, O(n) memo.`
+      : `ways(${n}) = ${ans}, but it took ${calls} calls. Red nodes repeat earlier work, and it doubles with every extra step: O(2ⁿ).`, '');
+  }
+
+  Object.assign(V, {
+    *memoPlain() { yield* stairsTree(false); },
+    *memoTree() { yield* stairsTree(true); },
+    *tabRob() {
+      const a = [2, 7, 9, 3, 1], n = a.length, dp = a.map(() => null), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: '', head: ['i', ...a.map((_, i) => i)], rows: [['house', ...a], ['dp', ...dp.map(show)]], c }]; };
+      draw();
+      yield g.snap('House Robber, bottom-up. dp[i] = most money from houses 0..i. Each house: skip it (keep dp[i − 1]) or rob it (a[i] + dp[i − 2]).', 'Fill from left to right, so the values you need already exist');
+      for (let i = 0; i < n; i++) {
+        const skip = i ? dp[i - 1] : 0, take = a[i] + (i > 1 ? dp[i - 2] : 0);
+        dp[i] = Math.max(skip, take);
+        const c = { [`0,${i + 1}`]: 'src', [`1,${i + 1}`]: 'cur' };
+        if (i) c[`1,${i}`] = 'src'; if (i > 1) c[`1,${i - 1}`] = 'src';
+        draw(c);
+        yield g.snap(`dp[${i}] = max(skip = ${skip}, rob = ${a[i]}${i > 1 ? ` + dp[${i - 2}] = ${take}` : ` = ${take}`}) = ${dp[i]}.`);
+      }
+      draw({ [`1,${n}`]: 'path' });
+      yield g.snap(`Answer: dp[${n - 1}] = ${dp[n - 1]}. O(n) time and O(n) space, and no recursion.`, 'dp[i] only ever reads dp[i − 1] and dp[i − 2]...');
+    },
+    *tabRobO1() {
+      const a = [2, 7, 9, 3, 1], n = a.length, g = dpRec();
+      let prev2 = 0, prev1 = 0;
+      const draw = (i, c = {}) => { g.tables = [{ title: '', head: ['i', ...a.map((_, k) => k)], rows: [['house', ...a]], c }]; g.ds = [{ t: 'prev2 (dp[i − 2])', v: [prev2] }, { t: 'prev1 (dp[i − 1])', v: [prev1] }]; };
+      draw(-1);
+      yield g.snap('Space optimised: dp[i] only needs the last two answers, so keep two variables instead of the whole table.', 'O(1) space');
+      for (let i = 0; i < n; i++) {
+        const cur = Math.max(prev1, prev2 + a[i]);
+        draw(i, { [`0,${i + 1}`]: 'cur' });
+        yield g.snap(`House ${i} (${a[i]}): cur = max(prev1 = ${prev1}, prev2 + ${a[i]} = ${prev2 + a[i]}) = ${cur}. Then shift: prev2 = prev1, prev1 = cur.`);
+        prev2 = prev1; prev1 = cur;
+      }
+      draw(n);
+      yield g.snap(`Answer: prev1 = ${prev1}. Same answer, O(1) space. Interviewers often ask for this follow-up.`);
+    },
+    *minCostStairs() {
+      const cost = [1, 100, 1, 1, 1, 100, 1, 1, 100, 1], n = cost.length, dp = cost.map(() => null), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: '', head: ['step', ...cost.map((_, i) => i)], rows: [['cost', ...cost], ['dp', ...dp.map(show)]], c }]; };
+      draw();
+      yield g.snap('Min Cost Climbing Stairs: pay cost[i] to stand on step i, then climb 1 or 2. You may start on step 0 or 1. dp[i] = cost[i] + min(dp[i − 1], dp[i − 2]).', '');
+      for (let i = 0; i < n; i++) {
+        const c = { [`0,${i + 1}`]: 'src', [`1,${i + 1}`]: 'cur' };
+        if (i < 2) { dp[i] = cost[i]; draw(c); yield g.snap(`dp[${i}] = cost[${i}] = ${dp[i]}: you can start here.`); continue; }
+        dp[i] = cost[i] + Math.min(dp[i - 1], dp[i - 2]);
+        c[`1,${i}`] = c[`1,${i - 1}`] = 'src'; draw(c);
+        yield g.snap(`dp[${i}] = ${cost[i]} + min(${dp[i - 1]}, ${dp[i - 2]}) = ${dp[i]}.`);
+      }
+      const ans = Math.min(dp[n - 1], dp[n - 2]);
+      draw({ [`1,${n}`]: dp[n - 1] === ans ? 'path' : 'src', [`1,${n - 1}`]: dp[n - 2] === ans ? 'path' : 'src' });
+      yield g.snap(`The top is one step past the end, so the answer is min(dp[${n - 1}], dp[${n - 2}]) = ${ans}.`, 'Only the last two values are used: O(1) space is possible');
+    },
+    *gridDp() {
+      const a = [[1, 3, 1], [1, 5, 1], [4, 2, 1]], R = 3, C = 3, dp = a.map((r) => r.map(() => null)), g = dpRec();
+      const draw = (c = {}, cg = {}) => {
+        g.tables = [
+          { title: 'grid', head: ['', ...a[0].map((_, j) => j)], rows: a.map((r, i) => [i, ...r]), c: cg },
+          { title: 'dp = cheapest sum to reach the cell', head: ['', ...a[0].map((_, j) => j)], rows: dp.map((r, i) => [i, ...r.map(show)]), c },
+        ];
+      };
+      draw();
+      yield g.snap('Minimum Path Sum: move only right or down. You reach a cell from above or from the left, so dp[r][c] = grid[r][c] + min(dp above, dp left).', 'First row: only from the left. First column: only from above.');
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        const up = r ? dp[r - 1][c] : Infinity, left = c ? dp[r][c - 1] : Infinity;
+        dp[r][c] = a[r][c] + (r || c ? Math.min(up, left) : 0);
+        const cc = { [`${r},${c + 1}`]: 'cur' }; if (r) cc[`${r - 1},${c + 1}`] = 'src'; if (c) cc[`${r},${c}`] = 'src';
+        draw(cc, { [`${r},${c + 1}`]: 'cur' });
+        yield g.snap(!r && !c ? `Start: dp[0][0] = ${a[0][0]}.` : `dp[${r}][${c}] = ${a[r][c]} + min(${r ? 'up ' + up : 'no up'}, ${c ? 'left ' + left : 'no left'}) = ${dp[r][c]}.`);
+      }
+      const path = {}, pg = {};
+      for (let r = R - 1, c = C - 1; ;) {
+        path[`${r},${c + 1}`] = 'path'; pg[`${r},${c + 1}`] = 'path';
+        if (!r && !c) break;
+        if (!r) c--; else if (!c) r--; else if (dp[r - 1][c] <= dp[r][c - 1]) r--; else c--;
+      }
+      draw(path, pg);
+      yield g.snap(`Answer: dp[2][2] = ${dp[2][2]}. Walk back to the smaller neighbour each time to recover the path.`, 'O(rows × cols); one row of dp is enough to save space');
+    },
+    *knap01() {
+      const items = [[1, 1], [3, 4], [4, 5], [5, 7]], W = 7, n = items.length;
+      const dp = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: W + 1 }, () => (i ? null : 0))), g = dpRec();
+      const draw = (c = {}, hi = {}) => {
+        g.top = [strip('items (weight, value)', items.map(([w, v]) => `${w}kg, ₹${v}`), hi)];
+        g.tables = [{ title: 'dp[i][w] = best value using the first i items with capacity w', head: ['item \\ w', ...Array.from({ length: W + 1 }, (_, w) => w)], rows: dp.map((r, i) => [i ? `+ #${i} (${items[i - 1][0]}kg)` : 'none', ...r.map(show)]), c }];
+      };
+      draw();
+      yield g.snap(`0/1 Knapsack: capacity ${W}. Each item is taken at most once. Row 0 (no items) is all zeros.`, 'Each cell: skip the item (cell above) or take it (value + cell above, weight columns to the left)');
+      for (let i = 1; i <= n; i++) for (let w = 0; w <= W; w++) {
+        const [wt, val] = items[i - 1], skip = dp[i - 1][w], take = wt <= w ? val + dp[i - 1][w - wt] : -1;
+        dp[i][w] = Math.max(skip, take);
+        const c = { [`${i},${w + 1}`]: 'cur', [`${i - 1},${w + 1}`]: 'src' }; if (take >= 0) c[`${i - 1},${w - wt + 1}`] = 'src';
+        draw(c, { [i - 1]: 'cur' });
+        yield g.snap(take < 0 ? `w=${w}: item #${i} weighs ${wt}kg, too heavy. Copy the cell above: ${skip}.` : `w=${w}: skip = ${skip}, take = ${val} + dp[${i - 1}][${w - wt}] = ${take}. Keep ${dp[i][w]}.`);
+      }
+      const c = {}, chosen = {}; let w = W;
+      for (let i = n; i >= 1; i--) { c[`${i},${w + 1}`] = 'path'; if (dp[i][w] !== dp[i - 1][w]) { chosen[i - 1] = 'path'; w -= items[i - 1][0]; } }
+      draw(c, chosen);
+      yield g.snap(`Best value: ${dp[n][W]}. Trace back: where a cell differs from the one above, that item was taken (highlighted above).`, '1D version: loop w from high to low so each item is used once');
+    },
+    *coinWays() {
+      const coins = [1, 2, 5], A = 5, n = coins.length;
+      const dp = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: A + 1 }, (_, a) => (i ? null : a ? 0 : 1))), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: 'ways to make amount a with the coins so far', head: ['coins \\ a', ...Array.from({ length: A + 1 }, (_, a) => a)], rows: dp.map((r, i) => [i ? `+ coin ${coins[i - 1]}` : 'none', ...r.map(show)]), c }]; };
+      draw();
+      yield g.snap(`Coin Change II: how many ways to make ${A} from coins {${coins.join(', ')}}, each usable any number of times? With no coins there is 1 way to make 0 and none for anything else.`, 'Unbounded: taking a coin stays in the SAME row, so it can be taken again');
+      for (let i = 1; i <= n; i++) for (let a = 0; a <= A; a++) {
+        const coin = coins[i - 1], without = dp[i - 1][a], withc = a >= coin ? dp[i][a - coin] : 0;
+        dp[i][a] = without + withc;
+        const c = { [`${i},${a + 1}`]: 'cur', [`${i - 1},${a + 1}`]: 'src' }; if (a >= coin) c[`${i},${a - coin + 1}`] = 'src';
+        draw(c);
+        yield g.snap(a < coin ? `a=${a}: coin ${coin} is too big. Ways without it: ${without}.` : `a=${a}: without coin ${coin}: ${without}; using it once more: dp[same row][${a - coin}] = ${withc}. Total ${dp[i][a]}.`);
+      }
+      draw({ [`${n},${A + 1}`]: 'path' });
+      yield g.snap(`${dp[n][A]} ways to make ${A}. Coins on the outer loop count combinations (1+2 = 2+1); amount on the outer loop would count orderings.`, 'In 1D: dp[a] += dp[a − coin], looping a upwards');
+    },
+    *lcsDp() {
+      const A = 'abcde', B = 'ace', m = A.length, n = B.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i && j ? null : 0))), g = dpRec();
+      const draw = (c = {}, ha = {}, hb = {}) => {
+        g.top = [strip('A', [...A], ha), strip('B', [...B], hb)];
+        g.tables = [{ title: 'dp[i][j] = LCS of A[0..i) and B[0..j)', head: ['', '""', ...B], rows: dp.map((r, i) => [i ? A[i - 1] : '""', ...r.map(show)]), c }];
+      };
+      draw();
+      yield g.snap(`Longest Common Subsequence of "${A}" and "${B}". Row 0 and column 0 are empty prefixes: 0.`, 'Match: diagonal + 1. No match: max(up, left)');
+      for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+        const c = { [`${i},${j + 1}`]: 'cur' };
+        if (A[i - 1] === B[j - 1]) { dp[i][j] = dp[i - 1][j - 1] + 1; c[`${i - 1},${j}`] = 'src'; }
+        else { dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]); c[`${i - 1},${j + 1}`] = 'src'; c[`${i},${j}`] = 'src'; }
+        draw(c, { [i - 1]: 'cur' }, { [j - 1]: 'cur' });
+        yield g.snap(A[i - 1] === B[j - 1] ? `'${A[i - 1]}' = '${B[j - 1]}': match! diagonal ${dp[i - 1][j - 1]} + 1 = ${dp[i][j]}.` : `'${A[i - 1]}' ≠ '${B[j - 1]}': max(up ${dp[i - 1][j]}, left ${dp[i][j - 1]}) = ${dp[i][j]}.`);
+      }
+      const c = {}, ha = {}, hb = {}, out = [];
+      for (let i = m, j = n; i && j;) {
+        c[`${i},${j + 1}`] = 'path';
+        if (A[i - 1] === B[j - 1]) { out.unshift(A[i - 1]); ha[i - 1] = hb[j - 1] = 'path'; i--; j--; }
+        else if (dp[i - 1][j] >= dp[i][j - 1]) i--; else j--;
+      }
+      draw(c, ha, hb);
+      yield g.snap(`LCS length ${dp[m][n]}: "${out.join('')}". Walk back from the corner: diagonal on a match, otherwise toward the bigger neighbour.`, 'O(m × n) time and space');
+    },
+    *editDp() {
+      const A = 'horse', B = 'ros', m = A.length, n = B.length;
+      const dp = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (!i ? j : !j ? i : null))), g = dpRec();
+      const draw = (c = {}, ha = {}, hb = {}) => {
+        g.top = [strip('A', [...A], ha), strip('B', [...B], hb)];
+        g.tables = [{ title: 'dp[i][j] = edits to turn A[0..i) into B[0..j)', head: ['', '""', ...B], rows: dp.map((r, i) => [i ? A[i - 1] : '""', ...r.map(show)]), c }];
+      };
+      draw();
+      yield g.snap(`Edit Distance: fewest inserts, deletes or replaces to turn "${A}" into "${B}". Row 0: insert j letters. Column 0: delete i letters.`, 'Same letters: copy the diagonal. Else 1 + min(replace ↖, delete ↑, insert ←)');
+      for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+        const c = { [`${i},${j + 1}`]: 'cur' };
+        if (A[i - 1] === B[j - 1]) { dp[i][j] = dp[i - 1][j - 1]; c[`${i - 1},${j}`] = 'src'; }
+        else { dp[i][j] = 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]); c[`${i - 1},${j}`] = c[`${i - 1},${j + 1}`] = c[`${i},${j}`] = 'src'; }
+        draw(c, { [i - 1]: 'cur' }, { [j - 1]: 'cur' });
+        yield g.snap(A[i - 1] === B[j - 1] ? `'${A[i - 1]}' = '${B[j - 1]}': no edit needed, copy the diagonal: ${dp[i][j]}.` : `'${A[i - 1]}' ≠ '${B[j - 1]}': 1 + min(replace ${dp[i - 1][j - 1]}, delete ${dp[i - 1][j]}, insert ${dp[i][j - 1]}) = ${dp[i][j]}.`);
+      }
+      const c = {}, ops = [];
+      for (let i = m, j = n; i || j;) {
+        c[`${i},${j + 1}`] = 'path';
+        if (i && j && A[i - 1] === B[j - 1]) { i--; j--; }
+        else if (i && j && dp[i][j] === dp[i - 1][j - 1] + 1) { ops.unshift(`replace ${A[i - 1]}→${B[j - 1]}`); i--; j--; }
+        else if (i && dp[i][j] === dp[i - 1][j] + 1) { ops.unshift(`delete ${A[i - 1]}`); i--; }
+        else { ops.unshift(`insert ${B[j - 1]}`); j--; }
+      }
+      c['0,1'] = 'path';
+      draw(c);
+      yield g.snap(`Answer: ${dp[m][n]} edits: ${ops.join(', ')}.`, 'O(m × n); two rows are enough');
+    },
+    *lpsDp() {
+      const s = 'bbbab', n = s.length, dp = Array.from({ length: n }, () => Array.from({ length: n }, () => null)), g = dpRec();
+      const draw = (c = {}, hs = {}) => { g.top = [strip('s', [...s], hs)]; g.tables = [{ title: 'dp[i][j] = longest palindromic subsequence inside s[i..j]', head: ['i \\ j', ...[...s].map((ch, j) => `${j}:${ch}`)], rows: dp.map((r, i) => [`${i}:${s[i]}`, ...r.map(show)]), c }]; };
+      draw();
+      yield g.snap(`Longest Palindromic Subsequence of "${s}". dp[i][j] covers s[i..j], so fill short ranges first: length 1, then 2, and so on.`, 'Only the upper triangle (i ≤ j) is used');
+      for (let len = 1; len <= n; len++) for (let i = 0; i + len - 1 < n; i++) {
+        const j = i + len - 1, c = { [`${i},${j + 1}`]: 'cur' };
+        let msg;
+        if (len === 1) { dp[i][j] = 1; msg = `One letter is a palindrome: dp[${i}][${i}] = 1.`; }
+        else if (s[i] === s[j]) { const inner = len === 2 ? 0 : dp[i + 1][j - 1]; dp[i][j] = inner + 2; if (len > 2) c[`${i + 1},${j}`] = 'src'; msg = `s[${i}] = s[${j}] = '${s[i]}': both ends join, inner ${inner} + 2 = ${dp[i][j]}.`; }
+        else { dp[i][j] = Math.max(dp[i + 1][j], dp[i][j - 1]); c[`${i + 1},${j + 1}`] = c[`${i},${j}`] = 'src'; msg = `'${s[i]}' ≠ '${s[j]}': drop one end, max(${dp[i + 1][j]}, ${dp[i][j - 1]}) = ${dp[i][j]}.`; }
+        draw(c, { [i]: 'cur', [j]: 'cur' });
+        yield g.snap(msg, `Length ${len}`);
+      }
+      draw({ [`0,${n}`]: 'path' });
+      yield g.snap(`Answer: dp[0][${n - 1}] = ${dp[0][n - 1]} ("bbbb"). Fewest insertions to make s a palindrome = n − LPS = ${n - dp[0][n - 1]}.`, 'O(n²) time and space');
+    },
+    *lisN2() {
+      const a = [10, 9, 2, 5, 3, 7, 101, 18], n = a.length, dp = a.map(() => null), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: '', head: ['i', ...a.map((_, i) => i)], rows: [['a', ...a], ['dp', ...dp.map(show)]], c }]; };
+      draw();
+      yield g.snap('Longest Increasing Subsequence, O(n²): dp[i] = length of the longest increasing run that ENDS at a[i]. Look at every earlier j with a[j] < a[i].', '');
+      for (let i = 0; i < n; i++) {
+        const c = { [`0,${i + 1}`]: 'cur', [`1,${i + 1}`]: 'cur' }, from = [];
+        let best = 0;
+        for (let j = 0; j < i; j++) if (a[j] < a[i]) { from.push(j); c[`1,${j + 1}`] = 'src'; best = Math.max(best, dp[j]); }
+        dp[i] = best + 1; draw(c);
+        yield g.snap(from.length ? `a[${i}] = ${a[i]} can extend runs ending at ${from.map((j) => a[j]).join(', ')}. Best of those is ${best}, so dp[${i}] = ${dp[i]}.` : `Nothing before ${a[i]} is smaller: dp[${i}] = 1.`);
+      }
+      const m = Math.max(...dp), c = {};
+      dp.forEach((v, i) => { if (v === m) c[`1,${i + 1}`] = 'path'; });
+      draw(c);
+      yield g.snap(`Answer: the largest dp value, ${m} (for example 2, 3, 7, 18).`, 'The answer can end anywhere, so take the max, not dp[n − 1]');
+    },
+    *lisTails() {
+      const a = [10, 9, 2, 5, 3, 7, 101, 18], g = dpRec(), tails = [];
+      const draw = (i, hi = {}) => { g.top = [strip('a', a, i == null ? {} : { [i]: 'cur' })]; g.tables = [{ title: 'tails[k] = smallest last value of an increasing run of length k + 1', head: ['k', ...tails.map((_, k) => k)], rows: [['tails', ...tails]], c: hi }]; };
+      draw();
+      yield g.snap('O(n log n): keep tails sorted. For each number, binary search the first tail ≥ it. Replace that tail, or append if every tail is smaller.', 'A smaller tail leaves more room to grow later');
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i]; let lo = 0, hi = tails.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (tails[mid] < x) lo = mid + 1; else hi = mid; }
+        const app = lo === tails.length, old = tails[lo];
+        tails[lo] = x; draw(i, { [`0,${lo + 1}`]: 'cur' });
+        yield g.snap(app ? `${x} is bigger than every tail: append. Now a run of length ${tails.length} exists.` : `${x}: first tail ≥ it is ${old} at k=${lo}. Replace it with ${x}, a smaller ending for length ${lo + 1}.`);
+      }
+      draw(null, Object.fromEntries(tails.map((_, k) => [`0,${k + 1}`, 'path'])));
+      yield g.snap(`LIS length = number of tails = ${tails.length}. (tails itself is not always a real subsequence; only its length is guaranteed.)`, 'O(n log n)');
+    },
+    *wordBreak() {
+      const s = 'applepen', dict = ['apple', 'pen'], n = s.length, dp = Array.from({ length: n + 1 }, (_, i) => (i ? null : 'T')), g = dpRec();
+      const draw = (c = {}, hs = {}) => { g.top = [strip('s', [...s], hs)]; g.tables = [{ title: 'dp[i] = can the first i letters be split into words?', head: ['i', ...dp.map((_, i) => i)], rows: [['dp', ...dp.map((x) => x || '')]], c }]; g.ds = [{ t: 'Dictionary', v: dict }]; };
+      draw();
+      yield g.snap(`Word Break: can "${s}" be split into dictionary words? dp[0] = true (the empty prefix). For each i, try every last word s[j..i).`, '');
+      for (let i = 1; i <= n; i++) {
+        let found = -1;
+        for (let j = 0; j < i; j++) if (dp[j] === 'T' && dict.includes(s.slice(j, i))) { found = j; break; }
+        dp[i] = found >= 0 ? 'T' : 'F';
+        const c = { [`0,${i + 1}`]: found >= 0 ? 'path' : 'cur' }, hs = {};
+        if (found >= 0) { c[`0,${found + 1}`] = 'src'; for (let k = found; k < i; k++) hs[k] = 'path'; }
+        draw(c, hs);
+        yield g.snap(found >= 0 ? `dp[${i}] = true: dp[${found}] is true and "${s.slice(found, i)}" is a word.` : `dp[${i}] = false: no j where dp[j] is true and s[j..${i}) is a word.`);
+      }
+      draw({ [`0,${n + 1}`]: 'path' });
+      yield g.snap(`dp[${n}] = ${dp[n] === 'T'}: "apple" + "pen".`, 'O(n² · word length); a set makes lookups fast');
+    },
+    *stockCool() {
+      const p = [1, 2, 3, 0, 2], n = p.length, hold = [], sold = [], rest = [], g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: 'best profit on each day for each state', head: ['day', ...p.map((_, i) => i)], rows: [['price', ...p], ['hold', ...p.map((_, i) => show(hold[i]))], ['sold', ...p.map((_, i) => show(sold[i]))], ['rest', ...p.map((_, i) => show(rest[i]))]], c }]; };
+      draw();
+      yield g.snap('Stock with cooldown. Three states each day: hold (own a share), sold (sold today), rest (no share, free to buy). After selling you must rest a day.', 'hold ← hold or rest − price · sold ← hold + price · rest ← rest or sold');
+      for (let i = 0; i < n; i++) {
+        const c = { [`0,${i + 1}`]: 'src' };
+        if (!i) { hold[0] = -p[0]; sold[0] = -Infinity; rest[0] = 0; c['1,1'] = c['2,1'] = c['3,1'] = 'cur'; draw(c); yield g.snap(`Day 0: buy for ${p[0]} (hold = −${p[0]}), can't have sold yet (−∞), or do nothing (rest = 0).`); continue; }
+        hold[i] = Math.max(hold[i - 1], rest[i - 1] - p[i]);
+        draw({ ...c, [`1,${i + 1}`]: 'cur', [`1,${i}`]: 'src', [`3,${i}`]: 'src' });
+        yield g.snap(`hold[${i}] = max(keep holding ${hold[i - 1]}, buy from rest ${rest[i - 1]} − ${p[i]}) = ${hold[i]}.`);
+        sold[i] = hold[i - 1] + p[i];
+        draw({ ...c, [`2,${i + 1}`]: 'cur', [`1,${i}`]: 'src' });
+        yield g.snap(`sold[${i}] = hold[${i - 1}] + ${p[i]} = ${sold[i]}.`);
+        rest[i] = Math.max(rest[i - 1], sold[i - 1]);
+        draw({ ...c, [`3,${i + 1}`]: 'cur', [`3,${i}`]: 'src', [`2,${i}`]: 'src' });
+        yield g.snap(`rest[${i}] = max(rest ${rest[i - 1]}, cooled down after selling ${show(sold[i - 1])}) = ${rest[i]}.`);
+      }
+      const ans = Math.max(sold[n - 1], rest[n - 1]);
+      draw({ [`2,${n}`]: sold[n - 1] === ans ? 'path' : '', [`3,${n}`]: rest[n - 1] === ans ? 'path' : '' });
+      yield g.snap(`Answer: max(sold, rest) on the last day = ${ans} (buy 1, sell 2, rest, buy 0, sell 2).`, 'Every "stocks" variant is this table with different states');
+    },
+    *mcm() {
+      const d = [40, 20, 30, 10, 30], n = d.length - 1, dp = Array.from({ length: n }, () => Array.from({ length: n }, () => null)), g = dpRec();
+      const nm = (i) => 'M' + (i + 1);
+      const draw = (c = {}) => { g.top = [strip('matrices', Array.from({ length: n }, (_, i) => `${nm(i)}: ${d[i]}×${d[i + 1]}`))]; g.tables = [{ title: 'dp[i][j] = cheapest way to multiply Mi..Mj', head: ['', ...Array.from({ length: n }, (_, j) => nm(j))], rows: dp.map((r, i) => [nm(i), ...r.map(show)]), c }]; };
+      for (let i = 0; i < n; i++) dp[i][i] = 0;
+      draw();
+      yield g.snap('Matrix Chain Multiplication: where to put the brackets so the total multiplications are fewest. One matrix alone costs 0.', 'Try every split k: cost(i..k) + cost(k+1..j) + rows(i) × cols(k) × cols(j)');
+      for (let len = 2; len <= n; len++) for (let i = 0; i + len - 1 < n; i++) {
+        const j = i + len - 1; let best = Infinity, bk = -1;
+        const tries = [];
+        for (let k = i; k < j; k++) { const cost = dp[i][k] + dp[k + 1][j] + d[i] * d[k + 1] * d[j + 1]; tries.push(`k=${nm(k)}: ${cost}`); if (cost < best) { best = cost; bk = k; } }
+        dp[i][j] = best;
+        draw({ [`${i},${j + 1}`]: 'cur', [`${i},${bk + 1}`]: 'src', [`${bk + 1},${j + 1}`]: 'src' });
+        yield g.snap(`${nm(i)}..${nm(j)}: best split after ${nm(bk)} → ${best}.`, tries.join(' · '));
+      }
+      draw({ [`0,${n}`]: 'path' });
+      yield g.snap(`Answer: ${dp[0][n - 1]} multiplications. Fill by range length, because a range needs its shorter pieces first.`, 'O(n³) time, O(n²) space. Burst Balloons and cutting sticks are the same pattern');
+    },
+    *treeRob() {
+      const nodes = [['3', 320, 60], ['2', 190, 150], ['3', 450, 150], ['3', 250, 245], ['1', 510, 245]];
+      const val = [3, 2, 3, 3, 1], kids = [[1, 2], [3], [4], [], []], E = [[0, 1], [0, 2], [1, 3], [2, 4]];
+      const g = rec(E, false, null, { nodes, tree: true }), N = (i) => `node ${i} (${val[i]})`, rob = [], skip = [];
+      yield g.snap('House Robber III: you cannot rob a node and its parent. Post-order DFS: each node returns two numbers, (rob it, skip it), so every subtree is solved once.', 'Label = rob / skip');
+      function* go(u) {
+        g.nm[u] = 'path';
+        for (const v of kids[u]) { g.em[eIdx(E, u, v)] = 'cmp'; yield* go(v); }
+        g.nm[u] = 'cur';
+        rob[u] = val[u] + kids[u].reduce((s, v) => s + skip[v], 0);
+        skip[u] = kids[u].reduce((s, v) => s + Math.max(rob[v], skip[v]), 0);
+        g.lab[u] = `${rob[u]} / ${skip[u]}`;
+        yield g.snap(kids[u].length
+          ? `${N(u)}: rob = ${val[u]} + children skipped (${kids[u].map((v) => skip[v]).join(' + ')}) = ${rob[u]}; skip = best of each child (${kids[u].map((v) => Math.max(rob[v], skip[v])).join(' + ')}) = ${skip[u]}.`
+          : `${N(u)} is a leaf: rob = ${val[u]}, skip = 0.`);
+        g.nm[u] = 'done';
+      }
+      yield* go(0);
+      yield g.snap(`Answer at the root: max(${rob[0]}, ${skip[0]}) = ${Math.max(rob[0], skip[0])}. O(n): each node is visited once.`, 'Same pattern: tree diameter, binary tree cameras, max path sum');
+    },
+    *bitAssign() {
+      const cost = [[9, 2, 7], [6, 4, 3], [5, 8, 1]], n = 3, F = 1 << n, dp = Array(F).fill(Infinity), g = dpRec();
+      dp[0] = 0;
+      const bits = (m) => m.toString(2).padStart(n, '0');
+      const pc = (m) => m.toString(2).split('').filter((x) => x === '1').length;
+      const draw = (c = {}) => {
+        g.top = [strip('cost[person][job]', cost.map((r, i) => `P${i}: ${r.join(' ')}`))];
+        g.tables = [{ title: 'dp[mask] = cheapest cost when the jobs in mask are taken (by persons 0, 1, ...)', head: ['mask', ...Array.from({ length: F }, (_, m) => bits(m))], rows: [['dp', ...dp.map(show)]], c }];
+      };
+      draw();
+      yield g.snap('Assign each person one job, cheapest total. A bitmask of 3 bits says which jobs are taken. If mask has k bits set, person k is next.', `${n} jobs → 2^${n} = ${F} masks`);
+      for (let m = 0; m < F; m++) {
+        if (dp[m] === Infinity) continue;
+        const p = pc(m); if (p === n) continue;
+        const c = { [`0,${m + 1}`]: 'cur' }, msg = [];
+        for (let j = 0; j < n; j++) if (!(m >> j & 1)) {
+          const t = m | (1 << j), v = dp[m] + cost[p][j];
+          if (v < dp[t]) { dp[t] = v; c[`0,${t + 1}`] = 'src'; }
+          msg.push(`job ${j} → ${bits(t)} = ${v}`);
+        }
+        draw(c);
+        yield g.snap(`mask ${bits(m)} (cost ${dp[m]}): person ${p} tries each free job: ${msg.join(', ')}.`);
+      }
+      draw({ [`0,${F}`]: 'path' });
+      yield g.snap(`All jobs taken: dp[${bits(F - 1)}] = ${dp[F - 1]}. O(2ⁿ · n) instead of trying all n! orders.`, 'Travelling salesman adds "last city" to the state: dp[mask][last]');
+    },
+  });
+
+  /* draw a dp frame: input strips on top, then one or more tables */
+  function drawDP(f) {
+    const e = YTB.esc, { top, tables } = f.dp;
+    const strips = (top || []).map((s) => `<div class="dps"><span>${e(s.label)}</span><div>${s.items.map((x, i) => `<i class="${s.hi[i] || ''}"><small>${i}</small>${e(x)}</i>`).join('')}</div></div>`).join('');
+    const tbls = tables.map((t) => `<div class="dpt">${t.title ? `<p>${e(t.title)}</p>` : ''}<div class="dpw"><table><thead><tr>${t.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${t.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${t.c[`${r},${c}`] || ''}${x === '' ? ' em' : ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
+    return `<div class="dpv">${strips}<div class="dpts">${tbls}</div></div>`;
+  }
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
-    const { edges, directed, w, nodes, hide } = f.graph, R = 21, narrow = window.innerWidth < 640;
-    const P = nodes ? (narrow ? nodes.map(([n, x, y]) => [n, 50 + (y - 62) / 178 * 240, 50 + (x - 60) / 525 * 420, 0, -36]) : nodes) : narrow ? GN_M : GN;
+    const { edges, directed, w, nodes, hide, tree } = f.graph, narrow = window.innerWidth < 640, R = tree && narrow ? 16 : 21;
+    const side = (pts) => {
+      const xs = pts.map((p) => p[1]), ys = pts.map((p) => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return pts.map(([n, x, y]) => [n, 50 + (y1 > y0 ? (y - y0) / (y1 - y0) : 0.5) * 240, 50 + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * 420, 0, -36]);
+    };
+    const upright = (pts) => {
+      const xs = pts.map((p) => p[1]), ys = pts.map((p) => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return pts.map(([n, x, y]) => [n, 26 + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * 288, 40 + (y1 > y0 ? (y - y0) / (y1 - y0) : 0) * 330, 0, 27]);
+    };
+    const P = nodes ? (narrow ? (tree ? upright(nodes) : side(nodes)) : nodes) : narrow ? GN_M : GN;
     const line = ([u, v], k) => {
       const [, x1, y1] = P[u], [, x2, y2] = P[v], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
       const sx = x1 + ux * R, sy = y1 + uy * R, ex = x2 - ux * (R + (directed ? 6 : 0)), ey = y2 - uy * (R + (directed ? 6 : 0));
@@ -2006,9 +2404,9 @@
     };
     const marker = (c) => `<marker id="ga-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="gm ${c}"/></marker>`;
     const labAt = (i, x, y) => (narrow ? [x + P[i][3], y + P[i][4]] : [x, y < 120 ? y - 36 : y + 37]);
-    return `<svg class="gsvg" viewBox="${narrow ? '0 0 340 505' : '0 0 640 300'}" role="img" aria-label="Graph"><defs>${['n', 'cmp', 'tree', 'bad'].map(marker).join('')}</defs>
+    return `<svg class="gsvg" viewBox="${narrow ? (tree ? '0 0 340 420' : '0 0 340 505') : '0 0 640 300'}" role="img" aria-label="Graph"><defs>${['n', 'cmp', 'tree', 'bad'].map(marker).join('')}</defs>
       ${edges.map(line).join('')}
-      ${P.map(([n, x, y], i) => { if (hide && hide.includes(i)) return ''; const [lx, ly] = labAt(i, x, y); return `<g class="gn ${f.nm[i] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="n${n.length > 2 ? ' sm' : ''}" x="${x}" y="${y}">${n}</text>${f.lab[i] != null ? `<text class="lab" x="${lx}" y="${ly}">${f.lab[i]}</text>` : ''}</g>`; }).join('')}</svg>`;
+      ${P.map(([n, x, y], i) => { if (hide && hide.includes(i)) return ''; const [lx, ly] = labAt(i, x, y); return `<g class="gn ${f.nm[i] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="n${n.length > 2 || R < 20 ? ' sm' : ''}" x="${x}" y="${y}">${n}</text>${f.lab[i] != null ? `<text class="lab" x="${lx}" y="${ly}">${f.lab[i]}</text>` : ''}</g>`; }).join('')}</svg>`;
   }
 
   /* one grid frame: cells with a look (land, wall...), a state (current, queued, done...) and a small label */
@@ -2137,10 +2535,10 @@
     const draw = (f) => {
       els.bars.classList.toggle('is-graph', !!(f.graph || f.rl));
       els.bars.classList.toggle('is-rl', !!f.rl);
-      els.bars.classList.toggle('is-grid', !!f.grid);
+      els.bars.classList.toggle('is-grid', !!(f.grid || f.dp));
       if (els.ds) { const h = f.ds || f.tbl ? drawDS(f) : ''; els.ds.innerHTML = h; els.ds.hidden = !h; }
-      if (f.graph || f.rl || f.grid) {
-        els.bars.innerHTML = f.rl ? drawRL(f) : f.grid ? drawGrid(f) : drawGraph(f);
+      if (f.graph || f.rl || f.grid || f.dp) {
+        els.bars.innerHTML = f.rl ? drawRL(f) : f.grid ? drawGrid(f) : f.dp ? drawDP(f) : drawGraph(f);
         if (f.rl && els.bars.scrollWidth > els.bars.clientWidth) { // phones: keep "now" in view as the timeline scrolls
           const frac = (40 + (Math.min(f.rl.t, 24) / (f.rl.kind === 'leaky' ? 32 : 24)) * 580) / 640;
           els.bars.scrollLeft = Math.max(0, frac * els.bars.scrollWidth - els.bars.clientWidth / 2);
@@ -2210,8 +2608,23 @@
     bridges: [['bridges', 'Bridges'], ['artPoints', 'Articulation points']],
     scc: [['kosaraju', 'Kosaraju']],
     'eulerian-path': [['euler', 'Hierholzer']],
+    memoization: [['memoPlain', 'Plain recursion'], ['memoTree', 'With memo']],
+    tabulation: [['tabRob', 'Tabulation'], ['tabRobO1', 'Space optimised']],
+    'dp-1d': [['minCostStairs', 'Min Cost Climbing Stairs']],
+    'grid-dp': [['gridDp', 'Minimum Path Sum']],
+    'knapsack-01': [['knap01', '0/1 Knapsack']],
+    'unbounded-knapsack': [['coinWays', 'Coin Change II']],
+    lcs: [['lcsDp', 'LCS'], ['editDp', 'Edit distance']],
+    'palindrome-dp': [['lpsDp', 'Longest palindromic subsequence']],
+    lis: [['lisN2', 'O(n²) DP'], ['lisTails', 'O(n log n) tails']],
+    'partition-dp': [['wordBreak', 'Word Break']],
+    'state-machine-dp': [['stockCool', 'Stocks with cooldown']],
+    'interval-dp': [['mcm', 'Matrix chain']],
+    'tree-dp': [['treeRob', 'House Robber III']],
+    'bitmask-dp': [['bitAssign', 'Assignment over masks']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
+  const DP_VIZ = ['tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
   const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
   T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = true; t.weighted = WEIGHTED.includes(t.viz); } });
   // Chapters that have a YouTube playlist follow its order (topics not listed keep their place after these)
@@ -2223,5 +2636,5 @@
     rest.splice(Math.min(at, rest.length), 0, ...mine); T.splice(0, T.length, ...rest);
   }
 
-  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, WEIGHTED, GRID_VIZ, get: (k) => T.find((t) => t.key === k) };
+  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, WEIGHTED, GRID_VIZ, DP_VIZ, get: (k) => T.find((t) => t.key === k) };
 })();

@@ -283,7 +283,8 @@
   const LEGEND_ARR = [['var(--accent)', 'checking'], ['var(--err)', 'just changed'], ['#d9a441', 'pointer / stack'], ['var(--accent-soft)', 'current range'], ['var(--ok)', 'answer']];
   const ARR_VIZ = ['linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
   const LEGEND_GRID = [['var(--accent)', 'current cell'], ['#d9a441', 'on the path'], ['var(--ok)', 'visited / safe'], ['var(--err)', 'flipped / conflict'], ['var(--border-strong)', 'wall']];
-  const legendFor = (t, key) => (t.rl ? LEGEND_RL : D.GRID_VIZ.includes(key) ? LEGEND_GRID : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(key) ? LEGEND_ARR : LEGEND_SORT);
+  const LEGEND_DP = [['var(--accent)', 'filling now'], ['#d9a441', 'cells it reads'], ['var(--ok)', 'answer / chosen']];
+  const legendFor = (t, key) => (t.rl ? LEGEND_RL : D.DP_VIZ.includes(key) ? LEGEND_DP : D.GRID_VIZ.includes(key) ? LEGEND_GRID : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(key) ? LEGEND_ARR : LEGEND_SORT);
   const LEGEND_GRAPH = [['var(--accent)', 'current / checking'], ['#d9a441', 'on the path'], ['var(--ok)', 'done / chosen edge'], ['var(--err)', 'conflict / skipped']];
 
   /* ---------- comparison table ---------- */
