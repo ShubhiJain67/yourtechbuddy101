@@ -222,6 +222,8 @@
     const keys = Object.keys(t.videos || {});
     $('vid').hidden = false;
     $('soon').hidden = !!keys.length; $('yt').hidden = !keys.length;
+    if (!keys.length) { const has = ['notes', t.java && 'code', t.links && t.links.length && 'practice'].filter(Boolean);
+      $('soon').querySelector('p').textContent = `The ${has.length > 1 ? has.slice(0, -1).join(', ') + ' and ' + has.at(-1) : has[0]} below cover${has.length > 1 ? '' : 's'} it for now. Subscribe on YouTube to see it when it's out.`; }
     if (!keys.length) { $('lang').hidden = true; $('yt').innerHTML = ''; delete $('yt').dataset.id; return; }
     const l = pickLang(t), id = t.videos[l];
     $('lang').hidden = keys.length < 2;
@@ -363,14 +365,14 @@
     'Sorting': 'Seven classic sorts, step by step, and when each one is the right choice.',
     'Searching': 'Linear and binary search, bounds, rotated arrays and binary search on the answer.',
     'Building blocks': 'Two pointers, sliding windows, prefix sums, Kadane, hashing, cyclic sort, merge and partition.',
-    'Matrix': 'Spiral walks, rotating in place, flood fill and searching sorted matrices.',
-    'Advanced': 'For senior roles: Fenwick and segment trees, SCCs, bridges, bitmask and digit DP.',
+    'Matrix': 'Spiral walks, rotating in place and searching sorted matrices.',
+    'Advanced': 'For senior roles: Fenwick and segment trees, sparse tables, bitmask and digit DP.',
     'Linked lists': 'Fast and slow pointers, and reversing in place.',
     'Stacks & queues': 'Monotonic stacks and deques for next-greater and window max questions.',
     'Recursion & backtracking': 'Thinking recursively, subsets, permutations and pruning a search.',
     'Trees': 'DFS and BFS traversals, BSTs, and DFS that returns values.',
     'Heaps': 'Priority queues, top K, and two heaps for running medians.',
-    'Graphs': 'BFS, DFS, topological sort, union-find, MSTs and shortest paths.',
+    'Graphs': 'From BFS and DFS to grids, cycles, topological sort, union-find, shortest paths and MSTs, in playlist order.',
     'Greedy': 'Interval scheduling and merging intervals.',
     'Dynamic programming': 'Memoization, tabulation, knapsack, LCS, LIS and grid DP.',
     'Strings': 'KMP, rolling hashes and tries.',
