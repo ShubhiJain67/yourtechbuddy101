@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Started buying — YourTechBuddy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+  .tile{padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .tile b{display:block;font:600 24px var(--mono)}
+  .tile span{font-size:13px;color:var(--muted)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .bar input{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);font-size:14px}
+  .bar input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{font:600 12.5px var(--sans);color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+  th[aria-sort]::after{content:" ▾";color:var(--accent)} th[aria-sort="ascending"]::after{content:" ▴"}
+  td.n,th.n{text-align:right} td.n{font-family:var(--mono)}
+  td .em{color:var(--muted);font-size:13px}
+  td .adm{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 6px;margin-left:6px}
+  tr:last-child td{border-bottom:0}
+  .copy{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+  .note{font-size:13px;color:var(--muted);margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  /* Who opened the payment window and didn't pay. Rows come from /api/admin/abandoned. */
+  const { esc } = YTB, app = document.getElementById('app');
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  const day = 86400, now = () => Date.now() / 1000;
+  const fmt = (t) => t ? new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const ago = (t) => { if (!t) return ''; const m = Math.floor((now() - t) / 60); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} days ago`; };
+  const srcText = (s) => { if (!s) return ''; const [src, ...v] = String(s).split(':'); return (src === 'youtube' ? 'YouTube' : src === 'creator' ? 'Creator' : src) + (v.length ? ' · ' + v.join(':') : ''); };
+  const offerText = (r) => [r.offer === 'sale' ? 'Sale price' : r.offer === 'welcome' ? 'Welcome offer' : '', r.coupon ? `code ${r.coupon}` : ''].filter(Boolean).join(' · ') || 'Full price';
+  let data = null, q = '';
+
+  const rows = () => { const f = q.toLowerCase(); return data.people.filter((u) => !f || (u.email + ' ' + u.name).toLowerCase().includes(f)); };
+  function drawTable() {
+    const r = rows();
+    document.getElementById('shown').textContent = q ? `${r.length} shown` : '';
+    document.getElementById('tbl').innerHTML = r.length ? `<table><thead><tr><th>Name</th><th>Last tried</th><th class="n">Tries</th><th class="n">Price shown</th><th>Price type</th><th>Came from</th><th>Joined</th><th></th></tr></thead><tbody>${r.map((u) => `<tr>
+        <td><b>${esc(u.name || '—')}</b><br><span class="em">${esc(u.email)}</span></td>
+        <td>${ago(u.last_try)}<br><span class="em">${esc(fmt(u.last_try))}</span></td>
+        <td class="n">${u.tries}</td>
+        <td class="n">₹${Math.round((u.amount || 0) / 100)}</td>
+        <td>${esc(offerText(u))}${u.paid_at ? '<br><span class="em">had Premium before</span>' : ''}</td>
+        <td>${esc(srcText(u.source))}</td>
+        <td>${ago(u.created_at)}</td>
+        <td><button class="copy" data-email="${esc(u.email)}">Copy email</button></td></tr>`).join('')}</tbody></table>`
+      : '<p style="padding:18px;color:var(--muted)">Nobody yet. Everyone who opened the payment window has paid.</p>';
+  }
+  function draw() {
+    const t = now(), p = data.people, last7 = p.filter((u) => u.last_try > t - 7 * day).length;
+    const lost = p.reduce((n, u) => n + (u.amount || 0), 0) / 100;
+    const rate = data.started ? Math.round((data.came_back / data.started) * 100) : 0;
+    app.innerHTML = `<div class="head"><h1>Started buying, didn't pay</h1><a class="btn" href="people.html">All people</a><button class="btn primary" id="copy">Copy these emails</button></div>
+      <div class="tiles"><div class="tile"><b>${p.length}</b><span>people still to win back</span></div><div class="tile"><b>${last7}</b><span>in the last 7 days</span></div>
+        <div class="tile"><b>₹${lost.toLocaleString('en-IN')}</b><span>left unpaid (the prices they saw)</span></div>
+        <div class="tile"><b>${data.came_back}</b><span>came back and paid later (${rate}% of ${data.started})</span></div></div>
+      <div class="bar"><input id="q" type="search" placeholder="Search by name or email" value="${esc(q)}"><span class="note" id="shown"></span></div>
+      <div class="tw" id="tbl"></div>
+      <p class="note">Everyone here opened the Razorpay payment window and left without paying (closed it, or the payment failed), and hasn't paid since. "Tries" is how many times they opened it. People who clicked Get Premium but never signed in can't be listed, because we don't know who they are. Your own admin account is left out.</p>`;
+    document.getElementById('q').oninput = (e) => { q = e.target.value; drawTable(); };
+    document.getElementById('copy').onclick = async (e) => {
+      const list = rows().map((u) => u.email).join(', ');
+      try { await navigator.clipboard.writeText(list); e.target.textContent = `Copied ${rows().length}`; } catch { prompt('Copy these emails:', list); }
+      setTimeout(() => (e.target.textContent = 'Copy these emails'), 2000);
+    };
+    drawTable();
+  }
+  app.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-email]'); if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.email); b.textContent = 'Copied'; } catch { prompt('Email:', b.dataset.email); }
+    setTimeout(() => (b.textContent = 'Copy email'), 1500);
+  });
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return;
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    gate('Loading…');
+    try { data = await YTB.api('/api/admin/abandoned'); } catch (e) { return gate(`<b>Couldn't load this list</b><span>${esc(e.message)}${e.status === 404 ? ' — deploy the API first (npx wrangler deploy).' : ''}</span>`); }
+    draw();
+  })();
+</script>
+</body>
+</html>

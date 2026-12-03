@@ -143,6 +143,7 @@ async function route(req, env) {
       if (m === 'DELETE') return deleteCourse(env, mt[1]);
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
+    if (path === '/api/admin/abandoned' && m === 'GET') return listAbandoned(env);
     if (path === '/api/admin/feedback' && m === 'GET') return listFeedback(env);
     if ((mt = path.match(/^\/api\/admin\/feedback\/(\d+)$/)) && m === 'PATCH') {
       const b = await readJSON(req), sets = [], binds = [];
@@ -1081,6 +1082,26 @@ async function listUsers(env) {
   const rows = (await env.DB.prepare(base.replace('%RESUME%', extra)).all()).results;
   const admins = new Set(adminList(env));
   return json({ users: rows.map((r) => ({ ...r, isAdmin: admins.has(String(r.email).toLowerCase()) })) });
+}
+
+/* ---------- Started buying but didn't pay ----------
+   A purchases row is created (status 'created') the moment someone opens the Razorpay payment window.
+   Anyone with such a row and no payment since then started checkout and left. */
+async function listAbandoned(env) {
+  const admins = new Set(adminList(env));
+  const userCols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('users')").all()).results.map((r) => r.name));
+  const rows = (await env.DB.prepare(`SELECT u.id, u.name, u.email, u.created_at, u.last_login, ${userCols.has('source') ? 'u.source' : "''"} AS source,
+      COUNT(*) AS tries, MIN(p.created_at) AS first_try, MAX(p.created_at) AS last_try,
+      (SELECT amount FROM purchases y WHERE y.user_id = u.id AND y.status = 'created' ORDER BY y.created_at DESC LIMIT 1) AS amount,
+      (SELECT coupon_code FROM purchases y WHERE y.user_id = u.id AND y.status = 'created' ORDER BY y.created_at DESC LIMIT 1) AS coupon,
+      (SELECT offer FROM purchases y WHERE y.user_id = u.id AND y.status = 'created' ORDER BY y.created_at DESC LIMIT 1) AS offer,
+      (SELECT MAX(paid_at) FROM purchases x WHERE x.user_id = u.id AND x.status = 'paid') AS paid_at
+    FROM purchases p JOIN users u ON u.id = p.user_id
+    WHERE p.status = 'created'
+    GROUP BY u.id ORDER BY last_try DESC LIMIT 2000`).all()).results.filter((r) => !admins.has(String(r.email).toLowerCase()));
+  // bought later (paid after their last try) = recovered; everyone else is still a lead
+  const left = rows.filter((r) => !r.paid_at || r.paid_at < r.last_try), came_back = rows.length - left.length;
+  return json({ people: left, came_back, started: rows.length });
 }
 
 /* ---------- Clarifying questions (mock interview chat) ---------- */

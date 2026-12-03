@@ -86,7 +86,7 @@
     const mock = users.filter((u) => u.mocks).length;
     const fromYt = users.filter((u) => String(u.source).startsWith('youtube')).length;
     const buyers = users.filter((u) => u.paid).length, revenue = users.reduce((n, u) => n + (u.paid || 0), 0) / 100;
-    app.innerHTML = `<div class="head"><h1>People</h1><button class="btn" id="copy">Copy all emails</button><button class="btn primary" id="dl">Download CSV</button></div>
+    app.innerHTML = `<div class="head"><h1>People</h1><a class="btn" href="abandoned.html">Started buying, didn&rsquo;t pay</a><button class="btn" id="copy">Copy all emails</button><button class="btn primary" id="dl">Download CSV</button></div>
       <div class="tiles"><div class="tile"><b>${users.length}</b><span>signed up</span></div><div class="tile"><b>${new7}</b><span>new in the last 7 days</span></div>
         <div class="tile"><b>${active7}</b><span>active in the last 7 days</span></div><div class="tile"><b>${mock}</b><span>tried a mock interview</span></div>
         <div class="tile"><b>${fromYt}</b><span>came from a YouTube video</span></div><div class="tile"><b>${buyers}</b><span>paying customers</span></div><div class="tile"><b>₹${revenue.toLocaleString('en-IN')}</b><span>total revenue (before Razorpay fees)</span></div></div>
