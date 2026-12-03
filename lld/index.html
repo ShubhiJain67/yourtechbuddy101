@@ -122,6 +122,25 @@
   @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
   #tbody.preview .code,#tbody.preview .acts,#tbody.preview .tip,#tbody.preview .self,#tbody.preview .markrow{display:none}
   #tbody.preview .pts{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);max-height:220px;overflow:hidden}
+
+  /* ---------- LLD roadmap: every step opens the next unread topic in it ---------- */
+  .rm{position:relative;padding:20px 18px 22px;margin-bottom:18px}
+  .rm-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 16px} .rm-h h2{margin:0;font:700 18px var(--sans)} .rm-h p{margin:0;font-size:13.5px;color:var(--muted)}
+  .rm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .rm-lines path{fill:none;stroke:var(--border-strong);stroke-width:1.6}
+  .rm-lines path.on{stroke:var(--ok)}
+  .rm-rows{position:relative;display:flex;flex-direction:column;gap:30px}
+  .rm-row{display:flex;justify-content:center;gap:14px;flex-wrap:nowrap}
+  .rm-n{position:relative;flex:0 1 210px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1.5px solid var(--border-strong);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:transform .12s,border-color .12s}
+  .rm-n:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .rm-n b{font:600 14px var(--sans);line-height:1.25}
+  .rm-n small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rm-n .ov-bar{height:4px}
+  .rm-n.done{border-color:var(--ok);background:var(--ok-soft)}
+  .rm-n.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
+  .rm-n.prac{border-style:dashed}
+  @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
 </style>
 </head>
 <body>
@@ -328,6 +347,50 @@
     concurrency: 'Threads, locks, atomics, deadlocks and the patterns that keep shared data safe.',
   };
   let overviewOn = false;
+
+  /* ---------- the roadmap: OOP → principles → the three pattern families → concurrency → mock interviews ---------- */
+  const RM_NODES = {
+    oop: { title: 'OOP fundamentals', ch: 'oop' },
+    principles: { title: 'Design principles', ch: 'principles' },
+    creational: { title: 'Creational patterns', ch: 'patterns', cat: 'Creational' },
+    structural: { title: 'Structural patterns', ch: 'patterns', cat: 'Structural' },
+    behavioral: { title: 'Behavioural patterns', ch: 'patterns', cat: 'Behavioral' },
+    concurrency: { title: 'Concurrency', ch: 'concurrency' },
+    mocks: { title: 'Mock interviews', href: '../practice/?track=lld', sub: 'Practise with AI review' },
+  };
+  const RM_ROWS = [['oop'], ['principles'], ['creational', 'structural', 'behavioral'], ['concurrency'], ['mocks']];
+  const RM_EDGES = [['oop', 'principles'], ['principles', 'creational'], ['principles', 'structural'], ['principles', 'behavioral'],
+    ['creational', 'concurrency'], ['structural', 'concurrency'], ['behavioral', 'concurrency'], ['concurrency', 'mocks']];
+  function roadmap() {
+    const r = read();
+    const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.cat || it.pattern?.cat === n.cat).map((it) => ({ c, it })) : []; };
+    const learn = RM_ROWS.flat().filter((k) => RM_NODES[k].ch);
+    const nextK = learn.find((k) => items(RM_NODES[k]).some((x) => !r[x.c.key + ':' + x.it.key]));   // first step not finished
+    const node = (k) => {
+      const n = RM_NODES[k];
+      if (!n.ch) return `<a class="rm-n prac ${!nextK ? 'next' : ''}" data-rm="${k}" href="${n.href}"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small><div class="ov-bar"><i style="width:0"></i></div></a>`;
+      const xs = items(n), d = xs.filter((x) => r[x.c.key + ':' + x.it.key]).length, nx = xs.find((x) => !r[x.c.key + ':' + x.it.key]);
+      const state = d === xs.length ? 'done' : k === nextK ? 'next' : d ? 'started' : '';
+      // lands on what to do next: the first unread topic of this step (or the chapter once all are read)
+      const href = nx ? `?t=${nx.c.key}&p=${nx.it.key}` : `?t=${n.ch}`;
+      return `<a class="rm-n ${state}" data-rm="${k}" href="${href}" title="${nx ? `Next: ${esc(nx.it.name)}` : 'All read'}">
+        <b>${esc(n.title)}</b><small>${nx ? (d ? `Next: ${esc(nx.it.name)}` : `${xs.length} topics`) : '✓ All read'}</small>
+        <div class="ov-bar"><i style="width:${xs.length ? Math.round(d / xs.length * 100) : 0}%"></i></div></a>`;
+    };
+    return `<section class="panel rm" id="rm"><div class="rm-h"><h2>LLD roadmap</h2><p>Follow it top to bottom. Click any step to open the next topic to read in it.</p></div>
+      <svg class="rm-lines" aria-hidden="true"></svg><div class="rm-rows">${RM_ROWS.map((row) => `<div class="rm-row">${row.map(node).join('')}</div>`).join('')}</div></section>`;
+  }
+  function drawRmLines() {
+    const box = $('rm'); if (!box) return;
+    const svg = box.querySelector('.rm-lines'), b = box.getBoundingClientRect(), pos = {};
+    box.querySelectorAll('[data-rm]').forEach((n) => { const r = n.getBoundingClientRect(); pos[n.dataset.rm] = { x: r.left - b.left + r.width / 2, top: r.top - b.top, bot: r.bottom - b.top, done: n.classList.contains('done') }; });
+    svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+    svg.innerHTML = RM_EDGES.filter(([a, z]) => pos[a] && pos[z]).map(([a, z]) => {
+      const p = pos[a], q2 = pos[z], my = (p.bot + q2.top) / 2;
+      return `<path class="${p.done ? 'on' : ''}" d="M${p.x},${p.bot} C${p.x},${my} ${q2.x},${my} ${q2.x},${q2.top}"/>`;
+    }).join('');
+  }
+  new ResizeObserver(() => drawRmLines()).observe(document.getElementById('ov'));
   function drawOverview() {
     overviewOn = true;
     $('pl').hidden = true; $('ov').hidden = false;
@@ -338,10 +401,11 @@
     const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
     const li = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
     const next = flat.slice(li + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
-    $('ov').innerHTML = YTB.overview({
+    $('ov').innerHTML = roadmap() + YTB.overview({
       chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
       cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
     });
+    requestAnimationFrame(drawRmLines);
   }
   // drawn from the address; sidebar chapters and overview cards switch in place (YTB.inPage), no reload
   function route() {
