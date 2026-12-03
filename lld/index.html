@@ -185,7 +185,7 @@
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
   const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
   // the first few topics of each chapter are free; the rest are part of the ₹399 pass
-  const FREE = 3;
+  const FREE = 1; // only the first topic of each chapter is free
   let acc = { unlocked: false, admin: false };
   const isLocked = (i) => !acc.unlocked && i >= FREE;
   const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
@@ -237,7 +237,7 @@
     const locked = isLocked(idx);
     // locked topics are a preview: the video, diagram and key points stay open; the code and practice need Premium
     $('tbody').classList.toggle('preview', locked); $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the code and practice for ${it.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the code and practice for ${it.name}`, text: `You're seeing a preview. Only the first topic of every chapter is free; Premium opens every topic in full.` });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;

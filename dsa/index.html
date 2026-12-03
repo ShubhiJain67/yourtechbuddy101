@@ -221,7 +221,7 @@
   const CH = D.cats.map((c) => ({ key: chSlug(c), title: c, items: list.filter((t) => t.cat === c) })).filter((c) => c.items.length);
   const chOf = (t) => CH.find((c) => c.title === t.cat);
   // the first few topics of each chapter are free; the rest are part of the ₹399 pass
-  const FREE = 3;
+  const FREE = 1; // only the first topic of each chapter is free
   let acc = { unlocked: false, admin: false };
   const isLocked = (t) => !acc.unlocked && chOf(t).items.indexOf(t) >= FREE;
   const READ = 'ytb:dsa-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
@@ -326,7 +326,7 @@
       // a preview: the video, visual, complexity and "use it when" stay open; the code and practice need Premium
       drawVideo(t); $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = '';
       const extra = ['the code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
-      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `You're seeing a preview. The first ${FREE} topics of every chapter are free; Premium opens every topic in full.` });
+      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `You're seeing a preview. Only the first topic of every chapter is free; Premium opens every topic in full.` });
       drawList(); return;
     }
     drawMark(); drawVideo(t);
