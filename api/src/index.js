@@ -1157,7 +1157,8 @@ async function markPaid(env, orderId, paymentId) {
   const expires = Math.max(t, cur) + accessDays(env) * 86400;
   const done = await env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
     .bind(str(paymentId, 60), t, expires, p.id).first();
-  if (done && done.coupon_code) await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
+  // a coupon only counts as used when its discount was applied: on a welcome-offer sale the code is kept just to credit the creator
+  if (done && done.coupon_code && done.offer !== 'welcome') await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
   return done || p;
 }
 
@@ -1205,6 +1206,7 @@ async function welcomeOffer(env, user) {
 
 /* ---------- Coupons ---------- */
 const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
+// Offers never stack: the buyer gets either the coupon or the welcome offer, whichever is bigger, never both.
 async function quote(env, slug, couponIn, offer = null) {
   const q = await couponQuote(env, slug, couponIn);
   if (!offer) return q;
