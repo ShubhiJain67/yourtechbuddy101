@@ -253,7 +253,7 @@
   const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const CH = D.cats.map((c) => ({ key: chSlug(c), title: c, items: list.filter((t) => t.cat === c) })).filter((c) => c.items.length);
   const chOf = (t) => CH.find((c) => c.title === t.cat);
-  // the first few topics of each chapter are free; the rest are part of the ₹299 pass
+  // the first few topics of each chapter are free; the rest are part of the Premium pass
   const FREE = 1; // only the first topic of each chapter is free
   let acc = { unlocked: false, admin: false };
   const isLocked = (t) => !acc.unlocked && chOf(t).items.indexOf(t) >= FREE;

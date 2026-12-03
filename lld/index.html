@@ -217,7 +217,7 @@
   let sec = getCh(q.get('t')) || CHAPTERS[0];
   let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
   const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
-  // the first few topics of each chapter are free; the rest are part of the ₹299 pass
+  // the first few topics of each chapter are free; the rest are part of the Premium pass
   const FREE = 1; // only the first topic of each chapter is free
   let acc = { unlocked: false, admin: false };
   const isLocked = (i) => !acc.unlocked && i >= FREE;

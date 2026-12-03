@@ -175,7 +175,7 @@
   <section class="banner">
     <div class="banner-t">
       <h1 id="hero-h">Practise real interview rounds, with feedback on every step.</h1>
-      <p id="hero-p">Mock interviews every day, scored step by step, plus DSA, low level design and system design taught one topic at a time. Taught by an engineer who built production systems at Blinkit. ₹299 for a year.</p>
+      <p id="hero-p">Mock interviews every day, scored step by step, plus DSA, low level design and system design taught one topic at a time. Taught by an engineer who built production systems at Blinkit. <span id="hero-price">₹499 for a year.</span></p>
     </div>
     <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="practice/">Try a free mock</a></div>
   </section>
@@ -225,7 +225,7 @@
       <a class="btn" href="dsa/">Start free</a>
     </div>
     <div class="plan pro">
-      <h3>Premium</h3><p class="pp"><b id="pl-price">₹299</b> for 1 year · one payment</p>
+      <h3>Premium</h3><p class="pp"><b id="pl-price">₹499</b> for 1 year · one payment</p>
       <ul id="pl-perks"></ul>
       <button class="btn primary" data-pw-buy>Get Premium</button>
       <small class="pl-note" id="pl-note">Less than half of one 1:1 mock interview.</small>
@@ -330,15 +330,23 @@
   /* ================= Free vs Premium: hidden once you have Premium ================= */
   document.getElementById('pl-price').textContent = YTB.priceText();
   document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join('');
+  // hero price: the sale price while it runs
+  { const hp = document.getElementById('hero-price'); if (hp) hp.textContent = YTB.saleLive() ? `${YTB.saleCfg().name}: ${YTB.nowPrice()} for a year (normally ${YTB.priceText()}).` : `${YTB.priceText()} for a year.`; }
   async function plans() {
     const a = YTB.session ? await YTB.access() : { unlocked: false };
     if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
     const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
     const setPrice = (was, now, note) => { document.getElementById('pl-price').outerHTML = `<s>${was}</s><b id="pl-price">₹${now}</b>`; if (note != null) document.getElementById('pl-note').textContent = note; };
+    // sale: everyone sees the sale price and how long it lasts
+    if (YTB.saleLive()) {
+      const S = YTB.saleCfg();
+      setPrice(YTB.priceText(), S.price);
+      document.getElementById('pl-note').innerHTML = `🎉 ${esc(S.name)} ends in <b data-sale-left>${YTB.saleLeft()}</b>`;
+    }
     if (!code || !YTB.apiOn) return;
     try {
       const q = await YTB.api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
-      if (!q.coupon) return;
+      if (!q.coupon || q.saleWon) return; // the sale is already the better price
       setPrice(`₹${q.price / 100}`, q.final / 100, q.by ? `🎟 ${YTB.creatorLine(q)}. Applied at checkout.` : `With code ${q.coupon}, applied at checkout.`);
     } catch {}
   }

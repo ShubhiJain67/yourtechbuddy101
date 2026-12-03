@@ -363,7 +363,7 @@ async function loadCourses(env, { slug = null, includeDrafts = false, admin = fa
     published: !!c.published,
     position: c.position,
     ...(admin ? { show_upcoming: !!c.show_upcoming } : {}),
-    access: { price: coursePrice(env), days: accessDays(env), unlocked: full, expires_at: pass || null, admin: !!viewer?.isAdmin },
+    access: { price: coursePrice(env), sale: saleInfo(env), days: accessDays(env), unlocked: full, expires_at: pass || null, admin: !!viewer?.isAdmin },
     sections: sections
       .filter((s) => s.course_id === c.id)
       .map((s) => ({
@@ -772,7 +772,7 @@ async function practiceRoutes(req, env, path, m, url) {
       }
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
-        const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${coursePrice(env)} for a year, access to the full website`;
+        const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${currentPrice(env)} for a year, access to the full website`;
         if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (${mocksPerDay(env)} a day) unlocks with ${pass}.`);
         if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
@@ -1134,7 +1134,7 @@ Rules:
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
 // One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
-const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 299;
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 499;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
@@ -1197,7 +1197,8 @@ async function markPaid(env, orderId, paymentId) {
   const expires = Math.max(t, cur) + accessDays(env) * 86400;
   const done = await env.DB.prepare("UPDATE purchases SET status = 'paid', razorpay_payment_id = ?, paid_at = ?, expires_at = ? WHERE id = ? AND status = 'created' RETURNING *")
     .bind(str(paymentId, 60), t, expires, p.id).first();
-  if (done && done.coupon_code) await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
+  // a coupon only counts as used when its discount was applied (on a sale purchase the code is kept just to credit the creator)
+  if (done && done.coupon_code && !done.offer) await env.DB.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?').bind(done.coupon_code).run();
   return done || p;
 }
 
@@ -1225,6 +1226,26 @@ async function listFeedback(env) {
       (SELECT MAX(expires_at) FROM purchases p WHERE p.user_id = f.user_id AND p.status = 'paid' AND p.expires_at > ${now()}) AS premium_until
     FROM feedback f ORDER BY f.created_at DESC LIMIT 1000`).all()).results;
   return json({ feedback: rows });
+}
+
+/* ---------- Sale: a lower price for everyone until SALE_ENDS (e.g. the year-end sale) ---------- */
+function saleInfo(env) {
+  const price = Number(env.SALE_PRICE_INR) || 0, ends = Math.floor(Date.parse(env.SALE_ENDS || '') / 1000);
+  if (!price || !ends || ends <= now() || price >= coursePrice(env)) return null;
+  return { name: env.SALE_NAME || 'Sale', price, ends_at: ends };
+}
+// what Premium costs right now, before any coupon (₹)
+const currentPrice = (env) => saleInfo(env)?.price || coursePrice(env);
+
+// The price to pay: the sale or a coupon, whichever is lower. Offers never stack.
+// A creator's code stays on the sale either way so their stats page still counts it.
+async function quote(env, slug, couponIn) {
+  const q = await couponQuote(env, slug, couponIn), sale = saleInfo(env);
+  if (!sale) return q;
+  const sf = sale.price * 100;
+  if (sf >= q.final) return { ...q, sale }; // the coupon is as good or better
+  const bad = normCode(couponIn) && !q.coupon; // a code that didn't work keeps its own message ("… is not a valid coupon code")
+  return { ...q, discount: q.price - sf, final: sf, sale, saleWon: true, message: bad ? q.message : `${sale.name}: ₹${sale.price}` + (q.coupon ? ` (better than ${q.coupon})` : '') };
 }
 
 /* ---------- Coupons ---------- */
@@ -1340,7 +1361,7 @@ async function payRoutes(req, env, path, m) {
     // price with an optional coupon, shown before paying. Public: it only answers for a code you already have,
     // so a creator's link can show its discount before the visitor signs in.
     const b = await readJSON(req);
-    return json(await couponQuote(env, PASS, b.coupon));
+    return json(await quote(env, PASS, b.coupon));
   }
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
@@ -1348,8 +1369,8 @@ async function payRoutes(req, env, path, m) {
     const course = { slug: PASS, title: 'Premium package' }; // one pass unlocks the whole site
     const has = await passExpiry(env, user);
     if (has && has - now() > 30 * 86400) throw httpError(409, `You already have the Premium package until ${new Date(has * 1000).toDateString()}.`);
-    const q = await couponQuote(env, PASS, b.coupon);
-    if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
+    const q = await quote(env, PASS, b.coupon);
+    if (b.coupon && !q.coupon && !q.saleWon) throw httpError(400, q.message || 'That coupon code is not valid.');
     if (q.final === 0) {
       // 100% off: no payment needed, unlock straight away
       const id = 'free_' + crypto.randomUUID();
@@ -1373,7 +1394,7 @@ async function payRoutes(req, env, path, m) {
       throw httpError(502, user.isAdmin && why ? `Razorpay said: ${why}` : "Couldn't start the payment. Please try again in a minute.");
     }
     await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount, offer) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?, ?)")
-      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, null).run();
+      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, q.saleWon ? 'sale' : null).run();
     return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '', coupon: q.coupon });
   }
   if (path === '/api/pay/verify' && m === 'POST') {
@@ -1403,7 +1424,7 @@ async function payRoutes(req, env, path, m) {
   if (path === '/api/pay/access' && m === 'GET') {
     const user = await requireUser(req, env);
     const pass = user.isAdmin ? null : await passExpiry(env, user);
-    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user), now: now() });
+    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), sale: saleInfo(env), days: accessDays(env), mocks: await mockAccess(env, user), now: now() });
   }
   return null;
 }

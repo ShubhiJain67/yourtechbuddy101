@@ -335,7 +335,7 @@
       ${t.length ? `<div class="about-q">${t.slice(0, 2).map((q) => `<figure><blockquote>“${esc(q.text)}”</blockquote><figcaption>${esc(q.name)}${q.role ? `, ${esc(q.role)}` : ''}</figcaption></figure>`).join('')}</div>` : ''}
       <ul class="about-s">${list.map((s) => `<li><span>${esc(s.title)}</span><em>${esc(sessMeta(s))}</em></li>`).join('')}</ul>
       <div class="about-a"><a class="btn primary" href="${esc(CFG.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a><span>Sessions from ${fromPrice()}</span></div>
-      <p class="about-pass">Would rather practise on your own? The Premium package is ${priceText()} for a whole year, less than half of one ${inr(Math.max(...list.map((x) => x.price)))} mock interview. <a href="${ROOT}#plans">See what's in it</a></p>
+      <p class="about-pass">Would rather practise on your own? The Premium package is ${nowPrice()} for a whole year, less than half of one ${inr(Math.max(...list.map((x) => x.price)))} mock interview. <a href="${ROOT}#plans">See what's in it</a></p>
     </section>`;
   }
 
@@ -396,6 +396,15 @@
     .ytb-cbar{display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:10px 14px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;font-size:14px;line-height:1.45}
     .ytb-cbar span{flex:1}.ytb-cbar s{color:var(--muted)}.ytb-cbar .x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
     .pw .pw-cmsg b{font-family:var(--mono);color:var(--accent)}
+    .ytb-sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:94;display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:max-content;max-width:min(860px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--panel);border:2px solid var(--accent);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.25);font-size:14px}
+    body.shell .ytb-sbar{left:calc(50% + 120px)}
+    .ytb-sbar s{color:var(--muted)} .ytb-sbar .sb-p{font-size:16px}
+    .ytb-sbar .sb-l{color:var(--muted)} .ytb-sbar .sb-l b{font-family:var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+    .ytb-sbar .sb-min{border:1px solid var(--border);background:var(--panel);color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1}
+    .ytb-sbar.mini .sb-t,.ytb-sbar.mini .btn{display:none}
+    .ytb-sbar.mini{left:auto;right:18px;transform:none;padding:8px 10px 8px 14px}
+    @media (max-width:900px){.ytb-sbar,body.shell .ytb-sbar{left:12px;right:12px;transform:none;bottom:72px;max-width:none;width:auto;gap:6px 10px}.ytb-sbar .sb-t{flex:1 1 100%}.ytb-sbar.mini{left:auto}.ytb-sbar.mini .sb-l{flex:none}}
+    .pw-sale{display:block;font-size:13.5px;font-weight:600;color:var(--accent)} .pw-sale b{font-family:var(--mono)}
     .ytb-nudge{position:fixed;right:20px;bottom:20px;z-index:90;width:min(340px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.22);padding:16px 18px;font-size:14px}
     .ytb-nudge b{display:block;padding-right:22px}.ytb-nudge p{margin:6px 0 12px;color:var(--muted);line-height:1.45}
     .ytb-nudge .x{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
@@ -423,7 +432,7 @@
     .ov-card .ov-f{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px;font-size:12.5px;color:var(--muted)}
     .ov-card .ov-f .ov-bar{flex:1;margin:0;height:6px}
     .ov-card.extra{border-style:dashed;background:var(--panel2)}`;
-  // the ₹299 pass paywall, shared by courses, notes, company checklists and mock interviews
+  // the Premium pass paywall, shared by courses, notes, company checklists and mock interviews
   css += `
     .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
     .pw h3{margin:0;font-size:19px;line-height:1.35;max-width:36ch} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--muted);font-size:14.5px}
@@ -754,7 +763,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, syncState, track, nudgeSignIn, perks, solved, creatorLine, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, syncState, track, nudgeSignIn, perks, solved, creatorLine, nowPrice, saleLive, saleCfg, saleLeft, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, icon, thumb,
   };
@@ -779,7 +788,7 @@
     });
   }
   /* ---------------- Buying the pass (Razorpay Checkout) ----------------
-     One ₹299 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
+     One Premium pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
      order and checks Razorpay's signature, so a purchase can't be faked from the browser. Resolves true once unlocked. */
   async function buyPass(coupon) {
     const slug = 'pass';
@@ -846,14 +855,49 @@
       }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
   }
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
-  function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
+  function priceText() { return `₹${CFG.passPrice || 499}`; } // the normal price; a function so it's ready before YTB is built
+  /* Sale: everyone pays SALE.price until SALE.ends. Keep in step with SALE_* in api/wrangler.toml (the server decides what's charged). */
+  function saleCfg() { return Object.assign({ name: 'Year-end sale', price: 299, ends: '2026-12-31T23:59:59+05:30' }, CFG.sale || {}); }
+  function saleLive() { const S = saleCfg(); return S.price > 0 && S.price < (CFG.passPrice || 499) && Date.now() < Date.parse(S.ends); }
+  function nowPrice() { return saleLive() ? `₹${saleCfg().price}` : priceText(); } // what Premium costs today
+  function saleLeft() {
+    const ms = Math.max(0, Date.parse(saleCfg().ends) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4), sec = Math.floor((ms % 6e4) / 1e3);
+    const p = (n) => String(n).padStart(2, '0');
+    return d ? `${d}d ${p(h)}h ${p(m)}m ${p(sec)}s` : `${p(h)}:${p(m)}:${p(sec)}`;
+  }
+  // a bar on every page while the sale runs (not for people who already have Premium); "–" shrinks it on this page only
+  let saleTick = null;
+  function saleBar() {
+    if (!saleLive() || document.querySelector('.ytb-sbar')) return;
+    const S = saleCfg(), d = document.createElement('div');
+    d.className = 'ytb-sbar'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', S.name);
+    d.innerHTML = `<span class="sb-t">🎉 <b>${esc(S.name)}</b>: Premium <s>${priceText()}</s> <b class="sb-p">₹${S.price}</b> for a year</span>
+      <span class="sb-l">ends in <b data-sale-left>${saleLeft()}</b></span>
+      <button class="btn primary sm" data-pw-buy>Get Premium</button>
+      <button class="sb-min" data-sale-min aria-label="Make smaller">–</button>`;
+    document.body.appendChild(d);
+    if (!saleTick) saleTick = setInterval(() => {
+      if (!saleLive()) { clearInterval(saleTick); document.querySelector('.ytb-sbar')?.remove(); document.querySelectorAll('[data-sale-line]').forEach((el) => el.remove()); return; }
+      const t = saleLeft(); document.querySelectorAll('[data-sale-left]').forEach((el) => (el.textContent = t));
+    }, 1000);
+  }
+  document.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-sale-min]'); if (!m) return;
+    const bar = m.closest('.ytb-sbar'); bar.classList.toggle('mini');
+    m.textContent = bar.classList.contains('mini') ? '+' : '–'; m.setAttribute('aria-label', bar.classList.contains('mini') ? 'Show the sale' : 'Make smaller');
+  });
+  async function startSale() {
+    if (!saleLive()) return;
+    if (session) { const a = accessNow() || await access(); if (a && (a.unlocked || a.admin)) return; }
+    saleBar();
+  }
 
   /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }.
      The last answer is remembered in this browser, so pages can draw at once (accessNow) while access()
      re-checks with the server in the background. */
   let accessP = null;
   const ACC_KEY = 'ytb:access';
-  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 });
+  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 499, days: 365 });
   function accessNow() {
     if (!session || !apiOn) return noAccess();
     const c = LS.get(ACC_KEY, null);
@@ -887,6 +931,7 @@
     return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       <ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="pw-price">${basePriceHtml()}</div>
+      ${saleLive() ? `<span class="pw-sale" data-sale-line>🎉 ${esc(saleCfg().name)} ends in <b data-sale-left>${saleLeft()}</b></span>` : ''}
       <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
         <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
         <span class="fine pw-cmsg"></span></div>
@@ -906,7 +951,7 @@
       if (!q.coupon) { LS.del('ytb:coupon'); msg.textContent = q.message || 'That code is not valid.'; plain(); return; }
       LS.set('ytb:coupon', q.coupon);
       pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year · one payment</small>`;
-      msg.innerHTML = q.by ? `🎟 ${esc(creatorLine(q))}` : esc(`✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`);
+      msg.innerHTML = q.saleWon ? esc(`🎉 ${q.message}`) : q.by ? `🎟 ${esc(creatorLine(q))}` : esc(`✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`);
     } catch (err) { msg.textContent = err.message; }
   }
   document.addEventListener('submit', (e) => {
@@ -928,7 +973,10 @@
   });
 
   // the price in the payment box; a creator's code swaps in its discounted price (applyPwCoupon)
-  function basePriceHtml() { return `${priceText()} <small>for 1 year · one payment</small>`; }
+  function basePriceHtml() {
+    if (saleLive()) return `<s style="color:var(--muted);font-size:20px">${priceText()}</s> ₹${saleCfg().price} <small>for 1 year · ${esc(saleCfg().name)}</small>`;
+    return `${priceText()} <small>for 1 year · one payment</small>`;
+  }
   function creatorLine(q) { return `Because you came from ${q.by}'s video: ₹${Math.round(q.discount / 100)} off`; }
 
   /* Sign-in dialog for an action (buying): after Google sign-in the page reloads and carries on. */
@@ -979,6 +1027,7 @@
     if (session) { const a = accessNow() || await access(); if (a.unlocked) return; }
     let q; try { q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } }); } catch { return; }
     if (!q.coupon) { LS.del('ytb:coupon'); return; }
+    if (q.saleWon) return;
     try { shown[code] = 1; sessionStorage.setItem('ytb:cbar', JSON.stringify(shown)); } catch {}
     const d = document.createElement('div');
     d.className = 'ytb-cbar'; d.setAttribute('role', 'status');
@@ -1035,7 +1084,7 @@
   let fromCouponLink = false;
   function boot() {
     loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate();
-    showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink);
+    showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink); startSale();
     if (session) { access(); syncState(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
