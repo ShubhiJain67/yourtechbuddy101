@@ -1217,49 +1217,20 @@
   const INF = '∞';
 
   /* a tiny frame recorder shared by the graph visualizers */
-  function rec(edges, directed, w) {
-    const nm = {}, em = {}, lab = {};
-    const adj = GN.map(() => []);
+  function rec(edges, directed, w, opt = {}) {
+    const nm = {}, em = {}, lab = {}, nodes = opt.nodes || GN;
+    const adj = nodes.map(() => []);
     edges.forEach(([u, v], k) => { adj[u].push([v, k]); if (!directed) adj[v].push([u, k]); });
-    const snap = (note, info = '') => ({ graph: { edges, directed, w }, nm: { ...nm }, em: { ...em }, lab: { ...lab }, note, info });
-    return { nm, em, lab, adj, snap };
+    const g = { nm, em, lab, adj, ds: null, tbl: null, N: (i) => nodes[i][0] };
+    const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
+    g.snap = (note, info = '') => ({
+      graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: opt.nodes, hide: opt.hide },
+      nm: { ...nm }, em: { ...em }, lab: { ...lab }, note, info, ds: copy(g.ds), tbl: copy(g.tbl),
+    });
+    return g;
   }
 
   Object.assign(V, {
-    *bfs() {
-      const g = rec(GE.und, false), seen = new Set([0]), q = [0];
-      g.nm[0] = 'q'; g.lab[0] = 'd=0';
-      yield g.snap('Start at A: distance 0, put it in the queue.', 'Queue: A');
-      while (q.length) {
-        const u = q.shift(); g.nm[u] = 'cur';
-        yield g.snap(`Take ${N(u)} from the front of the queue.`, 'Queue: ' + (q.map(N).join(' ') || 'empty'));
-        for (const [v, k] of g.adj[u]) {
-          if (seen.has(v)) continue;
-          seen.add(v); q.push(v); g.nm[v] = 'q'; g.em[k] = 'tree'; g.lab[v] = 'd=' + (+g.lab[u].slice(2) + 1);
-          yield g.snap(`${N(v)} is new: mark it seen and queue it (one hop further than ${N(u)}).`, 'Queue: ' + q.map(N).join(' '));
-        }
-        g.nm[u] = 'done';
-      }
-      yield g.snap('Done. Green edges form the BFS tree; d = fewest hops from A.', '');
-    },
-    *dfs() {
-      const g = rec(GE.und, false), seen = new Set(), path = [];
-      function* go(u, via) {
-        seen.add(u); path.push(u); g.nm[u] = 'path'; if (via != null) g.em[via] = 'tree';
-        yield g.snap(`Visit ${N(u)} and go deeper.`, 'Path: ' + path.map(N).join(' → '));
-        for (const [v, k] of g.adj[u]) {
-          if (seen.has(v)) continue;
-          yield* go(v, k);
-          g.nm[u] = 'cur';
-          yield g.snap(`Back at ${N(u)}: try its next neighbour.`, 'Path: ' + path.map(N).join(' → '));
-          g.nm[u] = 'path';
-        }
-        g.nm[u] = 'done'; path.pop();
-        yield g.snap(`${N(u)} has no unvisited neighbours left: backtrack.`, 'Path: ' + (path.map(N).join(' → ') || '—'));
-      }
-      yield* go(0, null);
-      yield g.snap('Done. Green edges form the DFS tree.', '');
-    },
     *topo() {
       const g = rec(GE.dag, true), indeg = GN.map(() => 0), out = [];
       GE.dag.forEach(([, v]) => indeg[v]++);
@@ -1353,30 +1324,6 @@
       }
       yield g.snap(`Done: total weight ${total}.`, '');
     },
-    *dijkstra(w) {
-      const g = rec(GE.und, false, w), dist = GN.map(() => Infinity), via = GN.map(() => null), done = new Set();
-      dist[0] = 0; GN.forEach((_, i) => (g.lab[i] = i ? INF : '0'));
-      yield g.snap('Distance to A is 0, everything else is ∞.', '');
-      while (done.size < GN.length) {
-        let u = -1; GN.forEach((_, i) => { if (!done.has(i) && (u < 0 || dist[i] < dist[u])) u = i; });
-        if (dist[u] === Infinity) break;
-        g.nm[u] = 'cur';
-        yield g.snap(`Closest unsettled node is ${N(u)} (${dist[u]}). Settle it.`, '');
-        for (const [v, k] of g.adj[u]) {
-          if (done.has(v)) continue;
-          const prev = g.em[k]; g.em[k] = 'cmp';
-          const nd = dist[u] + w[k];
-          if (nd < dist[v]) {
-            if (via[v] != null) delete g.em[via[v]];
-            dist[v] = nd; via[v] = k; g.lab[v] = String(nd);
-            yield g.snap(`${N(u)} → ${N(v)}: ${dist[u]} + ${w[k]} = ${nd}, shorter. Update ${N(v)}.`, '');
-          } else yield g.snap(`${N(u)} → ${N(v)}: ${dist[u]} + ${w[k]} = ${nd}, not shorter than ${dist[v]}.`, '');
-          g.em[k] = via[v] === k ? 'tree' : prev; if (!g.em[k]) delete g.em[k];
-        }
-        done.add(u); g.nm[u] = 'done';
-      }
-      yield g.snap('Done. Labels are the shortest distances from A; green edges are the shortest-path tree.', '');
-    },
     *bellman(w) {
       const g = rec(BF_EDGES, true, w), dist = GN.map(() => Infinity), via = GN.map(() => null);
       dist[0] = 0; GN.forEach((_, i) => (g.lab[i] = i ? INF : '0'));
@@ -1416,20 +1363,666 @@
     },
   });
 
+  /* ---------------- more graph visualizers: every algorithm in the Graphs chapter ---------------- */
+  const eIdx = (edges, a, b) => edges.findIndex(([u, v]) => (u === a && v === b) || (u === b && v === a));
+  const clr = (o) => Object.keys(o).forEach((k) => delete o[k]);
+  const setOf = (mask, N, n) => '{' + Array.from({ length: n }, (_, i) => i).filter((i) => mask >> i & 1).map(N).join(',') + '}';
+
+  /* grids: rows of space-separated values; base(value) gives the cell's look (land, water, wall...) */
+  const D4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const D8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const RC = (r, c) => `(${r},${c})`;
+  function gridRec(rows, base) {
+    const v = rows.map((r) => r.split(' ')), R = v.length, C = v[0].length;
+    const st = v.map((r) => r.map(() => '')), lab = v.map((r) => r.map(() => ''));
+    const g = { v, st, lab, R, C, ds: null, in: (r, c) => r >= 0 && c >= 0 && r < R && c < C };
+    g.snap = (note, info = '') => ({
+      grid: { v: v.map((r) => r.slice()), c: v.map((r, i) => r.map((x, j) => `${base(x)} ${st[i][j]}`.trim())), lab: lab.map((r) => r.slice()) },
+      note, info, ds: g.ds ? JSON.parse(JSON.stringify(g.ds)) : null,
+    });
+    return g;
+  }
+
+  const TERMS_W = [4, 2, 1, 5, 8, 2, 6, 3, 1];
+  const DAG_W = [3, 1, 4, 2, 6, 1, 5, 2];
+  const KS_E = [[0, 1], [1, 2], [2, 4], [0, 3], [3, 4], [1, 4]], KS_W = [1, 1, 1, 4, 1, 6];
+  const KS_NODES = [['A', 80, 150], ['B', 240, 62], ['C', 420, 62], ['D', 240, 240], ['E', 560, 150]];
+  const FW_E = [[0, 1], [0, 2], [2, 1], [1, 3], [2, 3]], FW_W = [4, 1, 2, 1, 5];
+  const FW_NODES = [['A', 120, 150], ['B', 300, 62], ['C', 300, 240], ['D', 480, 150]];
+  const BR_E = [[0, 1], [0, 2], [1, 2], [1, 3], [3, 4], [3, 5], [4, 5], [5, 6]];
+  const SCC_E = [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 5], [5, 3], [5, 6]];
+  const EU_E = [[0, 1], [1, 3], [3, 5], [5, 4], [4, 2], [2, 0], [1, 2], [3, 4], [1, 4]];
+  const WL_NODES = [['hit', 60, 150], ['hot', 185, 150], ['dot', 320, 62], ['lot', 320, 240], ['dog', 460, 62], ['log', 460, 240], ['cog', 585, 150]];
+  const STAR_NODES = [['A', 300, 150], ['B', 140, 62], ['C', 140, 240], ['D', 470, 150]];
+  const ISLANDS = ['1 1 0 0 0 1', '1 0 0 1 1 0', '0 0 1 1 0 0', '0 0 0 0 0 1', '1 1 0 0 1 1'];
+  const land = (x) => (x === '1' ? 'land' : 'water');
+
+  function* islands(mode) {
+    const g = gridRec(ISLANDS, land), seen = g.v.map((r) => r.map(() => false));
+    let count = 0;
+    yield g.snap('1 is land, 0 is water. An island is land joined up, down, left or right. Scan every cell; each unvisited land cell starts a new island.', 'Islands: 0');
+    for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) {
+      if (g.v[r][c] !== '1' || seen[r][c]) continue;
+      count++;
+      const cells = [];
+      if (mode === 'dfs') {
+        const stack = [];
+        const P = () => (g.ds = [{ t: 'Call stack (bottom → top)', v: stack.map(([a, b]) => RC(a, b)) }]);
+        function* go(a, b) {
+          seen[a][b] = true; cells.push([a, b]); stack.push([a, b]);
+          if (stack.length > 1) { const [pa, pb] = stack[stack.length - 2]; g.st[pa][pb] = 'path'; }
+          g.st[a][b] = 'cur'; g.lab[a][b] = '#' + count; P();
+          yield g.snap(cells.length === 1 ? `Scan finds unvisited land at ${RC(a, b)}: island #${count}. DFS from here and mark everything it reaches.` : `Visit ${RC(a, b)}, mark it, then go deeper: up, down, left, right.`, `Islands: ${count}`);
+          for (const [dr, dc] of D4) {
+            const x = a + dr, y = b + dc;
+            if (g.in(x, y) && g.v[x][y] === '1' && !seen[x][y]) { yield* go(x, y); g.st[a][b] = 'cur'; }
+          }
+          g.st[a][b] = 'done'; stack.pop(); P();
+          if (stack.length) { const [pa, pb] = stack[stack.length - 1]; g.st[pa][pb] = 'cur'; }
+        }
+        yield* go(r, c);
+      } else {
+        const q = [[r, c]]; seen[r][c] = true; g.st[r][c] = 'q'; g.lab[r][c] = '#' + count;
+        const P = () => (g.ds = [{ t: 'Queue (front → back)', v: q.map(([a, b]) => RC(a, b)) }]); P();
+        yield g.snap(`Scan finds unvisited land at ${RC(r, c)}: island #${count}. Queue it and mark it visited.`, `Islands: ${count}`);
+        while (q.length) {
+          const [a, b] = q.shift(); cells.push([a, b]); g.st[a][b] = 'cur';
+          const added = [];
+          for (const [dr, dc] of D4) {
+            const x = a + dr, y = b + dc;
+            if (g.in(x, y) && g.v[x][y] === '1' && !seen[x][y]) { seen[x][y] = true; q.push([x, y]); g.st[x][y] = 'q'; g.lab[x][y] = '#' + count; added.push(RC(x, y)); }
+          }
+          P();
+          yield g.snap(`Take ${RC(a, b)} from the queue. ${added.length ? `Land next to it: ${added.join(' ')}. Mark and queue them.` : 'No new land next to it.'}`, `Islands: ${count}`);
+          g.st[a][b] = 'done';
+        }
+      }
+      g.ds = null;
+      yield g.snap(`Island #${count} is fully marked (${cells.length} cell${cells.length > 1 ? 's' : ''}). Keep scanning.`, `Islands: ${count}`);
+    }
+    yield g.snap(`Done: ${count} islands. Every cell is visited at most once, so it is O(rows × cols).`, `Islands: ${count}`);
+  }
+
+  Object.assign(V, {
+    *graphTerms() {
+      const g = rec(GE.und, false), N = g.N, und = GE.und;
+      const reset = () => { clr(g.nm); clr(g.em); clr(g.lab); g.w = null; g.edges = und; g.directed = false; };
+      reset();
+      yield g.snap('A graph is a set of nodes (also called vertices) joined by edges. This one has 7 nodes and 9 edges.', 'V = 7, E = 9');
+      const nb = g.adj[3].map(([v]) => v);
+      g.nm[3] = 'cur'; g.adj[3].forEach(([v, k]) => { g.nm[v] = 'q'; g.em[k] = 'cmp'; });
+      yield g.snap(`Neighbours of D: ${nb.map(N).join(', ')}. The degree of D is ${nb.length}: the number of edges touching it.`, 'Sum of all degrees = 2 × E = 18');
+      reset();
+      [0, 1, 3, 5, 6].forEach((i) => (g.nm[i] = 'path')); [[0, 1], [1, 3], [3, 5], [5, 6]].forEach(([a, b]) => (g.em[eIdx(und, a, b)] = 'tree'));
+      yield g.snap('A path: a walk from node to node along edges, here A → B → D → F → G. Its length is 4 edges.', '');
+      reset();
+      [1, 3, 4, 2].forEach((i) => (g.nm[i] = 'path')); [[1, 3], [3, 4], [4, 2], [2, 1]].forEach(([a, b]) => (g.em[eIdx(und, a, b)] = 'bad'));
+      yield g.snap('A cycle: a path that comes back to where it started without reusing an edge. B → D → E → C → B.', 'A graph with no cycles is acyclic');
+      reset();
+      GN.forEach((_, i) => (g.nm[i] = 'done'));
+      yield g.snap('Connected: every node can reach every other node.', '');
+      reset();
+      g.edges = und.filter(([a, b]) => !(a === 1 && b === 3) && !(a === 2 && b === 4));
+      [0, 1, 2].forEach((i) => (g.nm[i] = 'c0')); [3, 4, 5, 6].forEach((i) => (g.nm[i] = 'c1'));
+      yield g.snap('Remove B-D and C-E and the graph falls into 2 connected components: {A, B, C} and {D, E, F, G}.', 'Counting components = run DFS/BFS from every unvisited node');
+      reset();
+      g.edges = [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [5, 6]];
+      GN.forEach((_, i) => (g.nm[i] = 'done')); g.edges.forEach((_, k) => (g.em[k] = 'tree'));
+      yield g.snap('A tree: connected with no cycles. It always has exactly n − 1 edges (here 6).', '');
+      reset();
+      g.w = TERMS_W;
+      yield g.snap('Weighted: every edge carries a cost (distance, time, price). Shortest path now means cheapest total, not fewest edges.', '');
+      reset();
+      g.edges = GE.dag; g.directed = true;
+      const indeg = GN.map(() => 0), outdeg = GN.map(() => 0);
+      GE.dag.forEach(([a, b]) => { outdeg[a]++; indeg[b]++; });
+      GN.forEach((_, i) => (g.lab[i] = `${indeg[i]}/${outdeg[i]}`));
+      yield g.snap('Directed: each edge has a direction. A → B lets you go from A to B, not back. Each node has an in-degree (edges coming in) and an out-degree (edges going out).', 'Label = in-degree / out-degree');
+      yield g.snap('This directed graph has no cycle: it is a DAG (directed acyclic graph), the input for topological sort.', 'Dependencies, build steps and course prerequisites are DAGs');
+    },
+    *graphRep() {
+      const g = rec(GE.und, false), N = g.N, n = GN.length, m = GN.map(() => GN.map(() => 0)), list = GN.map(() => []);
+      const T = (hi = {}) => {
+        g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: GN.map((x, i) => [x[0], ...m[i].map(String)]), hi };
+        g.ds = list.map((l, i) => ({ t: N(i) + ' →', v: l.map(N) }));
+      };
+      T();
+      yield g.snap('Three ways to store a graph. Edge list: just the pairs. Adjacency matrix: an n × n grid. Adjacency list: each node keeps its neighbours.', 'Edge list: ' + GE.und.map(([a, b]) => N(a) + N(b)).join(' '));
+      for (let k = 0; k < GE.und.length; k++) {
+        const [a, b] = GE.und[k];
+        m[a][b] = m[b][a] = 1; list[a].push(b); list[b].push(a);
+        clr(g.em); g.em[k] = 'cmp'; clr(g.nm); g.nm[a] = g.nm[b] = 'cur';
+        T({ [`${a},${b + 1}`]: 'hi', [`${b},${a + 1}`]: 'hi' });
+        yield g.snap(`Edge ${N(a)}-${N(b)}: set matrix[${N(a)}][${N(b)}] and matrix[${N(b)}][${N(a)}] to 1, and add each to the other's list.`, 'Undirected: every edge is stored twice');
+      }
+      clr(g.em); clr(g.nm); T();
+      yield g.snap(`Matrix: ${n * n} cells, O(V²) space, but "is there an edge?" is O(1). List: only ${2 * GE.und.length} entries, O(V + E) space, and looping over neighbours is fast.`, 'Interviews almost always use the adjacency list');
+    },
+    *bfs() {
+      const g = rec(GE.und, false), N = g.N, seen = new Set([0]), q = [0];
+      const Q = () => (g.ds = [{ t: 'Queue (front → back)', v: q.map(N) }]);
+      g.nm[0] = 'q'; g.lab[0] = 'd=0'; Q();
+      yield g.snap('Start at A: distance 0. Mark it seen and put it in the queue.');
+      while (q.length) {
+        const u = q.shift(); g.nm[u] = 'cur'; Q();
+        yield g.snap(`Take ${N(u)} from the front of the queue and look at its neighbours.`);
+        for (const [v, k] of g.adj[u]) {
+          if (seen.has(v)) continue;
+          seen.add(v); q.push(v); g.nm[v] = 'q'; g.em[k] = 'tree'; g.lab[v] = 'd=' + (+g.lab[u].slice(2) + 1); Q();
+          yield g.snap(`${N(v)} is new: mark it seen now (not when it leaves the queue) and queue it. d=${g.lab[v].slice(2)}, one hop more than ${N(u)}.`);
+        }
+        g.nm[u] = 'done';
+      }
+      Q();
+      yield g.snap('Done. Green edges form the BFS tree; d = fewest hops from A.');
+    },
+    *dfs() {
+      const g = rec(GE.und, false), N = g.N, seen = new Set(), path = [];
+      const S = () => (g.ds = [{ t: 'Call stack (bottom → top)', v: path.map(N) }]);
+      function* go(u, via) {
+        seen.add(u); path.push(u); g.nm[u] = 'path'; if (via != null) g.em[via] = 'tree'; S();
+        yield g.snap(`Visit ${N(u)}, mark it, and go deeper into its first unvisited neighbour.`);
+        for (const [v, k] of g.adj[u]) {
+          if (seen.has(v)) continue;
+          yield* go(v, k);
+          g.nm[u] = 'cur'; S();
+          yield g.snap(`Back at ${N(u)}: try its next neighbour.`);
+          g.nm[u] = 'path';
+        }
+        g.nm[u] = 'done'; path.pop(); S();
+        yield g.snap(`${N(u)} has no unvisited neighbours left: return (pop it off the stack).`);
+      }
+      yield* go(0, null);
+      yield g.snap('Done. Green edges form the DFS tree.');
+    },
+    *bfsPath() {
+      const g = rec(GE.und, false), N = g.N, dist = GN.map(() => null), par = GN.map(() => null), q = [0];
+      dist[0] = 0;
+      const T = (hi = {}) => {
+        g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['dist', ...dist.map((d) => (d == null ? '–' : d))], ['parent', ...par.map((p) => (p == null ? '–' : N(p)))]], hi };
+        g.ds = [{ t: 'Queue', v: q.map(N) }];
+      };
+      g.nm[0] = 'q'; g.lab[0] = 'd=0'; T();
+      yield g.snap('Goal: fewest hops from A to G. Run BFS from A and also store each node\'s parent: the node we first reached it from.');
+      while (q.length) {
+        const u = q.shift(); g.nm[u] = 'cur'; T();
+        yield g.snap(`Take ${N(u)} from the queue.`);
+        for (const [v, k] of g.adj[u]) {
+          if (dist[v] != null) continue;
+          dist[v] = dist[u] + 1; par[v] = u; q.push(v); g.nm[v] = 'q'; g.em[k] = 'tree'; g.lab[v] = 'd=' + dist[v];
+          T({ [`0,${v + 1}`]: 'hi', [`1,${v + 1}`]: 'hi' });
+          yield g.snap(`${N(v)}: dist ${dist[v]}, parent ${N(u)}.`);
+        }
+        g.nm[u] = 'done';
+      }
+      clr(g.nm); clr(g.em); T();
+      let v = 6; const back = [v]; g.nm[v] = 'path';
+      yield g.snap('BFS is done. Now rebuild the path: start at G and follow the parent row backwards.');
+      while (par[v] != null) {
+        const p = par[v]; g.em[eIdx(GE.und, p, v)] = 'tree'; g.nm[p] = 'path'; back.push(p);
+        T({ [`1,${v + 1}`]: 'hi' });
+        yield g.snap(`parent[${N(v)}] = ${N(p)}.`, 'Backwards: ' + back.map(N).join(' ← '));
+        v = p;
+      }
+      back.reverse(); T();
+      yield g.snap(`Reverse it: ${back.map(N).join(' → ')}, ${back.length - 1} hops. In an unweighted graph BFS order guarantees this is the shortest.`);
+    },
+    *gridIslands() { yield* islands('dfs'); },
+    *gridIslandsBfs() { yield* islands('bfs'); },
+    *gridBoundary() {
+      const g = gridRec(['X X X X X', 'X O O X O', 'X X O X O', 'X O X X X', 'X O X X X'], (x) => (x === 'X' ? 'wall' : 'open'));
+      const safe = g.v.map((r) => r.map(() => false));
+      yield g.snap('Surrounded Regions: flip every O that is fully surrounded by X. Trick: instead of finding the trapped ones, find the O\'s that can reach the border. Those are safe.', '');
+      const border = [];
+      for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) if (r === 0 || c === 0 || r === g.R - 1 || c === g.C - 1) border.push([r, c]);
+      border.forEach(([r, c]) => { if (!safe[r][c]) g.st[r][c] = 'q'; });
+      yield g.snap('Step 1: walk the border cells. Any O on the border starts a DFS.', '');
+      border.forEach(([r, c]) => { if (!safe[r][c]) g.st[r][c] = ''; });
+      for (const [r, c] of border) {
+        if (g.v[r][c] !== 'O' || safe[r][c]) continue;
+        const stack = [[r, c]]; safe[r][c] = true;
+        while (stack.length) {
+          const [a, b] = stack.pop(); g.st[a][b] = 'cur'; g.lab[a][b] = 'safe';
+          yield g.snap(`${RC(a, b)} is an O connected to the border: mark it safe.`, `DFS started at border cell ${RC(r, c)}`);
+          g.st[a][b] = 'done';
+          for (const [dr, dc] of D4) { const x = a + dr, y = b + dc; if (g.in(x, y) && g.v[x][y] === 'O' && !safe[x][y]) { safe[x][y] = true; stack.push([x, y]); } }
+        }
+      }
+      yield g.snap('Step 2: scan the inside. An O that is not marked safe cannot reach the border, so it is surrounded.', '');
+      for (let r = 1; r < g.R - 1; r++) for (let c = 1; c < g.C - 1; c++) {
+        if (g.v[r][c] !== 'O' || safe[r][c]) continue;
+        g.st[r][c] = 'bad';
+        yield g.snap(`${RC(r, c)} is O but not safe: it is captured. Flip it to X.`, '');
+        g.v[r][c] = 'X'; g.st[r][c] = '';
+      }
+      yield g.snap('Done. Only O\'s with a route to the edge survive. Each cell is touched a constant number of times: O(rows × cols).', '');
+    },
+    *gridMulti() {
+      const g = gridRec(['2 1 1 0 1', '1 1 0 1 1', '0 1 1 1 0', '0 0 1 2 1'], (x) => ({ 2: 'rot', 1: 'fresh', 0: 'empty' }[x]));
+      const q = [];
+      const P = () => (g.ds = [{ t: 'Queue (cell, minute)', v: q.map(([a, b, t]) => `${RC(a, b)} t${t}`) }]);
+      let fresh = 0;
+      for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) { if (g.v[r][c] === '2') { q.push([r, c, 0]); g.lab[r][c] = '0'; g.st[r][c] = 'q'; } if (g.v[r][c] === '1') fresh++; }
+      P();
+      yield g.snap('Rotting Oranges: 2 = rotten, 1 = fresh, 0 = empty. Each minute, rot spreads to fresh neighbours. Put EVERY rotten orange in the queue at once: they all start spreading at minute 0.', `Fresh left: ${fresh}`);
+      let last = 0;
+      while (q.length) {
+        const [a, b, t] = q.shift(); g.st[a][b] = 'cur';
+        const hit = [];
+        for (const [dr, dc] of D4) {
+          const x = a + dr, y = b + dc;
+          if (g.in(x, y) && g.v[x][y] === '1') { g.v[x][y] = '2'; fresh--; q.push([x, y, t + 1]); g.lab[x][y] = String(t + 1); g.st[x][y] = 'q'; hit.push(RC(x, y)); last = t + 1; }
+        }
+        P();
+        yield g.snap(`Minute ${t}: ${RC(a, b)} rots ${hit.length ? hit.join(' ') + ` (they turn rotten at minute ${t + 1})` : 'nothing new'}.`, `Fresh left: ${fresh}`);
+        g.st[a][b] = 'done';
+      }
+      P();
+      yield g.snap(fresh ? `Some fresh oranges can never be reached: answer -1.` : `No fresh oranges left. Answer: ${last} minutes, the largest minute label.`, 'Multi-source BFS = one BFS with many starting points');
+    },
+    *gridPath() {
+      const g = gridRec(['0 0 0 1 0', '1 1 0 1 0', '0 0 0 0 1', '0 1 1 0 0', '0 0 0 1 0'], (x) => (x === '1' ? 'wall' : 'open'));
+      const dist = g.v.map((r) => r.map(() => 0)), par = g.v.map((r) => r.map(() => null)), q = [[0, 0]];
+      const P = () => (g.ds = [{ t: 'Queue', v: q.map(([a, b]) => RC(a, b)) }]);
+      dist[0][0] = 1; g.lab[0][0] = '1'; g.st[0][0] = 'q'; P();
+      yield g.snap('Shortest Path in a Binary Matrix: walk on 0s from top-left to bottom-right, moving in 8 directions (diagonals too). Length counts cells. BFS from (0,0).', '');
+      while (q.length) {
+        const [a, b] = q.shift(); g.st[a][b] = 'cur';
+        if (a === g.R - 1 && b === g.C - 1) { P(); yield g.snap(`Reached the bottom-right corner with length ${dist[a][b]}. BFS reaches it first by the shortest route, so stop.`, ''); break; }
+        const add = [];
+        for (const [dr, dc] of D8) {
+          const x = a + dr, y = b + dc;
+          if (g.in(x, y) && g.v[x][y] === '0' && !dist[x][y]) { dist[x][y] = dist[a][b] + 1; par[x][y] = [a, b]; g.lab[x][y] = String(dist[x][y]); g.st[x][y] = 'q'; q.push([x, y]); add.push(RC(x, y)); }
+        }
+        P();
+        yield g.snap(`Take ${RC(a, b)} (length ${dist[a][b]}). ${add.length ? 'Open neighbours, including diagonals: ' + add.join(' ') + '.' : 'No new open neighbours.'}`, '');
+        g.st[a][b] = 'done';
+      }
+      for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) g.st[r][c] = '';
+      let cur = [g.R - 1, g.C - 1]; const cells = [];
+      while (cur) { cells.push(RC(...cur)); g.st[cur[0]][cur[1]] = 'path'; cur = par[cur[0]][cur[1]]; }
+      g.ds = null;
+      yield g.snap(`Follow the parents back: ${cells.reverse().join(' → ')}. ${cells.length} cells.`, 'Return -1 if the corner is never reached (or the start is blocked)');
+    },
+    *cycleUnd() {
+      const g = rec(GE.und, false), N = g.N, seen = new Set(), stack = [];
+      const S = () => (g.ds = [{ t: 'DFS path', v: stack.map(N) }]);
+      function* go(u, parent) {
+        seen.add(u); stack.push(u); g.nm[u] = 'path'; S();
+        yield g.snap(`Visit ${N(u)}${parent != null ? ` (we came from ${N(parent)})` : ''}.`);
+        for (const [v, k] of g.adj[u]) {
+          if (v === parent) { g.em[k] = 'tree'; yield g.snap(`${N(u)} - ${N(v)} is the edge we just came along. Ignore the parent, it is not a cycle.`); continue; }
+          if (seen.has(v)) { g.em[k] = 'bad'; g.nm[v] = 'bad'; g.nm[u] = 'bad'; yield g.snap(`${N(v)} is already visited and is not ${N(u)}'s parent: we found another way back. Cycle!`); return true; }
+          g.em[k] = 'tree';
+          if (yield* go(v, u)) return true;
+        }
+        g.nm[u] = 'done'; stack.pop(); S();
+        return false;
+      }
+      for (let i = 0; i < GN.length; i++) if (!seen.has(i) && (yield* go(i, null))) {
+        yield g.snap('Undirected rule: a visited neighbour that is not your parent means a cycle. (Union-Find works too: an edge whose ends already share a root closes a cycle.)', '');
+        return;
+      }
+      yield g.snap('No cycle found.', '');
+    },
+    *topoDfs() {
+      const g = rec(GE.dag, true), N = g.N, seen = new Set(), st = [];
+      const S = () => (g.ds = [{ t: 'Finished (push order)', v: st.map(N) }]);
+      function* go(u) {
+        seen.add(u); g.nm[u] = 'path'; S();
+        yield g.snap(`Visit ${N(u)}. Before ${N(u)} can be placed, everything it points to must finish first.`);
+        for (const [v, k] of g.adj[u]) {
+          if (seen.has(v)) { g.em[k] = 'cmp'; yield g.snap(`${N(u)} → ${N(v)}: ${N(v)} is already visited, nothing to do.`); g.em[k] = 'tree'; continue; }
+          g.em[k] = 'tree';
+          yield* go(v);
+        }
+        g.nm[u] = 'done'; st.push(u); S();
+        yield g.snap(`${N(u)} is finished: push it. Everything that must come after ${N(u)} is already in the list.`);
+      }
+      for (let i = 0; i < GN.length; i++) if (!seen.has(i)) yield* go(i);
+      const order = [...st].reverse();
+      g.ds = [{ t: 'Reversed = topological order', v: order.map(N) }];
+      yield g.snap(`Reverse the finish order: ${order.map(N).join(' → ')}. Every edge now points forward.`, 'Same answer type as Kahn\'s; Kahn\'s also detects cycles easily');
+    },
+    *dagPath() {
+      const g = rec(GE.dag, true, DAG_W), N = g.N, order = [0, 1, 2, 3, 4, 5, 6], dist = GN.map(() => Infinity);
+      dist[0] = 0; GN.forEach((_, i) => (g.lab[i] = i ? INF : '0'));
+      const P = (i) => (g.ds = [{ t: 'Topological order', v: order.map(N), hi: i == null ? [] : [i] }]);
+      P();
+      yield g.snap('Shortest path in a DAG: get a topological order first, then relax each node\'s outgoing edges in that order. No heap needed, and negative weights are fine.', 'Order (from Kahn\'s): ' + order.map(N).join(' '));
+      for (let i = 0; i < order.length; i++) {
+        const u = order[i]; P(i); g.nm[u] = 'cur';
+        yield g.snap(dist[u] === Infinity ? `${N(u)} is unreachable, skip it.` : `${N(u)} is next in order. Its distance ${dist[u]} is final: every edge into it has been relaxed already.`);
+        for (const [v, k] of g.adj[u]) {
+          if (dist[u] === Infinity) break;
+          g.em[k] = 'cmp';
+          const nd = dist[u] + DAG_W[k];
+          if (nd < dist[v]) { dist[v] = nd; g.lab[v] = String(nd); yield g.snap(`${N(u)} → ${N(v)}: ${dist[u]} + ${DAG_W[k]} = ${nd}. Better, update ${N(v)}.`); g.em[k] = 'tree'; }
+          else { yield g.snap(`${N(u)} → ${N(v)}: ${nd} is not better than ${dist[v]}.`); delete g.em[k]; }
+        }
+        g.nm[u] = 'done';
+      }
+      P();
+      yield g.snap('Done in O(V + E). Labels are shortest distances from A. (Flip signs to get the longest path in a DAG.)');
+    },
+    *dijkstra(w) {
+      const g = rec(GE.und, false, w), N = g.N, dist = GN.map(() => Infinity), via = GN.map(() => null), done = new Set(), pq = [[0, 0]];
+      dist[0] = 0; GN.forEach((_, i) => (g.lab[i] = i ? INF : '0'));
+      const P = () => { pq.sort((a, b) => a[0] - b[0] || a[1] - b[1]); g.ds = [{ t: 'Min-heap (distance, node)', v: pq.map(([d, u]) => `${d},${N(u)}`) }]; };
+      P();
+      yield g.snap('Distance to A is 0, everything else is ∞. Push (0, A) into a min-heap.');
+      while (pq.length) {
+        P(); const [d, u] = pq.shift(); P();
+        if (done.has(u)) { yield g.snap(`Pop (${d}, ${N(u)}). ${N(u)} was already settled at ${dist[u]}: this is an old, stale entry. Skip it.`); continue; }
+        done.add(u); g.nm[u] = 'cur';
+        yield g.snap(`Pop the smallest: (${d}, ${N(u)}). ${N(u)} is settled: with no negative edges, nothing can beat it later.`);
+        for (const [v, k] of g.adj[u]) {
+          if (done.has(v)) continue;
+          const prev = g.em[k]; g.em[k] = 'cmp';
+          const nd = dist[u] + w[k];
+          if (nd < dist[v]) {
+            if (via[v] != null) delete g.em[via[v]];
+            dist[v] = nd; via[v] = k; g.lab[v] = String(nd); pq.push([nd, v]); P();
+            yield g.snap(`${N(u)} → ${N(v)}: ${dist[u]} + ${w[k]} = ${nd}, shorter. Update ${N(v)} and push (${nd}, ${N(v)}).`);
+          } else yield g.snap(`${N(u)} → ${N(v)}: ${dist[u]} + ${w[k]} = ${nd}, not shorter than ${dist[v]}.`);
+          g.em[k] = via[v] === k ? 'tree' : prev; if (!g.em[k]) delete g.em[k];
+        }
+        g.nm[u] = 'done';
+      }
+      P();
+      yield g.snap('Heap is empty. Labels are the shortest distances from A; green edges are the shortest-path tree. O((V + E) log V).');
+    },
+    *kStops() {
+      const g = rec(KS_E, true, KS_W, { nodes: KS_NODES }), N = g.N, K = 1, best = KS_NODES.map(() => Infinity), pq = [[0, 0, 0]];
+      const P = () => { pq.sort((a, b) => a[0] - b[0]); g.ds = [{ t: 'Min-heap (cost, city, flights)', v: pq.map(([c, u, e]) => `${c},${N(u)},${e}`) }]; };
+      P();
+      yield g.snap(`Cheapest Flights Within K Stops: A to E with at most K = ${K} stop, so at most ${K + 1} flights. Plain Dijkstra would take A → B → C → E (cost 3), but that is 2 stops.`, 'Fix: keep the number of flights in the heap state');
+      while (pq.length) {
+        P(); const [c, u, e] = pq.shift(); P(); clr(g.nm); g.nm[u] = 'cur';
+        if (u === 4) { g.nm[u] = 'done'; yield g.snap(`Pop (${c}, E, ${e}). E is the destination: the first time we pop it is the cheapest valid way. Answer: ${c}.`); return; }
+        if (e >= best[u]) { yield g.snap(`Pop (${c}, ${N(u)}, ${e}). We already left ${N(u)} more cheaply with no more flights. Skip.`); continue; }
+        best[u] = e;
+        if (e === K + 1) { yield g.snap(`Pop (${c}, ${N(u)}, ${e}). ${N(u)} used all ${K + 1} flights: it cannot fly anywhere else.`); continue; }
+        const pushed = [];
+        for (const [v, k] of g.adj[u]) { pq.push([c + KS_W[k], v, e + 1]); g.em[k] = 'cmp'; pushed.push(`(${c + KS_W[k]}, ${N(v)}, ${e + 1})`); }
+        P();
+        yield g.snap(`Pop (${c}, ${N(u)}, ${e}). Fly out: push ${pushed.join(' ')}.`);
+        g.adj[u].forEach(([, k]) => delete g.em[k]);
+      }
+      yield g.snap('Heap empty: no route within K stops. Answer -1.');
+    },
+    *zeroOne() {
+      const g = gridRec(['0 1 0 0 0', '0 1 1 1 0', '0 0 0 1 0', '1 1 0 1 1', '0 0 0 1 0'], (x) => (x === '1' ? 'wall' : 'open'));
+      const dist = g.v.map((r) => r.map(() => Infinity)), dq = [[0, 0]];
+      const P = () => (g.ds = [{ t: 'Deque (front → back)', v: dq.map(([a, b]) => `${RC(a, b)}:${dist[a][b]}`) }]);
+      dist[0][0] = 0; g.lab[0][0] = '0'; g.st[0][0] = 'q'; P();
+      yield g.snap('Fewest walls to break from top-left to bottom-right. Stepping onto 0 costs 0, onto 1 (a wall) costs 1. With only 0/1 costs, use a deque instead of a heap.', '0-cost moves go to the FRONT, 1-cost moves to the BACK');
+      while (dq.length) {
+        const [a, b] = dq.shift();
+        if (g.st[a][b] === 'done') continue;
+        g.st[a][b] = 'cur';
+        const msg = [];
+        for (const [dr, dc] of D4) {
+          const x = a + dr, y = b + dc;
+          if (!g.in(x, y)) continue;
+          const w = g.v[x][y] === '1' ? 1 : 0, nd = dist[a][b] + w;
+          if (nd < dist[x][y]) {
+            dist[x][y] = nd; g.lab[x][y] = String(nd); g.st[x][y] = 'q';
+            if (w) dq.push([x, y]); else dq.unshift([x, y]);
+            msg.push(`${RC(x, y)} costs ${w} → ${w ? 'back' : 'front'}`);
+          }
+        }
+        P();
+        yield g.snap(`Pop ${RC(a, b)} (cost ${dist[a][b]}). ${msg.length ? msg.join('; ') + '.' : 'No improvements.'}`, '');
+        g.st[a][b] = 'done';
+        if (a === g.R - 1 && b === g.C - 1) break;
+      }
+      P();
+      yield g.snap(`Bottom-right is settled with cost ${dist[g.R - 1][g.C - 1]}: break ${dist[g.R - 1][g.C - 1]} wall${dist[g.R - 1][g.C - 1] === 1 ? '' : 's'}. Same result as Dijkstra, but O(V + E) with no heap.`, '');
+    },
+    *floyd() {
+      const n = 4, g = rec(FW_E, true, FW_W, { nodes: FW_NODES }), N = g.N;
+      const d = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity)));
+      FW_E.forEach(([a, b], k) => (d[a][b] = FW_W[k]));
+      const s = (x) => (x === Infinity ? INF : String(x));
+      const T = (k, hi = {}) => {
+        const h = { ...hi };
+        if (k != null) for (let i = 0; i < n; i++) { if (!h[`${k},${i + 1}`]) h[`${k},${i + 1}`] = 'kk'; if (!h[`${i},${k + 1}`]) h[`${i},${k + 1}`] = 'kk'; }
+        g.tbl = { head: ['from \\ to', ...[0, 1, 2, 3].map(N)], rows: d.map((r, i) => [N(i), ...r.map(s)]), hi: h };
+      };
+      T();
+      yield g.snap('All-pairs shortest paths. Start with a matrix: 0 on the diagonal, the edge weight where there is a direct edge, ∞ elsewhere.', 'dist[i][j] = best way from i to j found so far');
+      for (let k = 0; k < n; k++) {
+        clr(g.nm); g.nm[k] = 'path'; T(k);
+        yield g.snap(`Round k = ${N(k)}: now ${N(k)} may be used as a stopover. For every pair (i, j): is i → ${N(k)} → j shorter than dist[i][j]?`, 'Row and column of k are shaded: they do not change this round');
+        let any = false;
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+          if (i === k || j === k || i === j) continue;
+          if (d[i][k] + d[k][j] < d[i][j]) {
+            const old = d[i][j]; d[i][j] = d[i][k] + d[k][j]; any = true;
+            clr(g.nm); g.nm[k] = 'path'; g.nm[i] = 'cur'; g.nm[j] = 'cur';
+            T(k, { [`${i},${j + 1}`]: 'hi', [`${i},${k + 1}`]: 'src', [`${k},${j + 1}`]: 'src' });
+            yield g.snap(`${N(i)} → ${N(k)} → ${N(j)}: ${d[i][k]} + ${d[k][j]} = ${d[i][j]}, beats ${s(old)}. Update dist[${N(i)}][${N(j)}].`);
+          }
+        }
+        if (!any) { T(k); yield g.snap(`Going through ${N(k)} does not improve any pair.`); }
+      }
+      clr(g.nm); T();
+      yield g.snap('Done: the matrix holds every shortest distance. Three nested loops, k on the outside: O(V³) time, O(V²) space.', 'A negative number on the diagonal would mean a negative cycle');
+    },
+    *biBfs() {
+      const g = rec(GE.und, false), N = g.N, side = GN.map(() => -1), par = GN.map(() => null);
+      let fa = [0], fb = [6]; side[0] = 0; side[6] = 1; g.nm[0] = 'c0'; g.nm[6] = 'c1';
+      const P = () => (g.ds = [{ t: 'Frontier from A', v: fa.map(N) }, { t: 'Frontier from G', v: fb.map(N) }]);
+      P();
+      yield g.snap('Bidirectional BFS: search from the start A and the goal G at the same time, one level at a time, and stop when the two searches meet.', 'Each search only goes half as deep: about b^(d/2) + b^(d/2) instead of b^d');
+      let meet = -1, edge = -1;
+      while (fa.length && fb.length && meet < 0) {
+        const fromA = fa.length <= fb.length, s = fromA ? 0 : 1, f = fromA ? fa : fb, next = [];
+        for (const u of f) {
+          for (const [v, k] of g.adj[u]) {
+            if (side[v] === s) continue;
+            if (side[v] === 1 - s) { meet = v; edge = k; g.em[k] = 'tree'; g.nm[v] = 'path'; g.nm[u] = 'path'; break; }
+            side[v] = s; par[v] = u; g.nm[v] = 'c' + s; g.em[k] = 'tree'; next.push(v);
+          }
+          if (meet >= 0) { meet = [u, meet]; break; }
+        }
+        if (fromA) fa = next; else fb = next;
+        P();
+        yield g.snap(meet !== -1 ? `Expanding from ${fromA ? 'A' : 'G'}'s side reaches ${N(meet[1])}, which the other side already found. The searches meet!` : `Expand the smaller frontier (${fromA ? 'from A' : 'from G'}): new nodes ${next.map(N).join(', ') || 'none'}.`);
+      }
+      if (meet === -1) { yield g.snap('The frontiers never met: no path.'); return; }
+      const [u, v] = meet, left = [], right = [];
+      for (let x = side[u] === 0 ? u : v; x != null; x = par[x]) left.unshift(x);
+      for (let x = side[u] === 0 ? v : u; x != null; x = par[x]) right.push(x);
+      clr(g.em); clr(g.nm); const path = [...left, ...right];
+      path.forEach((x, i) => { g.nm[x] = 'path'; if (i) g.em[eIdx(GE.und, path[i - 1], x)] = 'tree'; });
+      g.ds = null;
+      yield g.snap(`Join the two halves: ${path.map(N).join(' → ')} (${path.length - 1} hops).`, 'Use it when both start and goal are known: Word Ladder, Open the Lock');
+    },
+    *wordLadder() {
+      const words = WL_NODES.map((x) => x[0]), diff1 = (a, b) => [...a].filter((ch, i) => ch !== b[i]).length === 1;
+      const E = []; words.forEach((a, i) => words.forEach((b, j) => { if (i < j && diff1(a, b)) E.push([i, j]); }));
+      const g = rec(E, false, null, { nodes: WL_NODES }), N = g.N, dist = words.map(() => null), par = words.map(() => null), q = [0];
+      E.forEach((_, k) => (g.em[k] = 'hid'));
+      dist[0] = 0; g.nm[0] = 'q'; g.lab[0] = '1';
+      const P = () => (g.ds = [{ t: 'Queue', v: q.map(N) }, { t: 'Word list', v: words.slice(1) }]);
+      P();
+      yield g.snap('Word Ladder: hit → cog, changing one letter at a time, and every word must be in the list. No graph is given: the words are the states, and one-letter changes are the edges.', 'State-space BFS: generate neighbours on the fly');
+      while (q.length) {
+        const u = q.shift(); g.nm[u] = 'cur';
+        const w = words[u], found = [];
+        for (let i = 0; i < w.length; i++) for (let c = 97; c <= 122; c++) {
+          const t = w.slice(0, i) + String.fromCharCode(c) + w.slice(i + 1), v = words.indexOf(t);
+          if (v < 0 || t === w) continue;
+          const k = eIdx(E, u, v); if (g.em[k] === 'hid') g.em[k] = '';
+          if (dist[v] == null) { dist[v] = dist[u] + 1; par[v] = u; q.push(v); g.nm[v] = 'q'; g.lab[v] = String(dist[v] + 1); g.em[k] = 'tree'; found.push(t); }
+        }
+        P();
+        yield g.snap(`Take "${w}". Try all 26 letters in each of its ${w.length} positions; the ones in the list that are new: ${found.length ? found.join(', ') : 'none'}.`, `Label = words in the ladder so far`);
+        g.nm[u] = 'done';
+        if (words[u] === 'cog') break;
+      }
+      clr(g.nm); const path = [];
+      for (let x = 6; x != null; x = par[x]) path.unshift(x);
+      Object.keys(g.em).forEach((k) => { if (g.em[k] === 'tree') g.em[k] = ''; });
+      path.forEach((x, i) => { g.nm[x] = 'path'; if (i) g.em[eIdx(E, path[i - 1], x)] = 'tree'; });
+      g.ds = null;
+      yield g.snap(`Shortest ladder: ${path.map(N).join(' → ')}, ${path.length} words. Same BFS as before, only the neighbours are generated instead of looked up.`, 'Open the Lock works the same way: each state is a 4-digit code, 8 moves per state');
+    },
+    *bitmaskBfs() {
+      const E = [[0, 1], [0, 2], [0, 3]], n = 4, full = (1 << n) - 1;
+      const g = rec(E, false, null, { nodes: STAR_NODES }), N = g.N, seen = new Set(), q = [];
+      for (let i = 0; i < n; i++) { q.push([i, 1 << i, 0]); seen.add(i + ':' + (1 << i)); }
+      const P = () => (g.ds = [{ t: 'Queue (node · visited set)', v: q.slice(0, 8).map(([u, m]) => `${N(u)}·${setOf(m, N, n)}`).concat(q.length > 8 ? [`+${q.length - 8} more`] : []) }]);
+      P();
+      yield g.snap('Shortest Path Visiting All Nodes. Where you stand is not enough: you also need which nodes you have visited. State = (node, bitmask of visited nodes). Start from every node at once.', `${n} nodes → ${n} × 2^${n} = ${n << n} possible states`);
+      while (q.length) {
+        const [u, m, d] = q.shift();
+        clr(g.nm); clr(g.lab); for (let i = 0; i < n; i++) if (m >> i & 1) g.nm[i] = 'done'; g.nm[u] = 'cur';
+        g.lab[u] = 'mask ' + m.toString(2).padStart(n, '0');
+        if (m === full) { P(); yield g.snap(`State (${N(u)}, ${setOf(m, N, n)}) has every node visited after ${d} moves. BFS found it first, so ${d} is the answer.`, ''); return; }
+        const add = [];
+        for (const [v] of g.adj[u]) { const nm = m | (1 << v), key = v + ':' + nm; if (!seen.has(key)) { seen.add(key); q.push([v, nm, d + 1]); add.push(`${N(v)}·${setOf(nm, N, n)}`); } }
+        P();
+        yield g.snap(`(${N(u)}, ${setOf(m, N, n)}) after ${d} move${d === 1 ? '' : 's'}. New states: ${add.join(' ') || 'none (already seen)'}.`, 'Visiting a node again is allowed; repeating a whole state is not');
+      }
+    },
+    *bridges() { yield* tarjan(false); },
+    *artPoints() { yield* tarjan(true); },
+    *kosaraju() {
+      const g = rec(SCC_E, true), N = g.N, seen = new Set(), st = [];
+      const S = () => (g.ds = [{ t: 'Stack (finish order)', v: st.map(N) }]);
+      S();
+      yield g.snap('Kosaraju: a strongly connected component (SCC) is a group where every node can reach every other. Pass 1: DFS and push each node when it finishes.', '');
+      function* go1(u) {
+        seen.add(u); g.nm[u] = 'path';
+        yield g.snap(`Pass 1: visit ${N(u)}.`);
+        for (const [v, k] of g.adj[u]) if (!seen.has(v)) { g.em[k] = 'cmp'; yield* go1(v); }
+        g.nm[u] = 'done'; st.push(u); S();
+        yield g.snap(`${N(u)} finished: push it.`);
+      }
+      for (let i = 0; i < GN.length; i++) if (!seen.has(i)) yield* go1(i);
+      g.edges = SCC_E.map(([a, b]) => [b, a]); clr(g.em); clr(g.nm);
+      const adjT = GN.map(() => []); g.edges.forEach(([a, b], k) => adjT[a].push([b, k]));
+      yield g.snap('Pass 2: reverse every edge (the transpose graph). SCCs stay the same, but the links between them now point backwards, so a DFS cannot leak out of its component.', 'Arrows are reversed now');
+      const comp = GN.map(() => -1); let c = 0;
+      function* go2(u) {
+        comp[u] = c; g.nm[u] = 'c' + (c % 3);
+        yield g.snap(`Pass 2: ${N(u)} joins component #${c + 1}.`);
+        for (const [v, k] of adjT[u]) if (comp[v] < 0) { g.em[k] = 'tree'; yield* go2(v); }
+      }
+      while (st.length) {
+        const u = st.pop(); S();
+        if (comp[u] >= 0) { yield g.snap(`Pop ${N(u)}: already in a component, skip.`); continue; }
+        yield g.snap(`Pop ${N(u)} from the top of the stack: start a DFS on the reversed graph.`);
+        yield* go2(u); c++;
+      }
+      const groups = Array.from({ length: c }, (_, i) => GN.map((_, j) => j).filter((j) => comp[j] === i).map(N).join(''));
+      yield g.snap(`${c} strongly connected components: ${groups.map((x) => '{' + x.split('').join(', ') + '}').join(', ')}. Two DFS passes: O(V + E).`, 'Tarjan\'s algorithm finds the same in one pass using low-link values');
+    },
+    *euler() {
+      const g = rec(EU_E, false, null, { hide: [6] }), N = g.N, used = EU_E.map(() => false), deg = GN.map(() => 0);
+      EU_E.forEach(([a, b]) => { deg[a]++; deg[b]++; });
+      for (let i = 0; i < 6; i++) g.lab[i] = 'deg ' + deg[i];
+      const odd = [0, 1, 2, 3, 4, 5].filter((i) => deg[i] % 2);
+      odd.forEach((i) => (g.nm[i] = 'q'));
+      yield g.snap(`An Eulerian path uses every edge exactly once. It exists when 0 or 2 nodes have odd degree (and the graph is connected). Here the odd ones are ${odd.map(N).join(' and ')}: the path must start at one and end at the other.`, '0 odd nodes: a circuit that returns to its start');
+      const stack = [odd[0]], circuit = [];
+      const S = () => (g.ds = [{ t: 'Stack (current walk)', v: stack.map(N) }, { t: 'Circuit (built backwards)', v: circuit.map(N) }]);
+      clr(g.nm); g.nm[odd[0]] = 'cur'; S();
+      yield g.snap(`Hierholzer's algorithm: start at ${N(odd[0])}. Keep walking along unused edges; when stuck, pop the node into the answer.`);
+      while (stack.length) {
+        const u = stack[stack.length - 1], nxt = g.adj[u].filter(([, k]) => !used[k]).sort((a, b) => a[0] - b[0])[0];
+        clr(g.nm); stack.forEach((x) => (g.nm[x] = 'path')); circuit.forEach((x) => { if (!stack.includes(x)) g.nm[x] = 'done'; });
+        if (nxt) {
+          const [v, k] = nxt; used[k] = true; g.em[k] = 'cmp'; stack.push(v); g.nm[v] = 'cur'; S();
+          yield g.snap(`From ${N(u)} take the unused edge ${N(u)}-${N(v)}. Edges left: ${used.filter((x) => !x).length}.`);
+        } else {
+          stack.pop(); circuit.push(u); g.nm[u] = 'done'; S();
+          if (stack.length) { const k = EU_E.findIndex(([a, b], i) => used[i] && g.em[i] === 'cmp' && ((a === u && b === stack[stack.length - 1]) || (b === u && a === stack[stack.length - 1]))); if (k >= 0) g.em[k] = 'tree'; }
+          yield g.snap(`${N(u)} has no unused edges: it is stuck. Pop it onto the circuit.`);
+        }
+      }
+      const path = circuit.slice().reverse();
+      EU_E.forEach((_, k) => (g.em[k] = 'tree'));
+      g.ds = [{ t: 'Eulerian path', v: path.map(N) }];
+      yield g.snap(`Reverse the circuit: ${path.map(N).join(' → ')}. All ${EU_E.length} edges used once. O(E).`);
+    },
+  });
+
+  /* Tarjan's low-link DFS: bridges (low[v] > disc[u]) or articulation points (low[v] >= disc[u], root with 2+ children) */
+  function* tarjan(ap) {
+    const g = rec(BR_E, false), N = g.N, disc = GN.map(() => 0), low = GN.map(() => 0);
+    let time = 0;
+    const found = [];
+    const T = (hi = {}) => (g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['disc', ...disc.map((x) => x || '–')], ['low', ...low.map((x) => x || '–')]], hi });
+    const L = (i) => (g.lab[i] = `${disc[i]}/${low[i]}`);
+    T();
+    yield g.snap(ap
+      ? 'Articulation point: a node whose removal disconnects the graph. One DFS gives each node disc (when first seen) and low (earliest disc reachable from its subtree with one back edge).'
+      : 'Bridge: an edge whose removal disconnects the graph. One DFS gives each node disc (when first seen) and low (earliest disc reachable from its subtree with one back edge).', 'Label = disc/low');
+    function* go(u, parent) {
+      disc[u] = low[u] = ++time; L(u); g.nm[u] = 'path'; T({ [`0,${u + 1}`]: 'hi', [`1,${u + 1}`]: 'hi' });
+      yield g.snap(`Visit ${N(u)}: disc = low = ${time}.`);
+      let kids = 0;
+      for (const [v, k] of g.adj[u]) {
+        if (v === parent) continue;
+        if (disc[v]) {
+          if (disc[v] < low[u]) { low[u] = disc[v]; L(u); g.em[k] = 'cmp'; T({ [`1,${u + 1}`]: 'hi' }); yield g.snap(`${N(u)} - ${N(v)} is a back edge to an earlier node: low[${N(u)}] = disc[${N(v)}] = ${disc[v]}.`); }
+          continue;
+        }
+        kids++; g.em[k] = 'tree';
+        yield* go(v, u);
+        g.nm[u] = ap && found.includes(N(u)) ? 'bad' : 'path';
+        const was = low[u]; low[u] = Math.min(low[u], low[v]); L(u); T({ [`1,${u + 1}`]: 'hi' });
+        if (!ap) {
+          if (low[v] > disc[u]) { g.em[k] = 'bad'; found.push(N(u) + '-' + N(v)); yield g.snap(`Back at ${N(u)}: low[${N(v)}] = ${low[v]} > disc[${N(u)}] = ${disc[u]}. ${N(v)}'s side has no other way back up: ${N(u)}-${N(v)} is a BRIDGE.`); }
+          else yield g.snap(`Back at ${N(u)}: low[${N(v)}] = ${low[v]} ≤ disc[${N(u)}] = ${disc[u]}, so ${N(v)}'s side can reach above ${N(u)}. Not a bridge.${low[u] < was ? ` low[${N(u)}] becomes ${low[u]}.` : ''}`);
+        } else if (parent != null) {
+          if (low[v] >= disc[u]) { if (!found.includes(N(u))) found.push(N(u)); g.nm[u] = 'bad'; yield g.snap(`Back at ${N(u)}: low[${N(v)}] = ${low[v]} ≥ disc[${N(u)}] = ${disc[u]}. ${N(v)}'s side cannot get past ${N(u)}: ${N(u)} is an ARTICULATION POINT.`); }
+          else yield g.snap(`Back at ${N(u)}: low[${N(v)}] = ${low[v]} < disc[${N(u)}] = ${disc[u]}. ${N(v)}'s side can go around ${N(u)}.`);
+        } else yield g.snap(`Back at the root ${N(u)}.`);
+      }
+      if (!g.nm[u] || g.nm[u] === 'path') g.nm[u] = 'done';
+      if (ap && parent == null) {
+        if (kids > 1) { found.push(N(u)); g.nm[u] = 'bad'; }
+        yield g.snap(`The root is special: it is an articulation point only if it has 2 or more DFS children. ${N(u)} has ${kids}, so it ${kids > 1 ? 'is' : 'is not'} one.`);
+      }
+    }
+    yield* go(0, null);
+    yield g.snap(ap ? `Articulation points: ${found.join(', ')}. One DFS: O(V + E).` : `Bridges: ${found.join(', ')}. One DFS: O(V + E).`, '');
+  }
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
-    const { edges, directed, w } = f.graph, R = 21, narrow = window.innerWidth < 640, P = narrow ? GN_M : GN;
+    const { edges, directed, w, nodes, hide } = f.graph, R = 21, narrow = window.innerWidth < 640;
+    const P = nodes ? (narrow ? nodes.map(([n, x, y]) => [n, 50 + (y - 62) / 178 * 240, 50 + (x - 60) / 525 * 420, 0, -36]) : nodes) : narrow ? GN_M : GN;
     const line = ([u, v], k) => {
       const [, x1, y1] = P[u], [, x2, y2] = P[v], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
       const sx = x1 + ux * R, sy = y1 + uy * R, ex = x2 - ux * (R + (directed ? 6 : 0)), ey = y2 - uy * (R + (directed ? 6 : 0));
       const cls = f.em[k] || '', mx = (x1 + x2) / 2 - uy * 13, my = (y1 + y2) / 2 + ux * 13;
-      return `<g class="ge ${cls}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" ${directed ? `marker-end="url(#ga-${cls || 'n'})"` : ''}/>${w ? `<text x="${mx}" y="${my}">${w[k]}</text>` : ''}</g>`;
+      return `<g class="ge ${cls}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" ${directed && cls !== 'hid' ? `marker-end="url(#ga-${['cmp', 'tree', 'bad'].includes(cls) ? cls : 'n'})"` : ''}/>${w && w[k] != null ? `<text x="${mx}" y="${my}">${w[k]}</text>` : ''}</g>`;
     };
     const marker = (c) => `<marker id="ga-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="gm ${c}"/></marker>`;
     const labAt = (i, x, y) => (narrow ? [x + P[i][3], y + P[i][4]] : [x, y < 120 ? y - 36 : y + 37]);
     return `<svg class="gsvg" viewBox="${narrow ? '0 0 340 505' : '0 0 640 300'}" role="img" aria-label="Graph"><defs>${['n', 'cmp', 'tree', 'bad'].map(marker).join('')}</defs>
       ${edges.map(line).join('')}
-      ${P.map(([n, x, y], i) => { const [lx, ly] = labAt(i, x, y); return `<g class="gn ${f.nm[i] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="n" x="${x}" y="${y}">${n}</text>${f.lab[i] != null ? `<text class="lab" x="${lx}" y="${ly}">${f.lab[i]}</text>` : ''}</g>`; }).join('')}</svg>`;
+      ${P.map(([n, x, y], i) => { if (hide && hide.includes(i)) return ''; const [lx, ly] = labAt(i, x, y); return `<g class="gn ${f.nm[i] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="n${n.length > 2 ? ' sm' : ''}" x="${x}" y="${y}">${n}</text>${f.lab[i] != null ? `<text class="lab" x="${lx}" y="${ly}">${f.lab[i]}</text>` : ''}</g>`; }).join('')}</svg>`;
+  }
+
+  /* one grid frame: cells with a look (land, wall...), a state (current, queued, done...) and a small label */
+  function drawGrid(f) {
+    const { v, c, lab } = f.grid;
+    return `<div class="ggrid" style="--cols:${v[0].length}">${v.map((row, r) => row.map((x, j) => `<div class="gc ${c[r][j]}"><b>${YTB.esc(x)}</b>${lab[r][j] ? `<i>${YTB.esc(lab[r][j])}</i>` : ''}</div>`).join('')).join('')}</div>`;
+  }
+  /* what the algorithm is holding right now: queue, stack, heap, lists, and a table (dist, parent, matrix) */
+  function drawDS(f) {
+    const e = YTB.esc;
+    const ds = f.ds || [], short = ds.length && ds.every((p) => p.t.length <= 4);
+    let h = ds.length ? `<div class="vds-l${short ? ' short' : ''}">${ds.map((p) => `<div class="vds-r"><span class="vds-t">${e(p.t)}</span><span class="vds-v">${p.v.length ? p.v.map((x, i) => `<i class="${(p.hi || []).includes(i) ? 'hi' : ''}">${e(String(x))}</i>`).join('') : '<em>empty</em>'}</span></div>`).join('')}</div>` : '';
+    if (f.tbl) h += `<div class="vtbl"><table><thead><tr>${f.tbl.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${f.tbl.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${(f.tbl.hi || {})[`${r},${c}`] || ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return h;
   }
 
   /* ---------------- rate limiters: a timeline of requests, limit 4 per 8 s ---------------- */
@@ -1544,8 +2137,10 @@
     const draw = (f) => {
       els.bars.classList.toggle('is-graph', !!(f.graph || f.rl));
       els.bars.classList.toggle('is-rl', !!f.rl);
-      if (f.graph || f.rl) {
-        els.bars.innerHTML = f.rl ? drawRL(f) : drawGraph(f);
+      els.bars.classList.toggle('is-grid', !!f.grid);
+      if (els.ds) { const h = f.ds || f.tbl ? drawDS(f) : ''; els.ds.innerHTML = h; els.ds.hidden = !h; }
+      if (f.graph || f.rl || f.grid) {
+        els.bars.innerHTML = f.rl ? drawRL(f) : f.grid ? drawGrid(f) : drawGraph(f);
         if (f.rl && els.bars.scrollWidth > els.bars.clientWidth) { // phones: keep "now" in view as the timeline scrolls
           const frac = (40 + (Math.min(f.rl.t, 24) / (f.rl.kind === 'leaky' ? 32 : 24)) * 580) / 640;
           els.bars.scrollLeft = Math.max(0, frac * els.bars.scrollWidth - els.bars.clientWidth / 2);
@@ -1601,6 +2196,24 @@
      how it works (steps), what to watch out for, and one interview tip. */
   const NOTES = {"big-o":{"how":["Count how many basic steps the code does as a function of the input size n.","Keep only the fastest-growing term and drop constants: 3n² + 5n + 2 is O(n²).","One loop over n is O(n); a loop inside a loop is O(n²); halving the range each step is O(log n).","Space counts extra memory you allocate, including the recursion stack (depth × frame).","Amortised cost averages over many operations: list append is O(1) even though a resize sometimes copies everything."],"watch":["Two separate loops are O(n + m), not O(n·m).","Built-ins are not free: slicing, \"in\" on a list and sorting all cost time.","Recursion that branches twice per call is O(2ⁿ), not O(n)."],"tip":"Read the constraints first: n ≤ 10⁵ means you need about O(n log n) or better; n ≤ 20 hints at O(2ⁿ)."},"python-dsa":{"how":["Lists: append/pop at the end O(1); insert/pop at the front O(n), so use collections.deque for queues.","dict and set: O(1) average lookup, insert and delete; Counter and defaultdict save boilerplate when counting or grouping.","heapq is a min-heap on a plain list: heappush, heappop, heapify; push negatives (or (-priority, item)) for a max-heap.","bisect.bisect_left / bisect_right give lower and upper bound on a sorted list in O(log n).","sorted(items, key=lambda x: (x[1], -x[0])) sorts by several keys; @functools.lru_cache(None) memoises a recursive function."],"watch":["[[0] * m] * n makes n references to the same row; use [[0] * m for _ in range(n)].","Building strings with += in a loop is O(n²); collect parts in a list and \"\".join them.","Default recursion limit is 1000; raise it with sys.setrecursionlimit for deep DFS, or go iterative."],"tip":"Say the complexity of the Python call you use (\"heappush is log n\") so the interviewer knows you know what it costs."},"bubble-sort":{"how":["Walk the array comparing each pair of neighbours.","Swap them when they are in the wrong order; the largest value bubbles to the end.","Repeat the pass on the unsorted part; each pass fixes one more element at the end.","Stop early when a full pass makes no swaps: the array is sorted."],"watch":["Without the early-exit check, an already sorted array still costs O(n²).","Each pass can stop one element earlier, since the end is already sorted."],"tip":"Rarely asked to write, but \"how would you make it faster on nearly sorted data?\" (early exit) is a common follow-up."},"selection-sort":{"how":["Split the array into a sorted left part and an unsorted right part.","Find the smallest value in the unsorted part.","Swap it to the front of the unsorted part; the sorted part grows by one.","Repeat n − 1 times."],"watch":["It always does O(n²) comparisons, even on sorted input.","The long-distance swap makes it unstable (equal values can change order)."],"tip":"Mention it does at most n − 1 swaps: useful when writing to memory is expensive."},"insertion-sort":{"how":["Treat the first element as a sorted list of one.","Take the next element and shift larger sorted elements one place right.","Drop it into the gap; the sorted part grows by one.","Repeat until every element is inserted."],"watch":["Shifting, not swapping, is what keeps it fast; swapping pair by pair works but does extra writes.","It is O(n²) on reversed input."],"tip":"It is O(n) on nearly sorted data, which is why real sorts (Timsort) use it for short runs."},"merge-sort":{"how":["Split the array into two halves.","Sort each half recursively.","Merge the two sorted halves by repeatedly taking the smaller front element.","The recursion has log n levels and each level merges n elements: O(n log n)."],"watch":["It needs O(n) extra space for merging; it is not in place on arrays.","Take from the left half on ties (<=) to keep it stable."],"tip":"Counting inversions and sorting linked lists are the classic interview uses of merge sort."},"quick-sort":{"how":["Pick a pivot (random is safest).","Partition: move smaller values to its left and larger to its right.","The pivot is now in its final place; sort the two sides recursively.","Average O(n log n); the work is all in partitioning."],"watch":["Always picking the first element as pivot gives O(n²) on sorted input.","Many equal values slow it down; a 3-way partition fixes that.","It is not stable."],"tip":"Quickselect (partition, then recurse into one side) finds the k-th element in O(n) average: a favourite follow-up."},"heap-sort":{"how":["Build a max-heap from the array in O(n).","Swap the root (largest) with the last element.","Shrink the heap by one and sift the new root down.","Repeat until the heap is empty; the array is sorted in place."],"watch":["It is not stable.","Its memory access jumps around, so it is often slower in practice than quick sort."],"tip":"Its real interview value is the heap itself: top K, merging k lists and running medians."},"counting-sort":{"how":["Find the range of values (max − min + 1).","Count how many times each value appears.","Turn counts into starting positions with a prefix sum (for a stable version).","Write each value to its position."],"watch":["Only works for integers (or keys) in a small range; a huge range wastes memory.","Walk the input backwards when placing to keep it stable."],"tip":"When values are small (ages, letters, scores), say \"counting sort makes this O(n)\" instead of sorting in O(n log n)."},"sorting-compared":{"how":["Small or nearly sorted data: insertion sort.","Guaranteed O(n log n) or stability needed: merge sort.","Fast in-memory general sort: quick sort (random pivot).","O(1) extra space with O(n log n) worst case: heap sort.","Small integer range: counting or radix sort."],"watch":["Stability matters when you sort by one key after another (sort by name, then by age).","Language sorts (Python Timsort, Java object sort) are stable; Java primitive sort is not."],"tip":"In interviews, just call the built-in sort and say it is O(n log n); only write a sort when asked."},"linear-search":{"how":["Check each element from the start.","Return the index when you find the target.","Return −1 after the last element."],"watch":["On sorted data a linear scan wastes the order: use binary search.","Searching inside a loop makes the whole thing O(n²); a set or map may be better."],"tip":"Say why you are not using binary search: the data is unsorted, or it is too small to matter."},"binary-search":{"how":["Keep a range [lo, hi] where the answer must be.","Look at the middle; if it is the target, done.","If the middle is too small, the answer is right of it (lo = mid + 1); else left (hi = mid − 1).","Stop when the range is empty: O(log n)."],"watch":["Pick one loop style (lo <= hi with mid ± 1, or lo < hi with hi = mid) and never mix them.","In languages with overflow, use lo + (hi − lo) / 2.","It only works when the data is sorted or the condition is monotonic."],"tip":"State the invariant out loud (\"the answer is always inside [lo, hi]\"): it prevents off-by-one bugs."},"lower-upper-bound":{"how":["Lower bound: the first index whose value is ≥ x.","Upper bound: the first index whose value is > x.","Use lo < hi; if a[mid] < x (or ≤ x for upper) set lo = mid + 1, else hi = mid.","First and last position of x = [lower bound, upper bound − 1]."],"watch":["If x is bigger than everything, the bound is n (past the end); check before indexing.","Count of x = upper bound − lower bound."],"tip":"In Python, bisect_left and bisect_right are exactly these two; mention them."},"modified-binary-search":{"how":["Rotated array: one half around mid is always sorted.","Check if the target lies inside the sorted half; if yes search there, else search the other half.","Minimum of a rotated array: if a[mid] > a[hi] the minimum is right of mid, else at mid or left.","Peak element: move toward the bigger neighbour; a peak must exist on that side."],"watch":["Duplicates (rotated array II) can hide which half is sorted; shrink hi by one when a[lo] == a[mid] == a[hi].","Compare with a[hi], not a[lo], when looking for the minimum."],"tip":"Draw the rotated array as two rising lines: it makes \"which half is sorted\" obvious to you and the interviewer."},"binary-search-answer":{"how":["Find the range the answer can be in (smallest to largest possible value).","Write feasible(x): can we do it with x? It must be monotonic (if x works, larger x works too).","Binary search for the smallest x where feasible(x) is true.","Total cost: O(log range × cost of feasible)."],"watch":["The search is over answers, not array indexes; the array may not even be sorted.","Get the bounds right: e.g. ship capacity is between max(weight) and sum(weights)."],"tip":"Phrases like \"minimum largest\", \"maximum minimum\" or \"at least k days\" are the giveaway for this pattern."},"sorted-matrix-search":{"how":["If every row continues where the previous ended, treat the matrix as one sorted array of length rows × cols.","Index i maps to row i // cols, column i % cols; binary search as usual.","If only rows and columns are sorted, start at the top-right corner.","Too big: move left. Too small: move down. O(rows + cols)."],"watch":["The staircase must start at top-right or bottom-left; from top-left both moves increase.","Do not binary search each row (O(rows log cols)) when the staircase is simpler."],"tip":"Ask which kind of sorted matrix it is: the two cases have different best answers."},"median-two-sorted":{"how":["Binary search how many elements i to take from the smaller array; take j = half − i from the other.","The split is right when left of A ≤ right of B and left of B ≤ right of A.","If A's left is too big, take fewer from A; otherwise take more.","Median is max of the lefts (odd total) or the average of max-left and min-right (even total)."],"watch":["Use −∞ / +∞ for empty sides at the edges.","Always search the shorter array or j can go negative."],"tip":"Explain the partition idea before coding; interviewers care that you see why it is O(log(min(m, n)))."},"binary-search-interview":{"how":["Ask: what is sorted, or what condition flips from false to true exactly once?","Decide if you search an index (array) or a value (answer space).","Write the invariant and the loop style you will use.","Test with 1 and 2 elements, and targets outside the range."],"watch":["Off-by-one errors are the main way binary search goes wrong; dry-run small cases.","Infinite loops happen when lo = mid with lo < hi; use mid = (lo + hi + 1) / 2 in that case."],"tip":"Most medium problems here are \"binary search on the answer\" in disguise."},"hashing":{"how":["A hash map stores key → value with O(1) average lookup; a set stores just keys.","Two Sum: for each number, check if target − number is already in the map; if not, store number → index.","Count frequencies with a map (or a 26-int array for lowercase letters).","Longest consecutive sequence: put all numbers in a set and only start counting at numbers whose (x − 1) is missing."],"watch":["Check the map before inserting the current element, or you may pair a number with itself.","Hash lookups are O(1) on average; mention the worst case if asked.","Mutable things (lists) cannot be keys in Python; use tuples."],"tip":"When the brute force is \"for each pair\", ask yourself what you would need to remember to do it in one pass: that is the map."},"prefix-sum":{"how":["Build pre where pre[i] = sum of the first i elements (pre[0] = 0).","Sum of a[l..r] = pre[r + 1] − pre[l], in O(1).","Subarray sum equals k: keep a map of how many times each prefix sum was seen; at each index add count[sum − k].","Start the map with {0: 1} so subarrays starting at index 0 count."],"watch":["Forgetting {0: 1} misses subarrays that start at the beginning.","With negative numbers a sliding window fails; prefix sums still work."],"tip":"Equal 0s and 1s, divisible sums and pivot index are all prefix sums with a small twist (replace 0 with −1, use sum mod k)."},"kadane":{"how":["Walk the array keeping cur = best sum of a subarray ending here.","At each element: cur = max(x, cur + x), i.e. extend the run or start fresh.","Track best = max(best, cur).","One pass, O(1) space."],"watch":["If all numbers are negative, start best at the first element, not 0.","Max product needs both the current max and current min (a negative flips them)."],"tip":"Circular max subarray = max(normal Kadane, total − minimum subarray), unless every number is negative."},"prefix-suffix":{"how":["Product except self = (product of everything left of i) × (product of everything right of i).","First pass left to right: out[i] = product of a[0..i−1].","Second pass right to left with a running product: multiply it into out[i].","O(n) time and O(1) extra space besides the output."],"watch":["Division fails when there is a zero; the prefix/suffix method needs no division.","Initialise the running products to 1, not 0."],"tip":"Trapping rain water and candy use the same left pass + right pass idea."},"difference-array":{"how":["To add v to every element in a[l..r], add v at diff[l] and subtract v at diff[r + 1].","Apply all updates this way, each in O(1).","Take a prefix sum of diff to get the final array.","Total O(n + number of updates)."],"watch":["Make diff one longer than the array so r + 1 never overflows.","It suits many updates then one read; for reads between updates use a Fenwick tree."],"tip":"Car pooling and flight bookings are this exact pattern: say \"difference array\" and the solution follows."},"cyclic-sort":{"how":["Use when values are in the range 1..n (or 0..n−1).","Each value v belongs at index v − 1.","At index i, while a[i] is not at its home and its home holds a different value, swap it home.","Then scan: any index i where a[i] != i + 1 reveals a missing or duplicate number."],"watch":["Advance i only when a[i] is home or a duplicate, or you will skip values.","Values outside 1..n (zero, negatives, too big) are simply left alone."],"tip":"First missing positive in O(n) time and O(1) space is cyclic sort plus one scan."},"index-marking":{"how":["When values are 1..n, use the array itself as a \"seen\" table.","For each value v, flip a[|v| − 1] to negative to mark v as seen.","If it is already negative, v is a duplicate.","Indexes still positive at the end are the missing numbers."],"watch":["Always use abs(value): earlier marks may have made it negative.","This changes the input; restore it or ask if that is allowed."],"tip":"Mention it as the O(1)-space alternative to a set, and ask the interviewer whether modifying the input is OK."},"boyer-moore":{"how":["Keep a candidate and a count.","If count is 0, take the current value as the candidate.","Same value: count + 1; different: count − 1.","The majority element (> n/2) survives; verify with a second pass if it may not exist."],"watch":["The candidate is only guaranteed if a true majority exists.","For elements appearing > n/3 times, keep two candidates and two counts."],"tip":"O(n) time and O(1) space beats the hash-map answer; that is why interviewers ask for it."},"arrays-interview":{"how":["Read the constraints and ask: sorted? negatives? duplicates? in place?","Brute force first (usually O(n²)), then ask what you would need to remember to do one pass.","Hash map for lookups, prefix sums for subarray sums, in-place marking for values 1..n.","Dry run on a small example including an edge case (empty, one element, all equal)."],"watch":["Don't jump to sorting if the problem needs original indexes.","Watch integer overflow when multiplying or summing in other languages."],"tip":"Two Sum, Product Except Self and Subarray Sum = K together cover most \"array\" first rounds."},"two-pointers":{"how":["Put one pointer at each end of a sorted array.","Compute something from the pair (sum, area, characters).","Move the pointer whose move can improve the answer (sum too small: move left up).","Each step rules out a whole row of pairs, so it is O(n)."],"watch":["The input must be sorted (or the problem must make one move always safe).","For Container With Most Water, always move the shorter wall."],"tip":"Explain why moving that pointer can never skip the best pair: that proof is what interviewers listen for."},"two-pointers-same-direction":{"how":["A read pointer scans every element.","A write pointer marks where the next kept element goes.","When the element should be kept, copy it to the write position and advance write.","Everything before write is the answer; O(n) time, O(1) space."],"watch":["Return the new length, not the array, when the problem asks for it.","For \"at most twice\", compare with a[write − 2], not the previous element."],"tip":"Remove duplicates, remove element and move zeroes are all the same 5-line loop."},"k-sum":{"how":["Sort the array.","Fix the first number with an outer loop; run two pointers on the rest for the remaining sum.","On a match, record it and skip equal neighbours on both sides.","3Sum is O(n²); 4Sum adds one more loop: O(n³)."],"watch":["Skip a fixed number equal to the previous one, or you will get duplicate triplets.","4Sum sums can overflow 32-bit ints in Java/C++."],"tip":"Mention the hash-set alternative and why sorting + two pointers handles duplicates more cleanly."},"merge-algorithm":{"how":["Put a pointer at the start of each sorted array.","Take the smaller front element and advance that pointer.","When one array runs out, copy the rest of the other.","O(n + m) time."],"watch":["To merge in place into the first array (it has spare room), fill from the back so you never overwrite unread values.","Use <= to keep equal elements in their original order."],"tip":"Squares of a sorted array is a merge from both ends: the biggest square is at one of the two ends."},"merge-without-extra-space":{"how":["Two sorted arrays must end up sorted across both, using no extra array.","Compare the largest of the first with the smallest of the second; swap while the first is bigger.","Then sort each array (or use the gap method for O(1) extra space).","The gap method compares elements gap apart and halves the gap each round."],"watch":["Swapping alone leaves each array unsorted; you still need the final sort or gap passes.","Count the gap over the combined length, ceil(len / 2) each time."],"tip":"Say the simple swap + sort version first, then offer the gap method if asked for no extra space."},"partition":{"how":["Pick a pivot (or a condition, like \"is even\").","Keep a boundary: everything before it satisfies the condition.","Scan; when an element satisfies it, swap it to the boundary and advance.","One pass, O(1) space; this is the step inside quick sort."],"watch":["Lomuto (one pointer) is simple but does extra swaps; Hoare (two pointers) does fewer.","Partition is not stable."],"tip":"Quickselect = partition + recurse into one side: k-th largest in O(n) average."},"sort-012":{"how":["Keep three regions with pointers low, mid and high.","a[mid] == 0: swap with low, advance both.","a[mid] == 1: just advance mid.","a[mid] == 2: swap with high and move high down (do not advance mid)."],"watch":["After swapping with high, check the new a[mid] again before moving on.","Loop while mid <= high, not < n."],"tip":"Also called Dutch National Flag; the same 3-way partition makes quick sort fast with many duplicates."},"trapping-rain-water":{"how":["Water above bar i = min(max height left of i, max height right of i) − height[i].","Simple version: precompute left-max and right-max arrays.","O(1) space: two pointers; move the side with the smaller max, since its water is already decided.","Add water as you move."],"watch":["Update the side's max before adding water, so water is never negative.","Bars at the two ends never hold water."],"tip":"Explain the prefix-max version first; then show the two-pointer version as the space optimisation."},"two-pointers-interview":{"how":["Ask: is the array sorted, or can I sort it without losing what I need?","Pairs/triplets with a target: opposite ends. In place: read/write pointers.","Two sorted inputs: merge pointers.","Prove why each move is safe."],"watch":["Sorting loses original indexes; keep (value, index) pairs if you need them.","Handle duplicates explicitly when the answer must be unique."],"tip":"If brute force checks all pairs and the data is sorted, two pointers usually brings it to O(n)."},"sliding-window-fixed":{"how":["Compute the answer for the first window of size k.","Slide by one: add the element entering on the right, remove the one leaving on the left.","Update the best answer after each slide.","O(n) instead of O(n·k)."],"watch":["The element leaving is at index i − k when the new one is at i.","Start recording answers only once the first full window is built."],"tip":"Fixed size is the warm-up; interviewers usually follow up with a variable-size version."},"sliding-window-variable":{"how":["Expand the right edge one step at a time and add that element to the window state.","While the window breaks the rule (repeat char, too many zeros), shrink from the left.","After shrinking, the window is valid: record its length.","Each element enters and leaves once: O(n)."],"watch":["Shrink with while, not if: one new element can require several removals.","Update the answer after shrinking, not before."],"tip":"Template: for right in range(n): add; while invalid: remove left; best = max(best, right − left + 1)."},"sliding-window-shortest":{"how":["Expand right until the window becomes valid.","While it is still valid, record its length and shrink from the left.","Continue expanding right.","Track the smallest valid length."],"watch":["Record inside the shrink loop (shortest) rather than after it (longest).","Return 0 or \"\" when no valid window ever exists."],"tip":"Minimum Window Substring: track how many required characters are still missing; valid when that hits 0."},"sliding-window-at-most-k":{"how":["Write atMost(k): a variable window where the count of something stays ≤ k.","For each right edge, every start from left to right works, so add right − left + 1.","Exactly k = atMost(k) − atMost(k − 1).","Two O(n) passes."],"watch":["This only works when shrinking keeps the window valid (counts of non-negative things).","With negative numbers, use prefix sums instead."],"tip":"When asked to count subarrays with exactly K of something and a window feels impossible, reach for this trick."},"anagram-window":{"how":["Count the letters of the pattern in a 26-int array.","Slide a window of the pattern's length over the text, keeping the same counts for the window.","Add the entering letter, remove the leaving one.","When the counts match, record the start index."],"watch":["Comparing two 26-int arrays is O(26) = O(1), so the scan stays O(n).","A matched-count variable avoids comparing arrays at every step."],"tip":"Permutation in String and Find All Anagrams are the same code; only the return value differs."},"monotonic-deque":{"how":["Keep indexes in a deque so their values are decreasing.","Before adding index i, pop from the back while the back's value ≤ a[i].","Pop from the front if it is outside the window (≤ i − k).","The front is always the window's maximum."],"watch":["Store indexes, not values, so you can tell when the front expired.","Use two deques for max − min within a limit."],"tip":"Say why it is O(n): every index is pushed and popped at most once."},"sliding-window-interview":{"how":["Contiguous subarray or substring? Think window.","Fixed size, longest valid, shortest valid or counting?","Decide the window state: a sum, a count map or a deque.","Write the template and fill in \"add\", \"invalid\" and \"remove\"."],"watch":["Windows need the validity to change monotonically; negatives break sum windows.","Off-by-one on window length: right − left + 1."],"tip":"Longest Substring Without Repeating Characters is the most asked one; be able to write it in two minutes."},"spiral-traversal":{"how":["Keep four boundaries: top, bottom, left, right.","Walk the top row left to right, then top += 1.","Right column top to bottom, right −= 1; bottom row right to left, bottom −= 1; left column bottom to top, left += 1.","Stop when the boundaries cross."],"watch":["After the top row and right column, check top <= bottom and left <= right again before the other two sides.","Non-square matrices are where most bugs show up; test 1×n and n×1."],"tip":"Spiral Matrix II (fill 1..n²) uses the exact same boundaries."},"rotate-matrix":{"how":["Rotate 90° clockwise in place: transpose (swap a[i][j] with a[j][i]), then reverse each row.","Counter-clockwise: transpose, then reverse each column (or reverse rows first).","Set Matrix Zeroes in O(1) space: use the first row and column as markers.","Handle the first row and column last, with two flags."],"watch":["Transpose only the upper triangle (j > i), or you swap everything back.","In Set Matrix Zeroes, don't zero cells while still reading markers."],"tip":"Draw a 3×3 example: transpose + reverse is much easier to explain than four-way cell rotation."},"ll-basics":{"how":["Each node holds a value and a pointer to the next node; the list is reached through head.","Traverse with cur = head; while cur: ...; cur = cur.next.","Insert at head in O(1): new.next = head; head = new.","Insert or delete in the middle: stop at the node before the position and relink.","Doubly linked lists also keep prev, so removing a known node is O(1)."],"watch":["Losing the rest of the list by overwriting next before saving it.","Forgetting the empty list and the single-node list.","Deleting the head needs special handling (or a dummy node)."],"tip":"Draw boxes and arrows before writing pointer code; interviewers expect it and it prevents most bugs."},"dummy-node":{"how":["Create dummy = Node(0) with dummy.next = head.","Work with a pointer that starts at dummy, so the head is treated like any other node.","Remove nodes with prev.next = prev.next.next.","Return dummy.next as the new head."],"watch":["Returning head instead of dummy.next breaks when the head itself was removed.","For Nth from the end, move a fast pointer n steps first, then move both until fast reaches the end."],"tip":"Any time the head might change, reach for a dummy node."},"reverse-linked-list":{"how":["Keep prev = None and cur = head.","Save nxt = cur.next, point cur.next = prev.","Move prev = cur, cur = nxt.","When cur is None, prev is the new head."],"watch":["Saving next before changing it is the whole trick.","Recursive reversal uses O(n) stack space.","For reversing between positions m and n, keep the node before m to reconnect."],"tip":"Be able to write the 4-line iterative version from memory; many list problems use it as a step."},"fast-slow-pointers":{"how":["Move slow one step and fast two steps.","When fast reaches the end, slow is at the middle.","If there is a cycle, fast eventually meets slow inside it.","To find where the cycle starts, move one pointer back to head and step both by one; they meet at the start."],"watch":["Check fast and fast.next before moving fast two steps.","For an even-length list, decide which middle you need and adjust the loop condition."],"tip":"Find the Duplicate Number and Happy Number are the same cycle idea on arrays and numbers."},"ll-merge-sort":{"how":["Merge two sorted lists with a dummy node: always attach the smaller head.","Attach whatever is left at the end.","Sort a list: find the middle (fast/slow), cut it, sort each half, merge.","Merge sort is the standard O(n log n) sort for linked lists."],"watch":["Cut the list (slow.next = None) before recursing, or it recurses forever.","Add Two Numbers: keep the carry and add a last node if carry remains."],"tip":"Merge k lists: pairwise merging (divide and conquer) or a heap, both O(N log k)."},"merge-two-sorted-lists":{"how":["Use a dummy node and a tail pointer.","Compare the two heads; attach the smaller one to tail and move that list forward.","When one list ends, attach the other.","Return dummy.next."],"watch":["No new nodes are needed; you are just relinking.","Handle either list being empty from the start."],"tip":"This is the building block for merge sort on lists and merging k lists."},"reverse-k-group":{"how":["Check that k nodes remain; if not, leave the tail as is.","Reverse those k nodes with the usual reverse loop.","Connect the node before the group to the new group head, and the old group head to the next group.","Move on to the next group."],"watch":["Keep a pointer to the node before each group; the dummy node is that pointer for the first group.","Rotate List: connect tail to head to form a ring, then cut at length − k % length."],"tip":"Swap Nodes in Pairs is just k = 2; solve it first to warm up."},"ll-combine":{"how":["Find the middle with fast and slow pointers.","Reverse the second half.","Palindrome: compare the first half with the reversed second half.","Reorder: weave nodes from the two halves alternately."],"watch":["Cut the list at the middle before weaving, or you create a cycle.","Restore the list after a palindrome check if the caller still needs it."],"tip":"Intersection of two lists: walk both, and when one ends switch it to the other list's head; they meet at the intersection."},"ll-random-pointer":{"how":["Simple: a map from each original node to its copy, then set next and random through the map.","O(1) space: insert each copy right after its original.","Set copy.random = original.random.next.","Split the interleaved list back into original and copy."],"watch":["Check random is not None before using random.next.","Restore the original list's next pointers when splitting."],"tip":"Mention the hash map version first, then the interleaving trick as the space optimisation."},"lru-cache":{"how":["A hash map from key to node gives O(1) lookup.","A doubly linked list keeps nodes in order of use: most recent near head, least recent near tail.","get: move the node to the front and return its value.","put: update and move to front; if new and full, remove the node before tail and its key from the map."],"watch":["Use sentinel head and tail nodes so you never check for null.","Store the key inside the node so eviction can delete it from the map."],"tip":"Say why both structures are needed: the map finds a node fast, the list removes and reorders it fast."},"ll-interview":{"how":["Draw the list and pointers before coding.","Pick the tool: dummy node, reverse, fast/slow, or a map.","Handle empty, one node and two nodes.","Dry run your pointer moves on 3 nodes."],"watch":["Losing the rest of the list is the most common bug: save next first.","Cycles created by forgetting to set a tail's next to None."],"tip":"Reverse List, Merge Two Lists, Cycle and LRU Cache are the four you must know by heart."},"stack-queue-basics":{"how":["Stack: last in, first out (push/pop at one end). Queue: first in, first out.","In Python use a list as a stack and collections.deque as a queue.","Queue from two stacks: push to in; when out is empty, move everything from in to out.","Each element moves at most twice, so each operation is O(1) amortised."],"watch":["list.pop(0) is O(n); never use it for a queue.","Move elements from in to out only when out is empty."],"tip":"Remove adjacent duplicates is a stack in disguise: compare with the top, pop on a match."},"stack-matching":{"how":["Push opening brackets; on a closing bracket, the top must be its match.","At the end the stack must be empty.","Reverse Polish notation: push numbers; on an operator pop two, compute, push the result.","Calculator without brackets: keep the last sign; push numbers, apply * and / to the top at once."],"watch":["Check the stack is not empty before popping.","In RPN, the second popped value is the left operand.","Python integer division rounds down; use int(a / b) to truncate toward zero."],"tip":"Decode String: push the current count and text on \"[\", pop and repeat on \"]\"."},"min-stack":{"how":["Push (value, current minimum) pairs.","The minimum is always the second item of the top pair.","Pop removes the pair, which restores the previous minimum.","All operations O(1)."],"watch":["A single min variable breaks when the minimum is popped.","Max Frequency Stack: keep a stack per frequency and the current max frequency."],"tip":"The same \"store extra state per element\" idea gives a max stack or a stack with sums."},"monotonic-stack":{"how":["Keep a stack of indexes whose values are decreasing.","When a bigger value arrives, pop: that bigger value is the next greater element of each popped index.","Push the current index.","Indexes left at the end have no next greater (−1)."],"watch":["Store indexes, not values, to know positions (Daily Temperatures needs the distance).","Circular arrays: loop twice over the indexes (i % n)."],"tip":"Next greater, next smaller, previous greater and previous smaller just change the comparison and the direction."},"largest-rectangle":{"how":["Keep a stack of indexes with increasing heights.","When a shorter bar comes, pop the taller ones: each popped bar's rectangle ends here.","Its left edge is the index under it on the stack (or −1).","Width = i − left − 1; area = height × width."],"watch":["Add a height-0 bar at the end so every bar gets popped.","Maximal rectangle in a 0/1 matrix: build heights row by row and run this on each row."],"tip":"Sum of Subarray Minimums uses the same left/right limits per element."},"stack-simulation":{"how":["Use a stack when the newest item interacts with the next one.","Asteroids: a left-mover collides with right-movers on top of the stack until one side is destroyed.","Simplify Path: split by \"/\", push folder names, pop on \"..\", ignore \".\" and empty parts.","Car Fleet: sort by position, compute arrival times, and count how often a slower time starts a new fleet."],"watch":["Only a right-mover followed by a left-mover collides; check signs before comparing.","Popping \"..\" at the root does nothing."],"tip":"Before coding, say exactly what is on the stack and what it means; the logic follows."},"stack-interview":{"how":["Matching or parsing? Push and match on close.","Next greater or smaller? Monotonic stack.","Newest interacts with next? Simulation stack.","Need minimum or max at all times? Store it with each element."],"watch":["Empty-stack pops are the most common crash; check before popping.","Mixing up indexes and values on the stack."],"tip":"Valid Parentheses, Min Stack, Daily Temperatures and Largest Rectangle cover most stack rounds."},"recursion-basics":{"how":["Write the base case first: the smallest input you can answer directly.","Assume the function works for a smaller input and use it.","Combine the smaller answer into this one.","Draw the recursion tree to see the calls and their cost."],"watch":["A missing or wrong base case means infinite recursion.","Each call uses stack space; very deep recursion can overflow.","Recomputing the same inputs (like Fibonacci) is exponential; memoise it."],"tip":"Pow(x, n) by halving (x^(n/2) squared) is the classic way to show you can make recursion fast."},"subsets":{"how":["For each element, choose to include it or skip it: 2ⁿ subsets.","Recurse with an index and a current path; add the path to the result at every node (or at the end).","Add the element, recurse, then remove it (undo).","With duplicates: sort, and skip an element equal to the previous one at the same depth."],"watch":["Append a copy of the path (path[:]), not the path itself.","Skip duplicates only when i > start, not always."],"tip":"Know both versions: \"pick or skip\" recursion and the \"loop from start\" version; interviewers like seeing both."},"combinations":{"how":["Choose elements in increasing index order so each set appears once.","Recurse with start = i + 1 (each item once) or start = i (reuse allowed).","Stop when the target is reached or the path is full; prune when the sum is too big.","With duplicates: sort and skip equal neighbours at the same depth."],"watch":["Starting each loop at 0 creates the same set in different orders.","Sort first so you can break early when a candidate is too big."],"tip":"Combination Sum I, II and III differ only in reuse, duplicates and a fixed size; show you see that."},"permutations":{"how":["Build the permutation one position at a time.","Try every element not used yet; mark it used, recurse, unmark.","Add the path when it has n elements.","n! permutations, so the time is O(n · n!)."],"watch":["With duplicates: sort, and skip an element equal to the previous one when the previous one is not used.","Copy the path when adding it to the answer."],"tip":"Next Permutation is not backtracking: find the first drop from the right, swap with the next larger, reverse the tail."},"backtracking":{"how":["Choose: place something (a queen, a letter, a digit).","Check it is valid with fast lookups (sets for columns and diagonals).","Recurse to the next position; if it fails, undo the choice and try the next one.","Prune early: stop a path as soon as it cannot lead to an answer."],"watch":["Undo every change you made before trying the next option.","Word Search: mark the cell as visited while on the path, and unmark it after."],"tip":"N-Queens: row index is the depth, and diagonals are r − c and r + c; say this before coding."},"backtracking-strings":{"how":["At each position, try every valid next piece of the string.","Generate Parentheses: add \"(\" while some remain; add \")\" only if it closes an open one.","Palindrome Partitioning: cut off a palindromic prefix and partition the rest.","Restore IP Addresses: take 1–3 digits per part, reject leading zeros and values over 255."],"watch":["Build strings with a list and join, or pass new strings down; don't mutate shared strings by accident.","Prune invalid pieces before recursing, not after."],"tip":"Count the answers (Catalan numbers for parentheses) to show you understand the complexity."},"backtracking-interview":{"how":["What are the choices at each step?","When is a path complete, and when can it be cut off?","What do you add, and what do you undo after the recursive call?","How many answers can there be? That is your complexity."],"watch":["Appending a reference to the path instead of a copy.","Duplicate answers from not sorting and skipping equal choices."],"tip":"Say \"choose, explore, un-choose\" out loud; it structures the whole answer."},"tree-basics":{"how":["A binary tree node has a value and up to two children.","Height is the longest path down; depth is the distance from the root.","Most answers: solve for the left and right subtrees, then combine at the node.","LeetCode gives trees as a level-order list with nulls; build it with a queue."],"watch":["Handle the empty tree (root is None) first.","Height of a single node: be consistent about 0 or 1."],"tip":"Before coding, say what your recursive function returns for one node; that sentence is the whole solution."},"tree-traversals":{"how":["Preorder: node, left, right. Inorder: left, node, right. Postorder: left, right, node.","Recursive versions are three lines each.","Iterative inorder: push lefts onto a stack, pop, visit, then go right.","Inorder of a BST is sorted; postorder is natural when a node needs its children's answers."],"watch":["Iterative postorder is tricky; one trick is a reversed \"node, right, left\" preorder.","Recursion depth equals tree height; a skewed tree can be O(n) deep."],"tip":"Pick the order by what you need first: the node (pre), sorted order (in), or the children (post)."},"level-order":{"how":["Put the root in a queue.","While the queue is not empty, read its size: that is one level.","Pop that many nodes, record them, and push their children.","Each level is now a group you can reverse, average or take the last of."],"watch":["Read the level size before the inner loop; the queue grows while you pop.","Minimum depth: the first leaf you meet in BFS is the answer."],"tip":"Right side view, zigzag and averages are all level order with one change per level."},"tree-dfs-values":{"how":["Write a DFS that returns one value up (like height).","At each node, combine the children's returns.","Track the global answer separately (like the diameter through this node).","Return what the parent needs, which may differ from the answer."],"watch":["Max path sum: ignore negative child sums (use max(0, child)).","Balanced check: return −1 early to signal \"not balanced\" and skip extra work."],"tip":"Say clearly: \"my function returns X; the answer at this node is Y\". Mixing them is the usual bug."},"tree-paths":{"how":["Pass the remaining sum (or the path) down as a parameter.","At a leaf, check if the remaining sum is zero.","For listing paths, add the node before recursing and remove it after (backtracking).","For any downward path (Path Sum III), keep prefix sums in a map, like subarray sum = k."],"watch":["A leaf is a node with no children, not a missing child.","Remove the prefix sum from the map when returning, so it does not leak into other branches."],"tip":"Path Sum III in O(n) with prefix sums is the follow-up that separates candidates."},"tree-views":{"how":["Give each node a column: left child col − 1, right child col + 1.","Walk level by level (BFS) carrying the column.","Top view: the first node seen in each column. Bottom view: the last.","Vertical order: all nodes per column, sorted by row then value."],"watch":["DFS gives the wrong top view because it may reach a deeper node first; use BFS.","Width of a level: number nodes like a heap (2i and 2i + 1) and subtract the first index."],"tip":"Right side view is just the last node of each level; start there before the harder views."},"tree-construct":{"how":["Preorder's first value is the root.","Find it in inorder: values to its left form the left subtree, to its right the right subtree.","Use a map from value to inorder index for O(1) lookups.","Recurse on the left part first, then the right, moving through preorder."],"watch":["With postorder, the root is the last value and you build the right subtree first.","This only works when values are unique."],"tip":"Sorted array to balanced BST: pick the middle as root and recurse on each half."},"bst-operations":{"how":["Every value in the left subtree is smaller and every value in the right is bigger.","Search and insert walk one path down: O(h).","Delete a node with no or one child by replacing it with that child.","With two children, copy the inorder successor (smallest in the right subtree) in, then delete the successor."],"watch":["h is log n only if the tree is balanced; a sorted insert order makes it a list.","Return the (possibly new) subtree root from insert and delete."],"tip":"Mention that real systems use self-balancing trees (red-black, AVL) to keep h = log n."},"validate-bst":{"how":["Pass down an allowed range (low, high) for each node.","The node must be strictly inside it.","Left child gets (low, node.val); right child gets (node.val, high).","Alternatively, an inorder traversal must be strictly increasing."],"watch":["Checking only parent and child misses deeper violations.","Use None or ±∞ for open bounds so extreme values work."],"tip":"Kth smallest: inorder traversal and stop at the k-th node."},"lca":{"how":["In a BST: if both values are smaller, go left; both bigger, go right; otherwise this node is the LCA.","In a binary tree: return the node if it is p or q.","Recurse left and right; if both return something, this node is the LCA.","Otherwise pass up whichever side found something."],"watch":["The binary-tree version assumes both nodes exist; ask if that is guaranteed.","Don't use the BST shortcut on a plain binary tree."],"tip":"Distance between two nodes = depth(p) + depth(q) − 2 × depth(LCA)."},"serialize-tree":{"how":["Preorder with a marker for nulls: \"1,2,#,#,3,4,#,#,5,#,#\".","Deserialize by reading values in the same order with an iterator.","Null marker: return None. Otherwise create the node and build left then right.","A BST can skip null markers: rebuild using value bounds."],"watch":["Without null markers, preorder alone cannot rebuild a general tree.","Use a separator so multi-digit and negative values parse correctly."],"tip":"Find Duplicate Subtrees: serialize each subtree and count the strings in a map."},"tree-parent-map":{"how":["DFS once and store each node's parent in a map.","Now each node has up to three neighbours: left, right and parent.","BFS from the start node with a visited set.","The BFS level is the distance; the last level is the time to burn the whole tree."],"watch":["Without a visited set, you will walk back to the parent forever.","Find the start node by value first if you are given a value."],"tip":"Turning a tree into a graph is the trick; say it out loud and the rest is plain BFS."},"tree-interview":{"how":["Decide: DFS that returns a value, DFS that passes a value down, or BFS by level?","Write what the function returns for one node.","Handle the empty tree.","Test on a skewed tree and a single node."],"watch":["Mixing the returned value with the global answer.","Forgetting that recursion depth = height."],"tip":"Max Depth, Invert, Level Order, Validate BST and LCA cover most tree rounds."},"heap-operations":{"how":["A heap gives the smallest (min-heap) or largest (max-heap) element in O(1).","push and pop are O(log n); building from a list is O(n).","In Python, heapq is a min-heap; push negatives for a max-heap.","Push tuples (priority, item) to order by a priority."],"watch":["heapq has no decrease-key; push a new entry and skip stale ones when popped.","Ties in tuples compare the next item; add a counter if items are not comparable."],"tip":"Reach for a heap when you repeatedly need the smallest or largest of a changing set."},"heap-internals":{"how":["Store the tree in an array: children of i are 2i + 1 and 2i + 2, parent is (i − 1) / 2.","Push: add at the end and sift up while smaller than the parent.","Pop: move the last element to the root and sift down to the smaller child.","Build: sift down every non-leaf from the last one back to the root: O(n)."],"watch":["Sift down must compare with both children and swap with the smaller one.","Building by pushing one at a time is O(n log n); bottom-up is O(n)."],"tip":"Explaining why bottom-up build is O(n) (most nodes are near the bottom and move little) is a strong signal."},"top-k":{"how":["K largest: keep a min-heap of size k.","Push each element; if the heap grows past k, pop the smallest.","The heap ends up holding the k largest; its root is the k-th largest.","O(n log k) time, O(k) space."],"watch":["For k smallest, use a max-heap of size k.","Top K frequent: count first, then heap over (count, value) pairs."],"tip":"Mention alternatives: quickselect (O(n) average) and bucket sort by frequency (O(n))."},"k-way-merge":{"how":["Push the first element of each sorted list into a min-heap with its list index.","Pop the smallest, add it to the output, and push the next element from the same list.","Repeat until the heap is empty.","O(N log k) for N total elements across k lists."],"watch":["Push (value, list index, element index) so ties don't compare nodes.","Kth smallest in a sorted matrix: rows are the k lists."],"tip":"Smallest Range Covering K Lists: the heap gives the min, track the max of the current heads."},"two-heaps":{"how":["Max-heap holds the smaller half; min-heap holds the larger half.","Insert into one, then move the top across to keep every small ≤ every large.","Rebalance so sizes differ by at most one.","Median: top of the bigger heap, or the average of both tops."],"watch":["Python has no max-heap; store negatives in the small half.","Sliding window median needs removal: use lazy deletion with a \"to delete\" count map."],"tip":"IPO uses two heaps differently: projects you can afford vs projects not yet affordable."},"heap-scheduling":{"how":["Sort tasks or meetings by start time.","Keep a min-heap of when each busy resource becomes free.","For each task, free up resources whose end time has passed, then assign one.","The heap size is how many resources are in use."],"watch":["Task Scheduler has a counting formula: (maxCount − 1) × (n + 1) + number of tasks with maxCount.","Break ties (same free time) by the rule the problem gives, like the lowest room number."],"tip":"Meeting Rooms II (minimum rooms) is the simplest version: the answer is the largest heap size."},"heap-greedy":{"how":["Keep the best choices so far in a heap.","When a new option arrives or you run out of budget, swap out the worst kept choice.","Furthest Building: ladders go to the biggest climbs; pay bricks for the smallest one in the heap.","Hire K Workers: sort by one key, keep the best k of the other key in a heap."],"watch":["Decide whether you need a min-heap or max-heap of what you might give up.","Reorganize String: never place the same letter twice in a row; hold the last one out for one turn."],"tip":"Explain the exchange argument: \"if a better use of this ladder appears, I can always swap it\"."},"heap-interview":{"how":["Do you need the min or max of a changing set? Heap.","K largest or smallest? Heap of size k.","Merging sorted streams? K-way merge.","Running median? Two heaps."],"watch":["Sorting the whole input when only k items are needed.","Wrong heap direction for a size-k heap."],"tip":"Kth Largest, Top K Frequent, Merge K Lists and Find Median cover most heap rounds."},"graph-basics":{"how":["A graph is nodes plus edges; edges can be directed or undirected, weighted or not.","Adjacency list (node → neighbours) is the default: O(V + E) space.","Adjacency matrix: O(1) edge check but O(V²) space; good for dense or small graphs.","Build it from an edge list; for undirected graphs add both directions."],"watch":["Create every node, including ones with no edges, or loops over nodes will miss them.","Grids, word lists and states are graphs even when no edges are given."],"tip":"Before any graph code, say how you will store the graph and why."},"dfs":{"how":["Start at a node, mark it visited, then visit each unvisited neighbour recursively.","Iterative version: a stack instead of recursion.","To cover a disconnected graph, start a DFS from every unvisited node; each start is a new component.","O(V + E) time."],"watch":["Mark nodes visited when you first reach them, or cycles loop forever.","Deep graphs can overflow the recursion stack; switch to a stack."],"tip":"Number of Provinces = number of times you had to start a new DFS."},"bfs":{"how":["Push the start node into a queue and mark it visited.","Pop a node, push its unvisited neighbours, marking them visited when pushed.","Process level by level to know the distance.","In an unweighted graph, the first time you reach a node is by a shortest path."],"watch":["Marking visited when popped (not pushed) adds duplicates to the queue.","Keep a parent map if you need to rebuild the path."],"tip":"Word Ladder: words are nodes and one-letter changes are edges; BFS gives the fewest steps."},"flood-fill":{"how":["Treat each cell as a node; neighbours are the 4 (or 8) adjacent cells.","From each unvisited land cell, DFS or BFS marks its whole island.","Count islands = number of new searches; area = cells visited in one search.","Boundary DFS: start from edge cells to mark what is connected to the border."],"watch":["Check bounds before reading a cell.","Marking cells in place changes the input; ask if that is allowed."],"tip":"Surrounded Regions and Pacific Atlantic flip the question: search from the border, not from each cell."},"grid-bfs":{"how":["Put every source cell in the queue at time 0.","BFS level by level; each level is one minute or one step.","Write each cell's distance when you first reach it.","The last level reached is the total time."],"watch":["Count fresh oranges first; if some are never reached, return −1.","Use the matrix itself or a dist matrix to avoid revisiting."],"tip":"Starting from all sources at once is the trick; running BFS from each source separately is much slower."},"cycle-detection":{"how":["Undirected: DFS remembering the parent; reaching a visited node that is not the parent means a cycle.","Directed: three states: unvisited, on the current path, done.","Reaching a node that is on the current path is a back edge: a cycle.","Alternatively, Kahn's topological sort fails to output all nodes when there is a cycle."],"watch":["Parent tracking does not work for directed graphs.","Mark a node \"done\" only after all its neighbours are finished."],"tip":"Course Schedule is cycle detection in a directed graph: say that and the solution follows."},"bipartite":{"how":["Try to colour the graph with two colours so every edge joins different colours.","BFS or DFS from each uncoloured node, giving neighbours the opposite colour.","If a neighbour already has the same colour, it is not bipartite.","A graph is bipartite exactly when it has no odd-length cycle."],"watch":["Start a new colouring for each component.","Possible Bipartition gives dislikes as an edge list; build the graph first."],"tip":"Any \"split into two groups with no conflicts\" problem is a bipartite check."},"topological-sort":{"how":["Only for directed acyclic graphs: order nodes so every edge points forward.","Kahn's algorithm: count in-degrees, queue all nodes with in-degree 0.","Pop a node, add it to the order, decrease its neighbours' in-degrees, queue new zeros.","If fewer than V nodes come out, there is a cycle. DFS version: add a node after its children, then reverse."],"watch":["Edge direction: \"a depends on b\" means b → a.","Shortest path in a DAG: relax edges in topological order, works even with negative weights."],"tip":"Course Schedule II and Alien Dictionary are topological sort; Alien Dictionary also needs you to build the edges from word pairs."},"union-find":{"how":["Each element starts as its own set (parent of itself).","find(x) follows parents to the root; path compression points nodes straight at the root.","union(a, b) links the two roots; union by rank or size keeps trees flat.","Both operations are nearly O(1)."],"watch":["If union returns false, a and b were already connected (that edge makes a cycle).","Count components by starting at n and subtracting one per successful union."],"tip":"Choose DSU over DFS when edges arrive one by one or you need many \"are these connected?\" checks."},"dijkstra":{"how":["Distances start at infinity, source at 0; push (0, source) into a min-heap.","Pop the smallest distance; skip it if it is stale (bigger than the stored distance).","Relax each edge: if dist[u] + w < dist[v], update and push.","O((V + E) log V)."],"watch":["Only for non-negative weights.","Skipping stale heap entries is what keeps it fast."],"tip":"Network Delay Time is plain Dijkstra; Path With Minimum Effort changes the sum to a max along the path."},"zero-one-bfs":{"how":["Extra constraints (stops left, max on path) go into the heap state: (cost, node, stops).","Visited must include the extra state, or you prune valid paths.","When edge weights are only 0 or 1, use a deque instead of a heap.","Push 0-weight neighbours to the front and 1-weight ones to the back: O(V + E)."],"watch":["Cheapest Flights within K stops: plain Dijkstra by cost can cut off a cheaper path with fewer stops; track stops.","Allow re-pushing a node if it is reached with fewer stops."],"tip":"Grid problems with \"free move or cost 1 to change\" are 0-1 BFS: say it and skip the heap."},"bellman-ford":{"how":["Set distances to infinity, the source to 0.","Repeat V − 1 times: relax every edge.","One more pass that still improves a distance means a negative cycle.","O(V · E)."],"watch":["For \"at most K stops\", relax K + 1 times using a copy of the previous round's distances.","It is slow on big graphs; use Dijkstra when weights are non-negative."],"tip":"Mention it whenever negative weights or a limit on the number of edges appear."},"floyd-warshall":{"how":["dist[i][j] starts as the edge weight (0 on the diagonal, ∞ if no edge).","For each middle node k, for each i, j: dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]).","After all k, dist has every pair's shortest path.","O(V³), fine for a few hundred nodes."],"watch":["The k loop must be the outermost.","A negative value on the diagonal means a negative cycle."],"tip":"City With the Smallest Number of Neighbours and reachability queries are the usual uses."},"kruskal":{"how":["Sort all edges by weight.","Take each edge in order; add it if its ends are in different sets (union-find).","Skip edges that would form a cycle.","Stop after V − 1 edges."],"watch":["Union-find with path compression is what keeps it O(E log E).","If fewer than V − 1 edges get added, the graph is disconnected."],"tip":"Pick Kruskal when you already have an edge list; Prim when you have adjacency lists or a dense graph."},"prim":{"how":["Start from any node; push its edges into a min-heap.","Pop the cheapest edge to a node not yet in the tree; add the node.","Push that node's edges.","Repeat until every node is in the tree."],"watch":["Skip popped edges that lead to nodes already in the tree.","Min Cost to Connect All Points: the graph is complete, so an O(V²) array version beats a heap."],"tip":"Prim and Kruskal give the same total cost; explain when you would choose each."},"bidirectional-bfs":{"how":["When the graph is not given, nodes are states you build (a lock code, a word, a board).","Generate neighbours from a state on the fly.","Bidirectional BFS: search from the start and the target together.","Always expand the smaller frontier; stop when they meet."],"watch":["Represent states as hashable values (strings or tuples) for the visited set.","Dead ends must be blocked before searching."],"tip":"Bidirectional BFS cuts the search from b^d to about 2·b^(d/2) states; say this when the branching is large."},"graph-dp":{"how":["Bitmask BFS: the state is (node, set of visited nodes as bits).","All nodes visited when the mask equals (1 << n) − 1.","DP on a DAG: memoised DFS computes each node once (longest path, count of paths).","A grid where moves only go uphill is a DAG."],"watch":["Bitmask states are n · 2ⁿ, so n must be small (≤ 12–15).","Evaluate Division is a weighted DFS: multiply ratios along the path."],"tip":"Longest Increasing Path in a Matrix: memoised DFS, no visited set needed because there are no cycles."},"bridges":{"how":["DFS giving each node a discovery time disc and a low value.","low = the earliest discovery time reachable from the subtree using one back edge.","Edge u–v is a bridge if low[v] > disc[u].","u is an articulation point if low[v] ≥ disc[u] for some child (the root needs two or more children)."],"watch":["Skip the edge back to the parent when updating low.","Use iterative DFS for very large graphs."],"tip":"Critical Connections in a Network is exactly bridges; this is an SDE3-level topic."},"scc":{"how":["Groups where every node can reach every other node.","Kosaraju: DFS once to record finish order.","Reverse every edge.","DFS again in reverse finish order; each tree found is one group."],"watch":["The second pass must use the reversed graph.","Tarjan's algorithm does it in one pass with low-link values."],"tip":"Condensing each group into one node turns any directed graph into a DAG: useful for dependency problems."},"eulerian-path":{"how":["A path that uses every edge exactly once.","Directed graph: every node has in = out, except at most one start (out = in + 1) and one end.","Hierholzer: walk edges until stuck, then add the node to the answer while backtracking.","Reverse the answer at the end."],"watch":["Reconstruct Itinerary wants the smallest order: keep each node's edges sorted (or in a heap).","Start from the correct start node when one exists."],"tip":"Rare in interviews below SDE3; Reconstruct Itinerary is the one to know."},"graph-pick-algorithm":{"how":["Find the hidden graph: grid, words, states, dependencies, or friends.","Ask: directed? weighted? negative weights? edges arriving over time? all pairs?","Unweighted shortest path: BFS. Weights 0/1: 0-1 BFS. Non-negative: Dijkstra. Negative: Bellman-Ford. All pairs: Floyd-Warshall.","Dependencies: topological sort. Connectivity: DFS or union-find. Cheapest way to connect all: MST."],"watch":["Using DFS for shortest paths in an unweighted graph gives wrong answers; use BFS.","Using Dijkstra with negative edges."],"tip":"Say the questions and the chosen algorithm out loud before coding; it shows structured thinking."},"graph-top-problems":{"how":["Number of Islands: DFS/BFS on a grid.","Course Schedule: topological sort / cycle detection.","Rotting Oranges: multi-source BFS.","Network Delay Time: Dijkstra. Accounts Merge: union-find."],"watch":["Don't forget disconnected parts of the graph.","Mark visited at the right moment."],"tip":"Name the pattern in the first minute; then the code is a template."},"graph-mock-interview":{"how":["Clarify: input size, directed or not, weights, can it be disconnected?","State the brute force, then the graph model and algorithm.","Code the template, then the problem-specific part.","Test on a tiny graph, a disconnected graph and a cycle."],"watch":["Running out of time on building the graph; practise turning inputs into adjacency lists quickly.","Not stating complexity in V and E."],"tip":"Interviewers follow up with \"what if the graph doesn't fit in memory?\" or \"what if edges change?\"; have a sentence ready."},"greedy-basics":{"how":["Greedy takes the best-looking choice now and never undoes it.","It is right only if you can argue that swapping an optimal answer's choice for yours never makes it worse (exchange argument).","Test the idea on small cases, including tricky ones, before coding.","If a counter-example exists, switch to DP."],"watch":["Coins {1, 3, 4} for 6: greedy gives 4 + 1 + 1 but 3 + 3 is better.","Greedy usually needs a sort first; the sort key is the real decision."],"tip":"When you propose greedy, give the one-line reason it is safe; that is what interviewers check."},"greedy-choice":{"how":["Jump Game: track the furthest index reachable; fail if you pass it.","Jump Game II: BFS by levels, each level is one jump.","Gas Station: if total gas ≥ total cost, a start exists; reset the start whenever the tank goes negative.","Partition Labels: record each letter's last index; cut when the current index reaches the furthest last index."],"watch":["Jump Game II counts jumps only when you reach the end of the current level.","Gas Station needs the total check, or the reset start may be wrong."],"tip":"These are all one pass with one or two variables; write them cleanly and explain the invariant."},"greedy-sorting":{"how":["Sort so the natural choice comes first.","Assign Cookies: smallest cookie that satisfies the least greedy child.","Two City Scheduling: sort by (cost A − cost B); first half to A.","Candy: one pass left to right, one right to left, take the max."],"watch":["The sort key is the whole solution; explain why it is the right key.","Hand of Straights: sort and greedily start runs from the smallest card."],"tip":"If you can't justify the sort key, try a small counter-example before committing."},"interval-scheduling":{"how":["Sort intervals by end time.","Take an interval if it starts after the last taken one ends.","This keeps the most non-overlapping intervals.","Removals needed = total − kept."],"watch":["Sorting by start time gives wrong answers; end time leaves the most room.","Decide whether touching intervals ([1,2] and [2,3]) overlap; problems differ."],"tip":"Minimum arrows to burst balloons is the same: count how many groups of overlapping intervals you need."},"merge-intervals":{"how":["Sort by start.","If the next interval starts before the current one ends, extend the end.","Otherwise close the current interval and start a new one.","Insert Interval: add the ones before, merge the overlapping ones, add the ones after (O(n), no sort)."],"watch":["Extend with max(end, next end); the next interval may be fully inside.","Interval intersections: two pointers, advance the one that ends first."],"tip":"Meeting rooms needed is a different question: use a heap of end times or a sweep line."},"sweep-line":{"how":["Turn each interval into two events: +1 at start, −1 at end.","Sort events by time (ends before starts at the same time, if touching does not overlap).","Sweep, keeping a running count.","The maximum count is the peak overlap."],"watch":["Tie order at equal times changes the answer; follow the problem's definition.","With small time ranges, a difference array avoids sorting."],"tip":"Skyline adds a heap of active heights to the sweep; know the idea even if you don't code it."},"greedy-stack":{"how":["Build the answer left to right in a stack.","Pop an earlier choice when a better one arrives and you can still afford to drop it.","Remove K Digits: pop bigger digits while k > 0 to make the number smallest.","Remove Duplicate Letters: pop a bigger letter if it appears again later."],"watch":["Strip leading zeros, and return \"0\" if nothing is left.","If k is still > 0 at the end, drop digits from the end."],"tip":"This is a monotonic stack with a budget; say that link to show you see the pattern."},"greedy-interview":{"how":["Can a local best choice be undone later? If not, greedy may work.","Find the sort key or the running quantity (furthest reach, tank, last index).","Check a counter-example before coding.","Otherwise, DP."],"watch":["Confidently coding a greedy that fails on a small case.","Forgetting to sort."],"tip":"Jump Game, Merge Intervals, Non-overlapping Intervals and Gas Station are the usual picks."},"memoization":{"how":["Write the plain recursion: state, choices, base case.","Notice the same arguments are computed again and again.","Cache each result (lru_cache or a dict keyed by the state).","Time = number of states × work per state."],"watch":["The cache key must include every argument that changes the answer.","Deep recursion can hit the stack limit; switch to a table if so."],"tip":"Writing recursion first, then adding the cache, is a perfectly good interview path; say that is your plan."},"tabulation":{"how":["Make a table dp indexed by the state.","Fill the base cases.","Fill the rest in an order where each cell's dependencies are already filled.","Read the answer from the final cell."],"watch":["Getting the fill order wrong reads cells that are not ready yet.","If each step uses only the last one or two rows, keep just those (space optimisation)."],"tip":"House Robber in O(1) space (two variables) is the classic \"now optimise space\" follow-up."},"dp-1d":{"how":["dp[i] depends on a few earlier values (dp[i − 1], dp[i − 2]).","Write the transition in words first: \"rob this house or skip it\".","House Robber II: houses in a circle, so solve without the first house and without the last, take the max.","Decode Ways: one-digit and two-digit decodes add up."],"watch":["Decode Ways: \"0\" alone cannot be decoded; \"10\" and \"20\" can.","Delete and Earn turns into House Robber over values, not indexes."],"tip":"Most 1D problems reduce to Climbing Stairs or House Robber; say which one it is."},"grid-dp":{"how":["dp[r][c] = best way to reach (r, c).","It comes from the cell above and the cell to the left.","Fill row by row; the first row and column are base cases.","One row of memory is enough."],"watch":["Obstacles set dp to 0 for that cell, including on the first row and column.","Maximal Square: dp = 1 + min(top, left, top-left)."],"tip":"Triangle is easiest bottom-up: each cell takes the smaller of the two below it."},"knapsack-01":{"how":["Each item: take it or skip it.","dp[i][w] = best value using the first i items with capacity w.","dp[i][w] = max(dp[i − 1][w], value + dp[i − 1][w − weight]).","With one array, loop capacity downwards so each item is used once."],"watch":["Looping capacity upwards in the 1D version reuses items (that is unbounded knapsack).","Partition Equal Subset Sum: target is half the total; odd total means impossible."],"tip":"Target Sum turns into subset sum: (total + target) / 2 must be reachable."},"unbounded-knapsack":{"how":["Items can be reused.","Loop capacity upwards so dp[w − weight] may already include this item.","Min coins: dp[a] = min(dp[a], dp[a − coin] + 1).","Number of ways: dp[a] += dp[a − coin]."],"watch":["Combinations (Coin Change II): loop coins outside, amounts inside.","Permutations (Combination Sum IV): loop amounts outside, coins inside."],"tip":"That loop-order difference is a favourite interview question; explain it with a 2-coin example."},"lcs":{"how":["dp[i][j] = answer for the first i characters of A and the first j of B.","If the characters match, extend dp[i − 1][j − 1].","Otherwise take the best of dropping one character from either string.","Edit distance: 1 + min(insert, delete, replace) when they differ."],"watch":["Row 0 and column 0 are the empty-string base cases; set them first.","Distinct Subsequences counts ways, so it adds instead of taking a max."],"tip":"Draw the 2D table for \"abc\" vs \"ac\"; it makes the transitions easy to explain."},"palindrome-dp":{"how":["dp[i][j] = answer for the substring from i to j.","If s[i] == s[j], use dp[i + 1][j − 1] + 2; otherwise max of dropping either end.","Fill by increasing length so smaller ranges are ready.","Longest palindromic subsequence = LCS of s and reversed s."],"watch":["Loop i from the end so dp[i + 1] is filled before dp[i].","Minimum insertions to make a palindrome = n − longest palindromic subsequence."],"tip":"For palindromic substrings (contiguous), expand around centers is simpler than DP."},"lis":{"how":["O(n²): dp[i] = 1 + max dp[j] for j < i with a[j] < a[i].","O(n log n): keep tails, where tails[k] is the smallest ending of an increasing run of length k + 1.","For each x, binary search its position in tails and replace (or append).","The length of tails is the answer."],"watch":["tails is not the actual sequence; rebuild with parent pointers if you need it.","Russian Doll: sort by width ascending, height descending, then LIS on heights."],"tip":"Explain the O(n²) version first, then offer O(n log n); interviewers often ask for both."},"partition-dp":{"how":["dp[i] = can the first i characters (or elements) be split well?","Try every last piece s[j..i]; use dp[j] if the piece is valid.","Word Break: valid piece = in the dictionary.","Palindrome Partitioning II: minimum cuts, with a precomputed palindrome table."],"watch":["Put the dictionary in a set for O(1) lookups.","Limit the piece length to the longest word to save time."],"tip":"Partition Array for Maximum Sum: the last piece is at most k long; try each length."},"state-machine-dp":{"how":["Name the states you can be in each day: holding a stock, not holding, cooling down.","Write how each state can be reached from yesterday's states.","Keep one variable per state and update them daily.","With k transactions, add k as part of the state."],"watch":["Update with yesterday's values; save them before overwriting.","The fee is paid once per transaction (on buy or on sell, not both)."],"tip":"One template solves all six stock problems; showing that is a strong signal."},"interval-dp":{"how":["dp[i][j] = best answer for the range i..j.","Try every split point k inside the range.","Fill by range length, shortest first.","Usually O(n³)."],"watch":["Burst Balloons: choose the LAST balloon to burst in the range, not the first.","Pad the array with 1s at both ends."],"tip":"Matrix chain multiplication is the textbook version; Burst Balloons is the interview version."},"tree-dp":{"how":["DFS returns a small tuple from each subtree, like (best if taken, best if skipped).","Combine the children's tuples at the parent.","House Robber III: take = node + children skipped; skip = best of each child.","The answer is at the root."],"watch":["Returning only one number loses the information the parent needs.","Binary Tree Cameras uses three states: covered, has camera, not covered."],"tip":"Say exactly what the tuple means before coding; that is most of the solution."},"bitmask-dp":{"how":["Represent a subset of n items as an n-bit number.","dp[mask] = best answer using exactly the items in mask.","Transition by adding one more item not in mask.","O(2ⁿ · n), only for n up to about 20."],"watch":["Check membership with mask & (1 << i).","Partition to K Equal Subsets: fill buckets one at a time, tracking the current bucket sum."],"tip":"If n ≤ 20 and you need to choose subsets, think bitmask DP."},"dp-spot":{"how":["\"Number of ways\", \"minimum/maximum\", or \"is it possible\" plus choices that affect later choices.","Greedy fails on a small counter-example.","Write the state in words: \"dp[i] is the best answer for the first i items\".","Then the transition, base case and answer cell."],"watch":["Jumping to code before naming the state.","States that miss information (like \"last item taken\") give wrong answers."],"tip":"In the interview, go recursion → memo → table; each step is a working solution you can stop at."},"dp-interview":{"how":["Name the state, the transition and the base case for each problem.","Start with memoised recursion; convert to a table if asked.","Give the complexity as states × work per state.","Optimise space if only the previous row is used."],"watch":["Off-by-one between \"first i items\" and \"index i\".","Forgetting impossible states (use infinity or −1)."],"tip":"Climbing Stairs, Coin Change, LIS, LCS and Word Break cover most DP rounds."},"string-basics":{"how":["Strings are immutable: every change makes a new string.","Build strings with a list and \"\".join (StringBuilder in Java).","Characters are numbers: ord(c) − ord(\"a\") gives 0..25.","split, strip and slicing cover most cleaning tasks."],"watch":["s += c in a loop is O(n²).","Compare strings with ==, not \"is\"."],"tip":"Reverse Words: split on whitespace, reverse the list, join with one space."},"char-counting":{"how":["Count characters in a 26-int array or a Counter.","Two strings are anagrams when their counts match.","First unique character: count first, then scan for the first count of 1.","Group anagrams by a key: the sorted string or the tuple of counts."],"watch":["Unicode input needs a dict, not a 26-int array.","Sorting each word is O(k log k); counting is O(k)."],"tip":"Mention the trade-off between the sorted-key and count-key versions of Group Anagrams."},"expand-center":{"how":["Every palindrome has a center: a character (odd length) or a gap (even length).","For each of the 2n − 1 centers, expand outwards while both ends match.","Track the longest, or count every expansion step.","O(n²) time, O(1) space."],"watch":["Don't forget the even centers.","Valid Palindrome II: on the first mismatch, try skipping either character once."],"tip":"Expand around center is simpler than DP for substrings; Manacher (O(n)) is rarely expected."},"string-parsing":{"how":["Walk the string once with an index.","Handle each case in order: spaces, sign, digits, the rest.","Use a stack for nested formats like \"3[a2[c]]\".","Compression: count runs of the same character."],"watch":["atoi: clamp to the 32-bit range when overflowing.","Compare Version Numbers: missing parts count as 0."],"tip":"Ask about edge cases first (empty, signs, overflow); interviewers grade these questions on edge cases."},"trie":{"how":["Each node has children (map or 26 array) and an end-of-word flag.","Insert: walk or create nodes for each character, mark the end.","Search: walk; fail on a missing child; check the end flag. startsWith: just walk.","O(length of the word) per operation."],"watch":["search and startsWith differ only in the end-flag check.","Wildcards (\".\"): DFS into every child at that position."],"tip":"Word Search II: build a trie of the words and DFS the board once, instead of searching per word."},"kmp":{"how":["Build the LPS array: lps[i] = length of the longest proper prefix of the pattern ending at i that is also a suffix.","Scan the text; on a match advance both.","On a mismatch, jump the pattern index back to lps[j − 1] instead of restarting.","O(n + m) total."],"watch":["Building LPS is the hard part; practise it on \"aabaaab\".","Most interviews accept the built-in find; ask first."],"tip":"Shortest Palindrome and Repeated Substring Pattern use the LPS array directly."},"rabin-karp":{"how":["Hash the pattern and the first window of the text.","Roll the hash: remove the leaving character, add the entering one, in O(1).","When hashes match, compare the strings to rule out a collision.","Average O(n + m)."],"watch":["Use a large modulus (and sometimes two hashes) to keep collisions rare.","Keep values non-negative after subtraction with (x % mod + mod) % mod."],"tip":"Longest Duplicate Substring = binary search on length + rolling hash."},"string-interview":{"how":["Counting? Array or map. Contiguous substring? Sliding window.","Palindromes? Two pointers or expand around center.","Nested format? Stack. Prefixes? Trie.","Ask about character set and case sensitivity first."],"watch":["O(n²) string building.","Off-by-one when slicing."],"tip":"Valid Anagram, Longest Substring Without Repeating, Longest Palindromic Substring and Group Anagrams are the usual picks."},"design-ds-approach":{"how":["List every operation and the time it must take.","Pick a structure for each operation; combine two when one isn't fast enough for all.","HashMap from scratch: array of buckets, hash the key to a bucket, chain collisions in a list.","Talk through the trade-offs, then code."],"watch":["Jumping into code before agreeing on the operations and costs.","Forgetting to keep the two structures in sync on every operation."],"tip":"Common pairs: map + list (random access), map + linked list (order), map + heap (priority)."},"randomized-set":{"how":["A list holds the values so a random index gives a random value.","A map stores each value's index in the list.","Insert: append and record the index.","Remove: move the last value into the removed slot, update its index, pop the end."],"watch":["Update the moved value's index in the map before popping.","With duplicates, map each value to a set of indexes."],"tip":"Explain why removing from the middle of a list is O(n) and how the swap makes it O(1)."},"lfu-cache":{"how":["Map key → (value, frequency).","Map frequency → keys in order of use (an ordered set).","Keep the current minimum frequency.","On access, move the key to frequency + 1; on a full insert, evict the oldest key at the minimum frequency."],"watch":["Reset the minimum frequency to 1 on every new insert.","When the min-frequency bucket empties on an access, increase the minimum."],"tip":"Do LRU first; LFU is the follow-up that adds frequency buckets on top."},"time-map":{"how":["For each key, keep (timestamp, value) pairs in time order.","set appends (timestamps arrive in increasing order in the classic problem).","get(key, t) binary searches for the latest timestamp ≤ t.","Snapshot Array: per index, store (snap id, value) only when it changes."],"watch":["Return \"\" when no timestamp ≤ t exists.","If timestamps can arrive out of order, use a sorted structure (TreeMap)."],"tip":"Mention real uses: config versions, document history and time-series lookups."},"hit-counter":{"how":["Keep timestamps in a queue.","Before answering, drop timestamps older than the window.","The queue size is the number of events in the window.","Each timestamp is added and removed once: O(1) amortised."],"watch":["With huge traffic, bucket counts per second instead of storing every timestamp.","Clock values must be non-decreasing for this to work."],"tip":"This is the sliding-window-log rate limiter; mention the token bucket as the memory-light alternative."},"design-twitter":{"how":["Store each user's tweets newest first, with a global time counter.","Follow and unfollow with a set per user.","News feed: k-way merge of the followed users' tweet lists with a max-heap on time.","Stop after 10 tweets."],"watch":["A user always sees their own tweets.","Merging every tweet and sorting is far slower than stopping at 10."],"tip":"Discuss fan-out on write vs fan-out on read; it links this problem to system design."},"design-iterators":{"how":["Keep only enough state to produce next().","Peeking Iterator: cache the next item.","Flatten Nested List: a stack of iterators (or reversed lists).","BST Iterator: a stack of the left path gives inorder in O(h) memory."],"watch":["hasNext() must not consume an item.","Empty nested lists must be skipped inside hasNext()."],"tip":"Saying \"amortised O(1) per next, O(h) memory\" for the BST iterator is the expected answer."},"bit-basics":{"how":["& (and), | (or), ^ (xor), ~ (not), << and >> (shifts).","Check bit i: x >> i & 1. Set: x | 1 << i. Clear: x & ~(1 << i).","x & (x − 1) removes the lowest set bit; x & −x keeps only the lowest set bit.","Power of two: x > 0 and x & (x − 1) == 0."],"watch":["Python integers are unbounded; mask with & 0xFFFFFFFF to mimic 32-bit behaviour.","Operator precedence: wrap bit operations in brackets."],"tip":"Counting Bits in O(n): bits[i] = bits[i >> 1] + (i & 1)."},"xor-tricks":{"how":["x ^ x = 0 and x ^ 0 = x, and order doesn't matter.","XOR all numbers: pairs cancel, the single one remains.","Missing number: XOR all indexes and all values.","Two singles: XOR everything, split numbers by any set bit of the result, XOR each group."],"watch":["Single Number II (others appear 3 times) needs bit counts mod 3, not plain XOR.","Use x & −x to get one set bit for splitting."],"tip":"O(1) space is the reason interviewers ask; the hash-set version is the easy fallback."},"bitmask-subsets":{"how":["Every number from 0 to 2ⁿ − 1 is a subset of n items.","Bit i set means item i is in the subset.","Loop over masks and check bits to build each subset.","Use masks of letters (26 bits) to check \"no repeated characters\" in O(1)."],"watch":["2ⁿ grows fast; keep n ≤ about 20.","Combine two letter masks only if mask1 & mask2 == 0."],"tip":"Subsets by bitmask is a nice alternative to backtracking; mention both."},"gcd":{"how":["gcd(a, b) = gcd(b, a mod b), until b is 0.","It runs in O(log min(a, b)).","lcm(a, b) = a / gcd(a, b) × b.","GCD of strings: if s + t != t + s there is none; otherwise the prefix of length gcd(len(s), len(t))."],"watch":["Divide before multiplying in lcm to avoid overflow.","gcd(0, x) = x."],"tip":"Python has math.gcd; still be able to write Euclid's three lines."},"sieve":{"how":["Mark every number from 2 to n as possibly prime.","For each prime p, cross out multiples starting at p · p.","Stop when p · p > n.","O(n log log n) time, O(n) space."],"watch":["Start crossing at p², not 2p: smaller multiples were already crossed.","Count Primes asks for primes less than n, not ≤ n."],"tip":"Use the sieve when you need many primes; for one number, trial division up to √n is enough."},"fast-power":{"how":["x^n = (x^(n/2))² when n is even, and x · x^(n − 1) when odd.","Iterative: while n > 0, if n is odd multiply the result by x; square x; halve n.","O(log n) multiplications.","Take everything mod 10⁹ + 7 when asked."],"watch":["Negative n: compute for −n and take the reciprocal.","Apply the modulus after every multiplication, not only at the end."],"tip":"Count Good Numbers is 5^even × 4^odd with fast power under a modulus."},"fenwick-tree":{"how":["An array where each index stores the sum of a range ending there, sized by its lowest set bit.","Update: add to i, then i += i & −i until past n.","Prefix sum: add tree[i], then i −= i & −i until 0.","Range sum = prefix(r) − prefix(l − 1); both O(log n)."],"watch":["It is 1-indexed; shift your indexes.","It handles sums (and other invertible operations), not min/max range queries."],"tip":"Count of Smaller Numbers After Self: Fenwick tree over value ranks, walking from the right."},"segment-tree":{"how":["A tree where each node stores the answer (sum, min, max) for a range.","Build bottom-up in O(n).","Query: combine the nodes that exactly cover [l, r] in O(log n).","Point update: change a leaf and recompute its ancestors."],"watch":["Allocate 4n for the array version.","Range updates need lazy propagation, which adds complexity."],"tip":"Use a Fenwick tree for sums and a segment tree when you need min/max or range updates."},"sparse-table":{"how":["Precompute st[k][i] = answer for the range of length 2^k starting at i.","Build: st[k][i] = combine(st[k − 1][i], st[k − 1][i + 2^(k − 1)]).","Query min/max of [l, r]: take the two overlapping blocks of size 2^k that cover it.","O(n log n) build, O(1) query."],"watch":["Only for static arrays (no updates).","O(1) queries work for idempotent operations (min, max, gcd), not sums."],"tip":"Mention it when there are many range-min queries on an array that never changes."},"clone-graph":{"how":["Keep a map from each original node to its copy.","BFS or DFS the original graph.","Create a copy the first time you see a node.","Wire each copy's neighbours to the copies of the original neighbours."],"watch":["Without the map, cycles cause infinite copying.","Return the copy of the starting node, not the original."],"tip":"Copy List with Random Pointer is the same idea on a list."},"digit-dp":{"how":["Count numbers up to N with some digit property.","Process digits from the most significant, with a \"tight\" flag (still equal to N's prefix).","State: position, tight, and whatever the property needs (sum so far, last digit, leading zeros).","Memoise on the state."],"watch":["When tight, the next digit can go up to N's digit; otherwise up to 9.","Handle leading zeros separately if they affect the property."],"tip":"Answer for a range [L, R] = count(R) − count(L − 1)."},"radix-sort":{"how":["Sort numbers digit by digit, from the least significant digit.","Each pass uses a stable counting sort on that digit.","After the last digit, the array is sorted.","O(d · (n + base)) for d digits."],"watch":["Each pass must be stable or earlier passes are undone.","Negative numbers need a separate step."],"tip":"Maximum Gap uses buckets (pigeonhole) to find the answer in O(n) without fully sorting."},"meet-in-middle":{"how":["Split the items into two halves.","Enumerate every subset sum of each half (2^(n/2) each).","Sort one list and binary search (or two-pointer) for the best partner of each sum in the other.","O(2^(n/2) · n) instead of O(2ⁿ)."],"watch":["It only helps when n is around 30–40; smaller n can use plain bitmasks.","Memory is 2^(n/2) per half."],"tip":"Closest Subsequence Sum is the textbook use: say \"n is 40, so 2⁴⁰ is too much, but 2²⁰ per half is fine\"."},"token-bucket":{"how":["A bucket holds up to capacity tokens and refills at a fixed rate.","Each request takes one token; with no tokens left, it is rejected.","Refill lazily: when a request arrives, add the tokens earned since the last request.","Allows short bursts up to the bucket size, then a steady rate."],"watch":["Cap tokens at capacity when refilling.","Use a lock or atomic update when many threads share the bucket."],"tip":"It is the most common answer in system design: simple, memory-light and burst-friendly."},"leaky-bucket":{"how":["Requests join a queue (the bucket) of fixed size.","They leave at a constant rate, one every interval.","If the queue is full, new requests are rejected.","Output is perfectly smooth; bursts wait instead of passing through."],"watch":["Queued requests add latency.","Pick the queue size: too big hides overload, too small rejects normal bursts."],"tip":"Use it when the downstream system needs a steady rate (like a payment API with a fixed limit)."},"fixed-window":{"how":["Count requests per window (for example per minute) for each user.","Allow the request if the count is under the limit.","Reset the count when a new window starts.","One counter per user: very cheap."],"watch":["Bursts at the edge: up to twice the limit can pass around a window boundary.","In a distributed setup, use an atomic increment with an expiry (Redis INCR + EXPIRE)."],"tip":"Mention the boundary problem yourself; it leads naturally to the sliding window versions."},"sliding-window-log":{"how":["Store a timestamp for every request per user.","On a new request, drop timestamps older than the window.","Allow it if fewer than the limit remain.","Exact for any window."],"watch":["Memory grows with the limit: up to N timestamps per user.","A sorted set (Redis ZSET) is the usual storage."],"tip":"Use it when the limit must be exact (login attempts, OTP sends)."},"sliding-window-counter":{"how":["Keep counts for the current and previous fixed windows.","Estimate = current count + previous count × (share of the previous window still inside the sliding window).","Allow if the estimate is under the limit.","Two counters per user, close to exact."],"watch":["It is an approximation; it assumes requests in the previous window were evenly spread.","Store window start times with the counts."],"tip":"This is what many real APIs use: nearly as accurate as the log, nearly as cheap as fixed windows."}};
   T.forEach((t) => { t.links = LINKS[t.key] || []; t.notes = NOTES[t.key] || null; });
+  const VIZS = {
+    'graph-basics': [['graphTerms', 'Terminology'], ['graphRep', 'Representation']],
+    bfs: [['bfs', 'BFS'], ['bfsPath', 'Shortest path + rebuild it']],
+    'flood-fill': [['gridIslands', 'Islands with DFS'], ['gridIslandsBfs', 'Islands with BFS'], ['gridBoundary', 'Boundary DFS']],
+    'grid-bfs': [['gridMulti', 'Multi-source BFS'], ['gridPath', 'Shortest path in a grid']],
+    'cycle-detection': [['cycleUnd', 'Undirected'], ['cycle', 'Directed']],
+    'topological-sort': [['topo', "Kahn's (BFS)"], ['topoDfs', 'DFS'], ['dagPath', 'Shortest path in a DAG']],
+    'zero-one-bfs': [['kStops', 'Modified Dijkstra (K stops)'], ['zeroOne', '0-1 BFS']],
+    'floyd-warshall': [['floyd', 'Floyd-Warshall']],
+    'bidirectional-bfs': [['biBfs', 'Bidirectional BFS'], ['wordLadder', 'State-space BFS']],
+    'graph-dp': [['bitmaskBfs', 'Bitmask BFS']],
+    bridges: [['bridges', 'Bridges'], ['artPoints', 'Articulation points']],
+    scc: [['kosaraju', 'Kosaraju']],
+    'eulerian-path': [['euler', 'Hierholzer']],
+  };
+  const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
+  const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
+  T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = true; t.weighted = WEIGHTED.includes(t.viz); } });
   // Chapters that have a YouTube playlist follow its order (topics not listed keep their place after these)
   const PLAYLIST_ORDER = {"Graphs": ["graph-basics", "dfs", "bfs", "flood-fill", "grid-bfs", "cycle-detection", "bipartite", "topological-sort", "union-find", "dijkstra", "zero-one-bfs", "bellman-ford", "floyd-warshall", "kruskal", "prim", "bidirectional-bfs", "graph-dp", "bridges", "scc", "eulerian-path", "graph-pick-algorithm", "graph-top-problems", "graph-mock-interview"], "Linked lists": ["ll-basics", "dummy-node", "reverse-linked-list", "fast-slow-pointers", "ll-merge-sort", "merge-two-sorted-lists", "reverse-k-group", "ll-combine", "ll-random-pointer", "lru-cache", "ll-interview"], "Two pointers": ["two-pointers", "two-pointers-same-direction", "k-sum", "merge-algorithm", "merge-without-extra-space", "partition", "sort-012", "trapping-rain-water", "two-pointers-interview"], "Sliding window": ["sliding-window-fixed", "sliding-window-variable", "sliding-window-shortest", "sliding-window-at-most-k", "anagram-window", "monotonic-deque", "sliding-window-interview"], "Heaps": ["heap-operations", "heap-internals", "top-k", "k-way-merge", "two-heaps", "heap-scheduling", "heap-greedy", "heap-interview"], "Trees": ["tree-basics", "tree-traversals", "level-order", "tree-dfs-values", "tree-paths", "tree-views", "tree-construct", "bst-operations", "validate-bst", "lca", "serialize-tree", "tree-parent-map", "tree-interview"], "Greedy": ["greedy-basics", "greedy-choice", "greedy-sorting", "interval-scheduling", "merge-intervals", "sweep-line", "greedy-stack", "greedy-interview"], "Strings": ["string-basics", "char-counting", "expand-center", "string-parsing", "trie", "kmp", "rabin-karp", "string-interview"], "Dynamic programming": ["memoization", "tabulation", "dp-1d", "grid-dp", "knapsack-01", "unbounded-knapsack", "lcs", "palindrome-dp", "lis", "partition-dp", "state-machine-dp", "interval-dp", "tree-dp", "bitmask-dp", "dp-spot", "dp-interview"], "Getting started": ["big-o", "python-dsa"], "Building blocks": ["hashing", "prefix-sum", "kadane", "prefix-suffix", "difference-array", "cyclic-sort", "index-marking", "boyer-moore", "spiral-traversal", "rotate-matrix", "arrays-interview"], "Searching": ["linear-search", "binary-search", "lower-upper-bound", "modified-binary-search", "binary-search-answer", "sorted-matrix-search", "median-two-sorted", "binary-search-interview"], "Stacks & queues": ["stack-queue-basics", "stack-matching", "min-stack", "monotonic-stack", "largest-rectangle", "stack-simulation", "stack-interview"], "Recursion & backtracking": ["recursion-basics", "subsets", "combinations", "permutations", "backtracking", "backtracking-strings", "backtracking-interview"], "Design": ["design-ds-approach", "randomized-set", "lfu-cache", "time-map", "hit-counter", "design-twitter", "design-iterators"], "Bit manipulation": ["bit-basics", "xor-tricks", "bitmask-subsets"], "Math": ["gcd", "sieve", "fast-power"]};
   for (const [cat, keys] of Object.entries(PLAYLIST_ORDER)) {
@@ -1610,5 +2223,5 @@
     rest.splice(Math.min(at, rest.length), 0, ...mine); T.splice(0, T.length, ...rest);
   }
 
-  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, get: (k) => T.find((t) => t.key === k) };
+  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, WEIGHTED, GRID_VIZ, get: (k) => T.find((t) => t.key === k) };
 })();

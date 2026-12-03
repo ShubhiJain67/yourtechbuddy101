@@ -93,6 +93,10 @@
   /* visualizer */
   .viz{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:14px 14px 10px;display:flex;flex-direction:column;gap:10px}
   .vnote{min-height:22px;font-size:14.5px;color:var(--text)}
+  .vtabs{display:flex;gap:6px;flex-wrap:wrap}
+  .vtabs[hidden]{display:none}
+  .vtabs button{font:inherit;font-size:13.5px;font-weight:600;padding:7px 12px;border-radius:99px;border:1px solid var(--border);background:var(--panel);color:var(--muted);cursor:pointer;min-height:36px}
+  .vtabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .vnote small{display:block;margin-top:3px;font:500 13px var(--mono);color:var(--muted)}
   .vctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .vctl .sp{flex:1}
@@ -209,7 +213,9 @@
       <div class="notes" id="notes" hidden></div>
 
       <div class="viz" id="viz">
-        <div class="sbars" id="bars" role="img" aria-label="Array being sorted"></div>
+        <div class="vtabs" id="vtabs" role="tablist" aria-label="Which algorithm to watch" hidden></div>
+        <div class="sbars" id="bars" role="img" aria-label="Step-by-step animation"></div>
+        <div class="vds" id="vds" hidden></div>
         <div class="vnote" id="vnote"></div>
         <div class="vctl">
           <button class="btn primary sm" id="play">▶ Play</button>
@@ -260,12 +266,24 @@
   const READ = 'ytb:dsa-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
 
   /* ---------- visualizer (shared player in assets/dsa.js) ---------- */
-  const viz = D.player({ bars: $('bars'), note: $('vnote'), play: $('play'), step: $('stepb'), shuffle: $('shuffle'), speed: $('speed') });
+  const viz = D.player({ bars: $('bars'), ds: $('vds'), note: $('vnote'), play: $('play'), step: $('stepb'), shuffle: $('shuffle'), speed: $('speed') });
+  // topics that teach several algorithms get one animation each, picked with tabs
+  function showViz(t, key) {
+    const vs = t.vizs || [[t.viz, '']];
+    key = key || vs[0][0];
+    $('vtabs').hidden = vs.length < 2;
+    $('vtabs').innerHTML = vs.length < 2 ? '' : vs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === key}" data-vz="${k}">${YTB.esc(l)}</button>`).join('');
+    viz.load(key === t.viz ? t : { ...t, viz: key, weighted: D.WEIGHTED.includes(key) });
+    $('legend').innerHTML = legendFor(t, key).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
+  }
+  $('vtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-vz]'); if (b && b.getAttribute('aria-selected') !== 'true') showViz(cur, b.dataset.vz); });
 
   const LEGEND_SORT = [['var(--accent)', 'comparing'], ['var(--err)', 'moving'], ['#d9a441', 'pivot / key'], ['var(--ok)', 'in place']];
   const LEGEND_RL = [['var(--ok)', 'allowed'], ['var(--err)', 'rejected'], ['var(--border-strong)', 'not arrived yet'], ['var(--accent)', 'now / last 8 s']];
   const LEGEND_ARR = [['var(--accent)', 'checking'], ['var(--err)', 'just changed'], ['#d9a441', 'pointer / stack'], ['var(--accent-soft)', 'current range'], ['var(--ok)', 'answer']];
   const ARR_VIZ = ['linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
+  const LEGEND_GRID = [['var(--accent)', 'current cell'], ['#d9a441', 'on the path'], ['var(--ok)', 'visited / safe'], ['var(--err)', 'flipped / conflict'], ['var(--border-strong)', 'wall']];
+  const legendFor = (t, key) => (t.rl ? LEGEND_RL : D.GRID_VIZ.includes(key) ? LEGEND_GRID : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(key) ? LEGEND_ARR : LEGEND_SORT);
   const LEGEND_GRAPH = [['var(--accent)', 'current / checking'], ['#d9a441', 'on the path'], ['var(--ok)', 'done / chosen edge'], ['var(--err)', 'conflict / skipped']];
 
   /* ---------- comparison table ---------- */
@@ -346,13 +364,13 @@
     $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
     document.title = `${t.name} — DSA — YourTechBuddy`;
     $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
-    if (t.viz && !locked) viz.load(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }
+    if (t.viz && !locked) showViz(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }
     $('cx').hidden = !t.cx;
     const cxRows = !t.cx ? [] : t.rl ? [['Time per request', t.cx.time], ['Memory per user', t.cx.space], ['Bursts', t.cx.bursts]]
       : t.cx.time ? [['Time', t.cx.time], ['Space', t.cx.space], ['Works on', t.cx.graph]].filter(([, v]) => v)
       : [['Best', t.cx.best], ['Average', t.cx.avg], ['Worst', t.cx.worst], ['Space', t.cx.space], ['Stable', t.cx.stable ? 'Yes' : 'No'], ['In place', t.cx.inPlace ? 'Yes' : 'No']];
     $('cx').innerHTML = cxRows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
-    $('legend').innerHTML = (t.rl ? LEGEND_RL : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(t.viz) ? LEGEND_ARR : LEGEND_SORT).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
+    if (!t.vizs) $('legend').innerHTML = legendFor(t, t.viz).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
     if (locked) {
       $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = ''; $('yt').innerHTML = ''; $('vid').hidden = true;
       $('lockbox').innerHTML = preview('How it works', (t.notes ? t.notes.how : []).slice(0, 3), [t.notes && `${t.notes.how.length} steps explained`, t.notes && `${t.notes.watch.length} mistakes to avoid`, t.viz && 'Step-by-step visual', 'Code you can run', t.videos && Object.keys(t.videos).length && 'Video', t.links && t.links.length && `${t.links.length} practice questions`]) + YTB.paywall({ title: `Unlock ${t.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
