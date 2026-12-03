@@ -18,6 +18,7 @@
 //           GET/PUT/DELETE /api/admin/problems[/:slug]   (practice problems + hidden rubrics)
 // Practice: GET /api/practice/problems[/:slug], /api/practice/usage, CRUD /api/practice/attempts[/:id], POST .../review|twist|finish
 //           GET/POST /api/admin/ideas, PUT/DELETE /api/admin/ideas/:id   (private ideas board)
+// Plan:     GET/POST/DELETE /api/plan, POST /api/plan/done, POST /api/plan/reschedule   (Premium prep planner)
 import SharedTracks from '../../assets/tracks.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
@@ -101,6 +102,11 @@ async function route(req, env) {
 
   if (path.startsWith('/api/pay/')) {
     const res = await payRoutes(req, env, path, m);
+    if (res) return res;
+  }
+
+  if (path.startsWith('/api/plan')) {
+    const res = await planRoutes(req, env, path, m);
     if (res) return res;
   }
 
@@ -1615,4 +1621,276 @@ async function saveProblem(env, slugParam, b) {
   }
   const p = await env.DB.prepare('SELECT * FROM problems WHERE slug = ?').bind(slug).first();
   return json({ problem: publicProblem(p, true) });
+}
+
+/* ------------------------------ prep planner (Premium) ------------------------------
+   The learner says what they are preparing for, by when, how many hours they have and what they lack.
+   The AI only PICKS topics from the site's own catalog (sent by the page, plus mock interviews from D1);
+   plain code then puts them on a calendar so no day is overloaded and every link is a real page.
+   Routes: GET /api/plan · POST /api/plan { intake, catalog, today } · DELETE /api/plan
+           POST /api/plan/done { k, done } · POST /api/plan/reschedule { today } */
+const PLAN_AI_PER_DAY = 3;               // new plans a person can generate per day
+const PLAN_MIN_DAYS = 3, PLAN_MAX_DAYS = 120;
+const PLAN_TRACKS = ['dsa', 'lld', 'hld', 'lp'];
+const PLAN_LEVELS = { 1: 'new to it', 2: 'some practice', 3: 'confident' };
+const PLAN_ROLES = { sde1: 'SDE1 / new grad', sde2: 'SDE2 / mid-level', sde3: 'SDE3 / senior', other: 'other role' };
+const PLAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    focus: { type: 'array', items: { type: 'string' } },
+    picks: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['summary', 'focus', 'picks'],
+};
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay(); // 0 = Sunday
+// the learner's "today" comes from their browser (their time zone), but must be within a day of ours
+function planToday(v) {
+  const d = String(v || ''), utc = new Date().toISOString().slice(0, 10);
+  return isDay(d) && Math.abs(dayDiff(utc, d)) <= 1 ? d : utc;
+}
+const safeHref = (h) => { h = String(h || '').trim(); return /^[a-z0-9][a-z0-9/_.?=&%#:-]*$/i.test(h) && !/^[a-z]+:/i.test(h) && !h.includes('//') ? h.slice(0, 200) : ''; };
+const safeLC = (u) => (/^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/?$/.test(String(u || '')) ? String(u) : '');
+
+async function requirePremium(env, user) {
+  if (user.isAdmin || await passExpiry(env, user)) return;
+  throw httpError(402, 'The prep planner is part of the Premium package.');
+}
+
+function cleanIntake(b, today) {
+  const n = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  const rounds = [...new Set((Array.isArray(b.rounds) ? b.rounds : []).filter((r) => PLAN_TRACKS.includes(r)))];
+  if (!rounds.length) throw httpError(400, 'Pick at least one round to prepare for.');
+  let end = isDay(b.end) ? b.end : addDays(today, Math.round(n(b.days, PLAN_MIN_DAYS, PLAN_MAX_DAYS, 30)));
+  const span = dayDiff(today, end);
+  if (span < PLAN_MIN_DAYS) throw httpError(400, `Give yourself at least ${PLAN_MIN_DAYS} days.`);
+  if (span > PLAN_MAX_DAYS) end = addDays(today, PLAN_MAX_DAYS);
+  const lv = (v) => (PLAN_LEVELS[v] ? Number(v) : 2);
+  const off = [...new Set((Array.isArray(b.off) ? b.off : []).map(Number).filter((d) => d >= 0 && d <= 6))];
+  const out = {
+    role: PLAN_ROLES[b.role] ? b.role : 'sde2', company: str(b.company, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''),
+    start: today, end, interview: !!b.interview, rounds,
+    weekday: n(b.weekday, 0.5, 10, 2), weekend: n(b.weekend, 0, 12, 4), off: off.length === 7 ? [] : off,
+    levels: Object.fromEntries(PLAN_TRACKS.map((t) => [t, lv(b.levels?.[t])])),
+    years: Math.round(n(b.years, 0, 40, 2)), background: str(b.background, 400), gaps: str(b.gaps, 1000),
+  };
+  return out;
+}
+
+function cleanCatalog(list, rounds) {
+  const seen = new Set(), out = [];
+  for (const x of (Array.isArray(list) ? list : []).slice(0, 700)) {
+    const id = str(x.id, 90), track = PLAN_TRACKS.includes(x.track) ? x.track : '';
+    if (!/^[a-z0-9:_.-]+$/i.test(id) || !track || !rounds.includes(track) || seen.has(id)) continue;
+    const href = safeHref(x.href); if (!href) continue;
+    seen.add(id);
+    out.push({ id, track, kind: x.kind === 'company' ? 'company' : 'learn', chapter: str(x.chapter, 60), title: str(x.title, 140),
+      min: Math.round(Math.min(240, Math.max(10, Number(x.min) || 45))), href,
+      links: (Array.isArray(x.links) ? x.links : []).slice(0, 5).map((l) => ({ t: str(l.t, 80), u: safeLC(l.u) })).filter((l) => l.t && l.u) });
+  }
+  return out;
+}
+
+// minutes available on each study day, from the start to the day before the interview
+function planDays(intake, from) {
+  const days = [];
+  for (let d = from; d < intake.end; d = addDays(d, 1)) {
+    const w = dow(d), cap = intake.off.includes(w) ? 0 : Math.round(((w === 0 || w === 6) ? intake.weekend : intake.weekday) * 60);
+    days.push({ date: d, cap });
+  }
+  return days;
+}
+
+/* Rules: tracks share each day in proportion to what is left in them, so they finish together.
+   At most one mock interview a day, and never before 40% of that track's learning is behind you.
+   Every 7th study day is a revision day; the last 2 study days are revision + mocks only (no new topics). */
+function schedule(items, intake, from) {
+  const days = planDays(intake, from).filter((d) => d.cap > 0);
+  const tasks = [];
+  const revise = (date, min, title, track = 'rev') => tasks.push({ id: 'rev', title, track, kind: 'revise', href: 'me/', min, links: [], date });
+  const q = Object.fromEntries(PLAN_TRACKS.map((t) => [t, items.filter((x) => x.track === t)]));
+  const learnTotal = Object.fromEntries(PLAN_TRACKS.map((t) => [t, q[t].filter((x) => x.kind !== 'mock').length]));
+  const learnDone = Object.fromEntries(PLAN_TRACKS.map((t) => [t, 0]));
+  const total = Object.fromEntries(PLAN_TRACKS.map((t) => [t, q[t].reduce((s, x) => s + x.min, 0) || 1]));
+  const tail = days.length >= 6 ? 2 : 0;
+  const isRev = (i) => i >= days.length - tail || (days.length >= 10 && i % 7 === 6);
+  // spread the work evenly: each day takes its share of what's left, so the last weeks aren't empty
+  const capLeft = days.map((d, i) => (isRev(i) ? 0 : d.cap)).reduceRight((acc, c) => [c + (acc[0] || 0), ...acc], []);
+  days.forEach((day, i) => {
+    if (i >= days.length - tail) {
+      revise(day.date, Math.round(day.cap * 0.6), 'Final revision: re-read your notes and redo the problems you found hardest');
+      return;
+    }
+    if (days.length >= 10 && i % 7 === 6) { revise(day.date, day.cap, 'Weekly revision: redo this week’s problems without looking, and fix what you got wrong'); return; }
+    let used = 0, mock = false;
+    const work = PLAN_TRACKS.reduce((s2, t) => s2 + q[t].reduce((a, x) => a + x.min, 0), 0);
+    const target = Math.min(day.cap, Math.max(30, Math.round(day.cap * Math.min(1, work / (capLeft[i] || 1)))));
+    for (;;) {
+      const left = PLAN_TRACKS.filter((t) => q[t].length).map((t) => ({ t, r: q[t].reduce((s, x) => s + x.min, 0) / total[t] })).sort((a, b) => b.r - a.r);
+      let placed = false;
+      for (const { t } of left) {
+        const idx = q[t].findIndex((x) => x.kind !== 'mock' || (!mock && learnDone[t] >= Math.ceil(learnTotal[t] * 0.4)));
+        if (idx < 0) continue;
+        const x = q[t][idx];
+        if (used && used + x.min > target + 15) continue;      // full (a little slack so a day isn't left mostly empty)
+        q[t].splice(idx, 1);
+        tasks.push({ ...x, date: day.date });
+        used += x.min; placed = true;
+        if (x.kind === 'mock') mock = true; else learnDone[t]++;
+        break;
+      }
+      if (!placed || used >= target) break;
+    }
+  });
+  // mock interviews in the last 2 days, if any are left
+  const lastDays = days.slice(-tail);
+  for (const d of lastDays) for (const t of PLAN_TRACKS) {
+    const idx = q[t].findIndex((x) => x.kind === 'mock');
+    if (idx >= 0 && !tasks.some((y) => y.date === d.date && y.kind === 'mock')) tasks.push({ ...q[t].splice(idx, 1)[0], date: d.date });
+  }
+  const unscheduled = PLAN_TRACKS.flatMap((t) => q[t]);
+  tasks.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return { tasks, unscheduled };
+}
+
+// without the AI (or if it fails): weakest rounds get the biggest share, topics in the site's own order
+function rulePicks(catalog, intake, budget) {
+  const w = Object.fromEntries(intake.rounds.map((t) => [t, 4 - intake.levels[t]]));
+  const sum = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  const out = [];
+  for (const t of intake.rounds) {
+    let left = budget * w[t] / sum;
+    const pool = catalog.filter((x) => x.track === t);
+    // up to 2 mock interviews are kept back first, then company lists, then learning in the site's order
+    const mocks = pool.filter((x) => x.kind === 'mock').slice(0, 2).filter((x) => x.min <= left / 3);
+    mocks.forEach((x) => { left -= x.min; });
+    for (const x of [...pool.filter((x) => x.kind === 'company'), ...pool.filter((x) => x.kind === 'learn')]) { if (x.min > left) continue; out.push(x.id); left -= x.min; }
+    out.push(...mocks.map((x) => x.id));
+  }
+  return out;
+}
+
+async function planMocks(env, rounds) {
+  const rows = (await env.DB.prepare('SELECT slug, title, difficulty, track FROM problems WHERE published = 1 ORDER BY position, id').all()).results;
+  return rows.map((r) => ({ id: `mock:${r.slug}`, track: trackOf(r), kind: 'mock', chapter: 'Mock interviews', title: `Mock interview: ${r.title}`,
+    min: 75, href: `practice/session.html?p=${encodeURIComponent(r.slug)}`, links: [] })).filter((x) => rounds.includes(x.track));
+}
+
+async function makePlan(env, user, b) {
+  const today = planToday(b.today);
+  const intake = cleanIntake(b.intake || {}, today);
+  const catalog = [...cleanCatalog(b.catalog, intake.rounds), ...await planMocks(env, intake.rounds)];
+  if (!catalog.length) throw httpError(400, 'Nothing to plan for those rounds yet.');
+  const days = planDays(intake, today);
+  const studyDays = days.filter((d) => d.cap > 0);
+  if (!studyDays.length) throw httpError(400, 'Add some hours: every day is marked as off.');
+  // new topics fit in ~85% of the time; the rest goes to revision days
+  const budget = Math.round(studyDays.reduce((s, d) => s + d.cap, 0) * (studyDays.length >= 10 ? 0.72 : 0.8));
+  const byId = new Map(catalog.map((x) => [x.id, x]));
+
+  let ai = null;
+  const row = await env.DB.prepare('INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 RETURNING count')
+    .bind(user.id, 'plan:' + dayKey()).first();
+  const limit = user.isAdmin ? 30 : PLAN_AI_PER_DAY;
+  if (row.count > limit) {
+    await env.DB.prepare('UPDATE ai_usage SET count = MAX(count - 1, 0) WHERE user_id = ? AND day = ?').bind(user.id, 'plan:' + dayKey()).run();
+    throw httpError(429, `You've made ${limit} plans today. Try again tomorrow, or keep the one you have.`);
+  }
+  const lv = (t) => `${t.toUpperCase()}: ${PLAN_LEVELS[intake.levels[t]]}`;
+  const prompt = [
+    `### Candidate`,
+    `Target: ${PLAN_ROLES[intake.role]}${intake.company ? ` at ${intake.company}` : ''}. Experience: ${intake.years} years. ${intake.background}`,
+    `Rounds to prepare: ${intake.rounds.map((t) => (t === 'lp' ? 'behavioural' : t.toUpperCase())).join(', ')}`,
+    `Self-rating: ${intake.rounds.map(lv).join('; ')}`,
+    `What they say they lack: ${intake.gaps || '(not given)'}`,
+    `### Time`,
+    `${studyDays.length} study days until ${intake.interview ? 'the interview' : 'their target date'}. Budget for new topics: ${budget} minutes in total. The picks' minutes must add up to at most ${budget}.`,
+    `### Catalog (id | round | chapter | title | minutes)`,
+    ...catalog.map((x) => `${x.id} | ${x.track} | ${x.chapter} | ${x.title} | ${x.min}`),
+  ].join('\n');
+  try {
+    if (env.AI_MOCK) ai = { summary: 'Mock plan.', focus: ['Mock focus'], picks: rulePicks(catalog, intake, budget) };
+    else ai = await aiJSON(env, `You are a senior software-engineering interview coach building a preparation plan.
+Choose topics ONLY from the catalog, by id, and return them in the order the candidate should do them: fundamentals before what builds on them, weak areas and the target company's lists early, mock interviews after the matching topics.
+Rules:
+- The total minutes of your picks must not exceed the budget. With little time, cut what a candidate at this level and experience already knows well (for example, skip basic sorting for a confident SDE3) and keep what is most asked.
+- Give more of the budget to the rounds they rate weakest and to the gaps they describe. Respect only the rounds they asked for.
+- Include some mock interviews if there are any in the catalog and time allows, mostly in the second half.
+- summary: 2-3 plain sentences, written to the candidate ("you"), on how the plan is shaped and why.
+- focus: 3-5 short phrases naming what the plan concentrates on.
+Return JSON only.`, prompt, PLAN_SCHEMA, 2500);
+  } catch (e) { console.error('plan AI', e.message); ai = null; }
+
+  let picks = [], used = 0;
+  for (const id of (ai && Array.isArray(ai.picks) ? ai.picks : [])) {
+    const x = byId.get(String(id).trim());
+    if (!x || picks.includes(x) || used + x.min > budget * 1.05) continue;
+    picks.push(x); used += x.min;
+  }
+  const fromAI = picks.length >= 3;
+  if (!fromAI) picks = rulePicks(catalog, intake, budget).map((id) => byId.get(id));
+  // keep the site's learning order inside each round (prerequisites first), mocks wherever the AI put them
+  const pos = new Map(catalog.map((x, i) => [x.id, i]));
+  for (const t of PLAN_TRACKS) {
+    const learn = picks.filter((x) => x.track === t && x.kind !== 'mock').sort((a, b) => pos.get(a.id) - pos.get(b.id));
+    let i = 0; picks = picks.map((x) => (x.track === t && x.kind !== 'mock' ? learn[i++] : x));
+  }
+  const { tasks, unscheduled } = schedule(picks, intake, today);
+  const plan = {
+    summary: fromAI ? str(ai.summary, 600) : `Built from your answers: the rounds you rated weakest get the most time, and topics follow the site's order so each one builds on the last.`,
+    focus: fromAI ? (ai.focus || []).map((f) => str(f, 80)).filter(Boolean).slice(0, 5) : intake.rounds.map((t) => `${t === 'lp' ? 'Behavioural' : t.toUpperCase()}: ${PLAN_LEVELS[intake.levels[t]]}`),
+    ai: fromAI, tasks: tasks.map((t, i) => ({ k: 't' + i.toString(36), ...t })), unscheduled, made_at: now(),
+  };
+  const t = now();
+  await env.DB.prepare('INSERT INTO prep_plans (user_id, intake, plan, done, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET intake = excluded.intake, plan = excluded.plan, done = excluded.done, updated_at = excluded.updated_at')
+    .bind(user.id, JSON.stringify(intake), JSON.stringify(plan), '[]', t, t).run();
+  return json({ intake, plan, done: [] });
+}
+
+async function loadPlan(env, user) {
+  const r = await env.DB.prepare('SELECT * FROM prep_plans WHERE user_id = ?').bind(user.id).first();
+  return r ? { intake: parseJSON(r.intake, {}), plan: parseJSON(r.plan, { tasks: [] }), done: parseJSON(r.done, []) } : null;
+}
+
+// unfinished tasks from past days move forward from today, in the same order; finished ones stay where they were
+async function reschedulePlan(env, user, b) {
+  const p = await loadPlan(env, user);
+  if (!p) throw httpError(404, 'You have no plan yet.');
+  const today = planToday(b.today), done = new Set(p.done);
+  if (dayDiff(today, p.intake.end) < 1) throw httpError(400, 'Your target date has passed. Make a new plan with a new date.');
+  const keep = p.plan.tasks.filter((t) => done.has(t.k) || (t.date < today && t.kind === 'revise'));
+  const todo = p.plan.tasks.filter((t) => !done.has(t.k) && t.kind !== 'revise');
+  const back = [...todo, ...(p.plan.unscheduled || []).filter((u) => u.href)]; // retry what didn't fit before
+  const { tasks, unscheduled } = schedule(back.map(({ date, k, ...x }) => x), p.intake, today);
+  let n = 0;
+  const used = new Set(keep.map((t) => t.k));
+  const next = () => { let k; do k = 'r' + (n++).toString(36) + Date.now().toString(36).slice(-3); while (used.has(k)); used.add(k); return k; };
+  const old = new Map(todo.map((t) => [t.id + '|' + t.title, t.k]));
+  p.plan.tasks = [...keep, ...tasks.map((t) => ({ k: (t.id !== 'rev' && old.get(t.id + '|' + t.title)) || next(), ...t }))]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  p.plan.unscheduled = unscheduled;
+  await env.DB.prepare('UPDATE prep_plans SET plan = ?, updated_at = ? WHERE user_id = ?').bind(JSON.stringify(p.plan), now(), user.id).run();
+  return json(p);
+}
+
+async function planRoutes(req, env, path, m) {
+  if (!path.startsWith('/api/plan')) return null;
+  const user = await requireUser(req, env);
+  await requirePremium(env, user);
+  if (path === '/api/plan' && m === 'GET') return json(await loadPlan(env, user) || { plan: null });
+  if (path === '/api/plan' && m === 'POST') return makePlan(env, user, await readJSON(req, 400_000));
+  if (path === '/api/plan' && m === 'DELETE') { await env.DB.prepare('DELETE FROM prep_plans WHERE user_id = ?').bind(user.id).run(); return json({ ok: true }); }
+  if (path === '/api/plan/done' && m === 'POST') {
+    const b = await readJSON(req), k = str(b.k, 20);
+    const p = await loadPlan(env, user);
+    if (!p || !p.plan.tasks.some((t) => t.k === k)) throw httpError(404, 'Task not found');
+    const done = new Set(p.done); b.done ? done.add(k) : done.delete(k);
+    await env.DB.prepare('UPDATE prep_plans SET done = ?, updated_at = ? WHERE user_id = ?').bind(JSON.stringify([...done]), now(), user.id).run();
+    return json({ done: [...done] });
+  }
+  if (path === '/api/plan/reschedule' && m === 'POST') return reschedulePlan(env, user, await readJSON(req));
+  return null;
 }

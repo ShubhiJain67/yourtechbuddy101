@@ -436,6 +436,7 @@
     code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
     me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     plan: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m8.5 15 2.2 2.2 4.8-4.8"/>',
     idea: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
     admin: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     puzzle: '<path d="M4 7h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H4v-3a2 2 0 1 0 0-4z"/>',
@@ -507,6 +508,7 @@
       <button class="sn-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
       ${item('', 'Home', 'home')}
       ${session ? item('me/', 'My learning', 'me') : ''}
+      ${session ? item('prep/', 'My prep plan', 'cal') : ''}
       ${item('companies/', 'Prepare by company', 'building')}
       ${SECTIONS.map(section).join('')}
       <div class="sn-div" role="separator"></div>
@@ -601,7 +603,7 @@
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
-    if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' });
+    if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' }, { g: 'Pages', t: 'My prep plan', s: 'A day-by-day calendar for your interview', u: ROOT + 'prep/', ic: 'cal' });
     if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
@@ -821,7 +823,7 @@
     const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
-    return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day'];
+    return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day', 'Your own prep plan: a day-by-day calendar for your interview'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws

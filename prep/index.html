@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My prep plan — YourTechBuddy</title>
+<meta name="description" content="Tell us what you're preparing for, by when and what you lack. Get a day-by-day plan on a calendar, with every task linked.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  :root{--t-dsa:#4C8DF6;--t-lld:#A26BE8;--t-hld:#F0954A;--t-lp:#3DBE8B;--t-rev:#8A93A0}
+  [hidden]{display:none!important}
+  .fine{font-size:13px;color:var(--muted);margin:0;line-height:1.5}
+  .err{color:var(--err);font-size:14px;margin:0}
+  /* ---------- questions ---------- */
+  .intake{max-width:860px;padding:24px 26px;display:flex;flex-direction:column;gap:22px}
+  .q{display:flex;flex-direction:column;gap:10px;border:0;padding:0;margin:0;min-width:0}
+  .q > legend,.q > .ql{padding:0;font:600 15px var(--sans);color:var(--text)} .q small{font-weight:400;color:var(--muted)}
+  .q > legend{margin-bottom:10px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px}
+  .pills label{cursor:pointer;position:relative}
+  .pills input{position:absolute;opacity:0;width:1px;height:1px}
+  .pills span{display:inline-block;padding:7px 14px;border:1px solid var(--border-strong);border-radius:99px;font:500 14px var(--sans);color:var(--text);background:var(--panel)}
+  .pills input:checked + span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .pills input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+  .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .fld{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--muted)}
+  .fld input,.fld select,.intake textarea{padding:9px 11px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);color:var(--text);font:400 14.5px var(--sans);width:100%;box-sizing:border-box}
+  .intake textarea{min-height:96px;resize:vertical;line-height:1.5}
+  .fld input:focus,.fld select:focus,.intake textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .levels{display:flex;flex-direction:column;gap:8px}
+  .lv{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;font-size:14px}
+  .lv .pills span{padding:5px 12px;font-size:13.5px}
+  .sublabel{font:500 13.5px var(--sans);color:var(--muted)}
+  .go{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  /* ---------- plan header ---------- */
+  .top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+  .sum{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+  .sum p{margin:0;line-height:1.55}
+  .focus{display:flex;flex-wrap:wrap;gap:6px}
+  .focus span{font-size:12.5px;padding:4px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:500}
+  .stats{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+  .big{font:700 28px var(--sans);line-height:1} .big small{font:500 13px var(--sans);color:var(--muted);margin-left:6px}
+  .bar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden} .bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+  .banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--warn);background:var(--warn-soft);border-radius:var(--r);margin-bottom:16px;font-size:14px}
+  .banner b{font-weight:600} .banner .btn{margin-left:auto}
+  /* ---------- calendar ---------- */
+  .cal-wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:18px;align-items:start}
+  .cal{padding:14px 14px 16px}
+  .cal-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .cal-h h2{margin:0 auto 0 4px;font:600 17px var(--sans)}
+  .cal-h button{min-width:34px;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel);color:var(--text);cursor:pointer;font:500 14px var(--sans)}
+  .cal-h button:disabled{opacity:.35;cursor:default}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:0 4px 10px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+  .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .dow{font:600 11.5px var(--mono);color:var(--faint);text-align:center;padding:2px 0 4px;text-transform:uppercase}
+  .day{min-height:92px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel);padding:5px 6px;display:flex;flex-direction:column;gap:3px;text-align:left;cursor:pointer;font:inherit;color:inherit;min-width:0}
+  .day:hover{border-color:var(--border-strong)}
+  .day.out{opacity:.35;cursor:default;background:transparent}
+  .day.off{background:var(--panel2)}
+  .day.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .day.sel{background:var(--accent-soft);border-color:var(--accent)}
+  .day.iv{border-color:var(--err)}
+  .dn{display:flex;align-items:center;gap:6px;font:600 12.5px var(--mono);color:var(--muted)}
+  .day.today .dn{color:var(--accent)}
+  .dn em{margin-left:auto;font:500 11px var(--mono);font-style:normal;color:var(--faint)}
+  .dn .ok{margin-left:auto;color:var(--ok);font-size:13px}
+  .chipt{display:block;font-size:11.5px;line-height:1.3;padding:2px 5px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--text)}
+  .chipt.done{opacity:.5;text-decoration:line-through}
+  .more{font-size:11px;color:var(--muted)}
+  .ivtag{font-size:11.5px;font-weight:600;color:var(--err)}
+  /* ---------- the selected day ---------- */
+  .dp{padding:18px 18px 20px;position:sticky;top:20px}
+  .dp h3{margin:0;font:700 18px var(--sans)} .dp .sub{margin:2px 0 14px;font-size:13.5px;color:var(--muted)}
+  .tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .task{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:12px;border:1px solid var(--border);border-left:4px solid var(--c);border-radius:var(--r-sm);background:var(--panel)}
+  .task input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ok);cursor:pointer}
+  .task.done{opacity:.6} .task.done .tt{text-decoration:line-through}
+  .tt{font-weight:600;font-size:14.5px;line-height:1.35;color:var(--text);text-decoration:none} a.tt:hover{color:var(--accent)}
+  .tm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:12.5px;color:var(--muted)}
+  .tg{font:600 11px var(--mono);padding:1px 6px;border-radius:4px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);text-transform:uppercase}
+  .tl{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+  .tl a{font-size:13px;color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--border-strong)} .tl a:hover{color:var(--accent)}
+  .empty{padding:18px 6px;color:var(--muted);font-size:14px;text-align:center}
+  .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .lock{max-width:760px}
+  .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+  .how div{padding:14px 16px} .how b{display:block;margin-bottom:4px} .how p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.5}
+  .busy{display:flex;align-items:center;gap:12px;padding:22px 24px;max-width:860px}
+  .spin{width:20px;height:20px;flex:none;border:2.5px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (max-width:1000px){ .cal-wrap,.top{grid-template-columns:minmax(0,1fr)} .dp{position:static} }
+  @media (max-width:640px){
+    .day{min-height:54px;padding:4px} .chipt{font-size:0;height:5px;padding:0;border-left:0;background:var(--c)} .dn em{display:none} .more,.ivtag{display:none}
+    .lv{grid-template-columns:1fr} .how{grid-template-columns:1fr} .intake{padding:18px 16px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page">
+  <div class="ph"><div><h1>My prep plan</h1><p>Tell us what you're preparing for and what you lack. You get a day-by-day plan on a calendar, built from this site's topics, problems and mock interviews.</p></div></div>
+
+  <div id="loading" class="busy panel"><span class="spin"></span><span>Loading your plan…</span></div>
+
+  <!-- not Premium -->
+  <section id="locked" hidden>
+    <div class="how">
+      <div class="panel"><b>1. Tell us about you</b><p>Target role and company, interview date, the hours you have, your rounds and what you feel weak at.</p></div>
+      <div class="panel"><b>2. Get a calendar</b><p>Topics are picked for your gaps and spread over your days so no day is overloaded. Revision days included.</p></div>
+      <div class="panel"><b>3. Follow it</b><p>Every task links to the notes, problems or mock interview. Tick it off; missed tasks move forward in one click.</p></div>
+    </div>
+    <div class="lock" id="pw"></div>
+  </section>
+
+  <!-- the questions -->
+  <form id="intake" class="panel intake" hidden novalidate>
+    <fieldset class="q"><legend>What are you preparing for?</legend>
+      <div class="pills">
+        <label><input type="radio" name="role" value="sde1"><span>SDE1 / new grad</span></label>
+        <label><input type="radio" name="role" value="sde2" checked><span>SDE2 / mid-level</span></label>
+        <label><input type="radio" name="role" value="sde3"><span>SDE3 / senior</span></label>
+        <label><input type="radio" name="role" value="other"><span>Other</span></label>
+      </div>
+      <div class="row2"><label class="fld">Company<select id="company"><option value="">Any company / not decided</option></select></label></div>
+    </fieldset>
+
+    <fieldset class="q"><legend>By when?</legend>
+      <div class="pills">
+        <label><input type="radio" name="when" value="date" checked><span>I have an interview date</span></label>
+        <label><input type="radio" name="when" value="days"><span>No date yet</span></label>
+      </div>
+      <div class="row2">
+        <label class="fld" id="f-date">Interview date<input type="date" id="end"></label>
+        <label class="fld" id="f-days" hidden>Plan for<select id="days"><option value="14">2 weeks</option><option value="30" selected>1 month</option><option value="45">6 weeks</option><option value="60">2 months</option><option value="90">3 months</option></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="q"><legend>Which rounds? <small>Pick all that you'll face.</small></legend>
+      <div class="pills" id="rounds">
+        <label><input type="checkbox" value="dsa" checked><span>DSA</span></label>
+        <label><input type="checkbox" value="lld" checked><span>Low level design</span></label>
+        <label><input type="checkbox" value="hld"><span>System design (HLD)</span></label>
+        <label><input type="checkbox" value="lp"><span>Behavioural</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="q"><legend>How strong are you in each?</legend>
+      <div class="levels" id="levels"></div>
+    </fieldset>
+
+    <fieldset class="q"><legend>How much time do you have?</legend>
+      <div class="row2">
+        <label class="fld">Hours on a weekday<select id="weekday"></select></label>
+        <label class="fld">Hours on a weekend day<select id="weekend"></select></label>
+      </div>
+      <span class="sublabel">Days off (no study)</span>
+      <div class="pills" id="off"></div>
+    </fieldset>
+
+    <fieldset class="q"><legend>About you</legend>
+      <div class="row2">
+        <label class="fld">Years of experience<input type="number" id="years" min="0" max="40" value="2"></label>
+        <label class="fld">Current role and stack (optional)<input type="text" id="background" maxlength="400" placeholder="e.g. Backend at a fintech, Java and Spring"></label>
+      </div>
+    </fieldset>
+
+    <label class="q"><span class="ql">What do you feel you lack? <small>The more honest, the better the plan.</small></span>
+      <textarea id="gaps" maxlength="1000" placeholder="e.g. I freeze on graph and DP problems, I've never designed a full system, my OOP is fine"></textarea>
+    </label>
+
+    <div class="go">
+      <button class="btn primary lg" id="build">Build my plan</button>
+      <button class="btn ghost" type="button" id="cancel" hidden>Cancel</button>
+      <p class="fine">Takes about 20 seconds. A new plan replaces your current one.</p>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+
+  <div id="busy" class="busy panel" hidden><span class="spin"></span><span>Picking topics for your gaps and laying them on your calendar…</span></div>
+
+  <!-- the plan -->
+  <section id="view" hidden>
+    <div class="banner" id="late" hidden></div>
+    <div class="top">
+      <div class="panel sum"><p id="summary"></p><div class="focus" id="focus"></div><p class="fine" id="unsched" hidden></p></div>
+      <div class="panel stats">
+        <div class="big" id="countdown"></div>
+        <div><div class="bar"><i id="pbar"></i></div><p class="fine" id="ptext" style="margin-top:6px"></p></div>
+        <p class="fine" id="week"></p>
+      </div>
+    </div>
+    <div class="cal-wrap">
+      <div class="panel cal">
+        <div class="cal-h"><h2 id="month"></h2><button id="prev" aria-label="Previous month">‹</button><button id="todayb">Today</button><button id="next" aria-label="Next month">›</button></div>
+        <div class="legend" id="legend"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <aside class="panel dp" id="dp" aria-live="polite"></aside>
+    </div>
+    <div class="acts">
+      <button class="btn" id="edit">Change my answers and rebuild</button>
+      <button class="btn ghost" id="del">Delete plan</button>
+    </div>
+  </section>
+</main>
+<footer></footer>
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id), esc = YTB.esc;
+  const TRACK = { dsa: ['DSA', 'var(--t-dsa)', 'DSA'], lld: ['LLD', 'var(--t-lld)', 'Low level design'], hld: ['HLD', 'var(--t-hld)', 'System design'], lp: ['Behavioural', 'var(--t-lp)', 'Behavioural'], rev: ['Revision', 'var(--t-rev)', 'Revision'] };
+  const LEVELS = [[1, 'New to it'], [2, 'Some practice'], [3, 'Confident']];
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addD = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const today = () => ymd(new Date());
+  const hrs = (min) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? ' ' + (min % 60) + 'm' : ''}` : `${min}m`);
+  const nice = (s, o = { weekday: 'long', day: 'numeric', month: 'long' }) => parse(s).toLocaleDateString('en-IN', o);
+  const col = (t) => (TRACK[t] || TRACK.rev)[1];
+  // short names for the calendar chips: "Amazon DSA list: Graphs (1 of 2)" → "Graphs (1 of 2)"
+  const short = (t) => {
+    const s = t.title;
+    if (t.kind === 'mock') return s.replace(/^Mock interview: /, 'Mock: ');
+    if (t.kind === 'company') return s.replace(/^[^:]+: /, '');
+    if (t.track === 'lp') return s.replace(/: write 2 STAR.*$/, '').replace(/^Behavioural: /, '');
+    if (t.kind === 'revise') return s.split(':')[0];
+    return s;
+  };
+  let data = null, month = null, sel = today();
+
+  const show = (which) => ['loading', 'locked', 'intake', 'busy', 'view'].forEach((id) => { $(id).hidden = id !== which; });
+  const loaded = {};
+  const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = `../assets/${f}.js`; s.onload = ok; s.onerror = no; document.head.appendChild(s); }));
+
+  /* ---------- the questions ---------- */
+  function fillForm() {
+    $('weekday').innerHTML = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8].map((h) => `<option value="${h}" ${h === 2 ? 'selected' : ''}>${h} h</option>`).join('');
+    $('weekend').innerHTML = [0, 1, 2, 3, 4, 5, 6, 8].map((h) => `<option value="${h}" ${h === 4 ? 'selected' : ''}>${h ? h + ' h' : 'None'}</option>`).join('');
+    $('off').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" value="${d}"><span>${DOW[d]}</span></label>`).join('');
+    $('end').min = addD(today(), 3); $('end').max = addD(today(), 120); $('end').value = addD(today(), 30);
+    drawLevels();
+  }
+  async function companies() {
+    try { await load('companies'); } catch { return; }
+    const C = window.YTBCompanies, keep = $('company').value;
+    if (C && $('company').options.length < 2) $('company').insertAdjacentHTML('beforeend', C.list.map((c) => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join(''));
+    $('company').value = keep;
+  }
+  const rounds = () => [...$('rounds').querySelectorAll('input:checked')].map((i) => i.value);
+  function drawLevels(prev = {}) {
+    const keep = Object.fromEntries([...$('levels').querySelectorAll('input:checked')].map((i) => [i.name.slice(3), i.value]));
+    $('levels').innerHTML = rounds().map((t) => `<div class="lv"><span>${TRACK[t][2]}</span><div class="pills">${LEVELS.map(([v, l]) =>
+      `<label><input type="radio" name="lv-${t}" value="${v}" ${String(prev[t] || keep[t] || 2) === String(v) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`).join('')
+      || '<p class="fine">Pick at least one round above.</p>';
+  }
+  $('rounds').addEventListener('change', () => drawLevels());
+  const syncWhen = () => { const d = document.querySelector('input[name=when]:checked').value === 'date'; $('f-date').hidden = !d; $('f-days').hidden = d; };
+  document.querySelectorAll('input[name=when]').forEach((r) => r.addEventListener('change', syncWhen));
+  function setForm(i) {
+    const pick = (name, v) => { const el = document.querySelector(`input[name=${name}][value="${v}"]`); if (el) el.checked = true; };
+    pick('role', i.role); $('company').value = i.company || '';
+    pick('when', i.interview ? 'date' : 'days'); syncWhen();
+    if (i.interview && i.end > addD(today(), 2)) $('end').value = i.end;
+    $('rounds').querySelectorAll('input').forEach((x) => { x.checked = (i.rounds || []).includes(x.value); });
+    drawLevels(i.levels || {});
+    $('weekday').value = String(i.weekday); $('weekend').value = String(i.weekend);
+    $('off').querySelectorAll('input').forEach((x) => { x.checked = (i.off || []).includes(Number(x.value)); });
+    $('years').value = i.years ?? 2; $('background').value = i.background || ''; $('gaps').value = i.gaps || '';
+  }
+  function readForm() {
+    const when = document.querySelector('input[name=when]:checked').value, r = rounds();
+    return {
+      role: document.querySelector('input[name=role]:checked').value, company: $('company').value,
+      interview: when === 'date', end: when === 'date' ? $('end').value : '', days: Number($('days').value),
+      rounds: r, levels: Object.fromEntries(r.map((t) => [t, Number((document.querySelector(`input[name=lv-${t}]:checked`) || {}).value || 2)])),
+      weekday: Number($('weekday').value), weekend: Number($('weekend').value), off: [...$('off').querySelectorAll('input:checked')].map((x) => Number(x.value)),
+      years: Number($('years').value) || 0, background: $('background').value.trim(), gaps: $('gaps').value.trim(),
+    };
+  }
+  $('intake').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('err').textContent = '';
+    const intake = readForm();
+    if (!intake.rounds.length) { $('err').textContent = 'Pick at least one round.'; return; }
+    if (intake.interview && (!intake.end || intake.end < addD(today(), 3))) { $('err').textContent = 'Pick an interview date at least 3 days away.'; $('end').focus(); return; }
+    if (!intake.weekday && !intake.weekend) { $('err').textContent = 'Add some hours.'; return; }
+    if (intake.off.length === 7) { $('err').textContent = 'Every day is marked as off. Untick at least one.'; return; }
+    show('busy');
+    try {
+      await Promise.all(['dsa', 'lldtopics', 'patterns', 'companies', 'prep'].map(load));
+      const catalog = window.YTBPrep.catalog(intake);
+      data = await YTB.api('/api/plan', { method: 'POST', body: { intake, catalog, today: today() } });
+      if (YTB.track) YTB.track('prep-plan-made');
+      sel = today(); month = null; $('cancel').hidden = true; drawPlan(); show('view'); scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) { show('intake'); $('err').textContent = (err && err.message) || 'Something went wrong. Try again.'; }
+  });
+
+  /* ---------- the plan ---------- */
+  const doneSet = () => new Set(data.done || []);
+  function byDay() { const m = {}; for (const t of data.plan.tasks) (m[t.date] = m[t.date] || []).push(t); return m; }
+  function drawPlan() {
+    const P = data.plan, I = data.intake, done = doneSet(), t0 = today();
+    $('summary').textContent = P.summary || '';
+    $('focus').innerHTML = (P.focus || []).map((f) => `<span>${esc(f)}</span>`).join('');
+    const un = P.unscheduled || [];
+    $('unsched').hidden = !un.length;
+    $('unsched').textContent = un.length ? `${un.length} more topic${un.length > 1 ? 's' : ''} (${hrs(un.reduce((s, x) => s + x.min, 0))}) didn't fit in your hours. Add hours or days and rebuild to include ${un.length > 1 ? 'them' : 'it'}.` : '';
+    const left = Math.round((parse(I.end) - parse(t0)) / 864e5);
+    $('countdown').innerHTML = left > 0 ? `${left}<small>day${left > 1 ? 's' : ''} ${I.interview ? 'to your interview' : 'left in this plan'}</small>`
+      : `<span style="font-size:20px">${I.interview ? 'Interview day is here. Good luck!' : 'This plan has ended. Make a new one below.'}</span>`;
+    const real = P.tasks.filter((t) => t.kind !== 'revise'), nd = real.filter((t) => done.has(t.k)).length;
+    $('pbar').style.width = real.length ? Math.round(nd / real.length * 100) + '%' : '0';
+    $('ptext').textContent = `${nd} of ${real.length} tasks done`;
+    const wk = P.tasks.filter((t) => t.date >= t0 && t.date < addD(t0, 7) && !done.has(t.k));
+    $('week').textContent = wk.length ? `Next 7 days: ${wk.length} task${wk.length > 1 ? 's' : ''}, ${hrs(wk.reduce((s, x) => s + x.min, 0))}` : '';
+    const late = P.tasks.filter((t) => t.date < t0 && !done.has(t.k) && t.kind !== 'revise');
+    $('late').hidden = !late.length || left < 1;
+    $('late').innerHTML = late.length ? `<span><b>${late.length} task${late.length > 1 ? 's' : ''} from earlier days ${late.length > 1 ? "aren't" : "isn't"} done.</b> That happens. Move ${late.length > 1 ? 'them' : 'it'} forward and the rest of the plan shifts to fit.</span><button class="btn sm primary" id="resched">Move unfinished tasks forward</button>` : '';
+    $('legend').innerHTML = [...I.rounds, 'rev'].map((t) => `<span><i style="background:${col(t)}"></i>${TRACK[t][0]}</span>`).join('');
+    if (!month) { const s = sel >= I.start && sel <= I.end ? sel : I.start; month = parse(s); month.setDate(1); }
+    drawCal(); drawDay();
+  }
+  function drawCal() {
+    const I = data.intake, map = byDay(), done = doneSet(), t0 = today();
+    const first = new Date(month), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7)); // weeks start on Monday
+    $('month').textContent = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const lastM = parse(I.end); lastM.setDate(1); const firstM = parse(I.start); firstM.setDate(1);
+    $('prev').disabled = first <= firstM; $('next').disabled = first >= lastM;
+    let html = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div class="dow">${d}</div>`).join('');
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (i >= 35 && d.getMonth() !== first.getMonth()) break;
+      const s = ymd(d), list = map[s] || [], inMonth = d.getMonth() === first.getMonth();
+      const inPlan = s >= I.start && s <= I.end, iv = s === I.end && I.interview;
+      const off = inPlan && !iv && (I.off || []).includes(d.getDay());
+      const allDone = list.length && list.every((t) => done.has(t.k));
+      const mins = list.reduce((a, t) => a + t.min, 0);
+      const chips = list.slice(0, 3).map((t) => `<span class="chipt ${done.has(t.k) ? 'done' : ''}" style="--c:${col(t.track)}" title="${esc(t.title)}">${esc(short(t))}</span>`).join('');
+      const out = !inMonth || !inPlan;
+      html += `<button type="button" class="day ${out ? 'out' : ''} ${off ? 'off' : ''} ${s === t0 ? 'today' : ''} ${s === sel && !out ? 'sel' : ''} ${iv ? 'iv' : ''}" data-d="${s}" ${out ? 'tabindex="-1"' : ''} aria-label="${esc(nice(s))}${list.length ? `, ${list.length} tasks` : ''}">`
+        + `<span class="dn">${d.getDate()}${allDone ? '<span class="ok" aria-label="all done">✓</span>' : mins ? `<em>${hrs(mins)}</em>` : ''}</span>`
+        + `${iv ? '<span class="ivtag">🎯 Interview</span>' : off && !list.length ? '<span class="more">Day off</span>' : ''}${chips}${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ''}</button>`;
+    }
+    $('grid').innerHTML = html;
+  }
+  function drawDay() {
+    const I = data.intake, list = byDay()[sel] || [], done = doneSet();
+    const mins = list.reduce((a, t) => a + t.min, 0);
+    const iv = sel === I.end && I.interview, off = (I.off || []).includes(parse(sel).getDay());
+    const task = (t) => {
+      const d = done.has(t.k);
+      return `<li class="task ${d ? 'done' : ''}" style="--c:${col(t.track)}"><input type="checkbox" data-k="${esc(t.k)}" ${d ? 'checked' : ''} aria-label="Done: ${esc(t.title)}">
+        <div><a class="tt" href="../${esc(t.href)}">${esc(t.title)}</a>
+        <div class="tm"><span class="tg">${t.kind === 'mock' ? 'Mock' : esc((TRACK[t.track] || TRACK.rev)[0])}</span>${hrs(t.min)}${t.chapter && t.kind === 'learn' ? ` · ${esc(t.chapter)}` : ''}</div>
+        ${(t.links || []).length ? `<ul class="tl">${t.links.map((l) => `<li><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)} ↗</a></li>`).join('')}</ul>` : ''}</div></li>`;
+    };
+    $('dp').innerHTML = `<h3>${sel === today() ? 'Today' : esc(nice(sel, { weekday: 'long' }))}</h3><p class="sub">${esc(nice(sel, { day: 'numeric', month: 'long', year: 'numeric' }))}${mins ? ` · ${hrs(mins)}` : ''}</p>`
+      + (list.length ? `<ul class="tasks">${list.map(task).join('')}</ul>`
+        : `<div class="empty">${iv ? '🎯 Interview day. Sleep well, eat, and trust the work you put in.' : sel < I.start || sel > I.end ? 'Outside your plan.' : off ? 'Day off. Rest is part of the plan.' : 'Nothing planned for this day.'}</div>`);
+  }
+  $('grid').addEventListener('click', (e) => { const b = e.target.closest('.day:not(.out)'); if (!b) return; sel = b.dataset.d; drawCal(); drawDay(); if (innerWidth < 1000) $('dp').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('prev').addEventListener('click', () => { month.setMonth(month.getMonth() - 1); drawCal(); });
+  $('next').addEventListener('click', () => { month.setMonth(month.getMonth() + 1); drawCal(); });
+  $('todayb').addEventListener('click', () => { sel = today(); month = parse(sel); month.setDate(1); drawCal(); drawDay(); });
+  $('dp').addEventListener('change', async (e) => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const k = b.dataset.k, on = b.checked, prev = data.done;
+    data.done = on ? [...new Set([...data.done, k])] : data.done.filter((x) => x !== k); drawPlan(); // show it at once, then save
+    try { data.done = (await YTB.api('/api/plan/done', { method: 'POST', body: { k, done: on } })).done; }
+    catch (err) { data.done = prev; drawPlan(); note(err.message); }
+  });
+  $('late').addEventListener('click', async (e) => {
+    const b = e.target.closest('#resched'); if (!b) return;
+    b.disabled = true; b.textContent = 'Moving…';
+    try { data = await YTB.api('/api/plan/reschedule', { method: 'POST', body: { today: today() } }); sel = today(); month = null; drawPlan(); }
+    catch (err) { b.disabled = false; b.textContent = 'Move unfinished tasks forward'; note(err.message); }
+  });
+  function note(msg) { $('late').hidden = false; $('late').innerHTML = `<span>${esc(msg || 'Something went wrong. Try again.')}</span>`; }
+  $('edit').addEventListener('click', () => { setForm(data.intake); $('cancel').hidden = false; $('err').textContent = ''; show('intake'); scrollTo({ top: 0 }); });
+  $('cancel').addEventListener('click', () => show('view'));
+  let delArmed = false;
+  $('del').addEventListener('click', async () => {
+    if (!delArmed) { delArmed = true; $('del').textContent = 'Click again to delete'; setTimeout(() => { delArmed = false; $('del').textContent = 'Delete plan'; }, 4000); return; }
+    try { await YTB.api('/api/plan', { method: 'DELETE' }); data = null; $('cancel').hidden = true; show('intake'); } catch (err) { note(err.message); }
+  });
+
+  /* ---------- start ---------- */
+  function locked() { $('pw').innerHTML = YTB.paywall({ title: 'The prep planner is part of Premium', text: 'Get a day-by-day plan built for your gaps and your interview date, on a calendar, with every task linked.' }); show('locked'); }
+  async function start() {
+    fillForm(); companies();
+    if (!YTB.user) return; // the sign-in wall covers the page
+    let a = YTB.accessNow();
+    if (!a || !a.unlocked) a = await YTB.access(); // the remembered answer can be stale right after buying
+    if (!a.unlocked) return locked();
+    try {
+      const r = await YTB.api('/api/plan');
+      if (r.plan) { data = r; drawPlan(); show('view'); } else show('intake');
+    } catch (err) {
+      if (/premium/i.test(err.message || '')) locked();
+      else { show('intake'); $('err').textContent = err.message; }
+    }
+  }
+  start();
+})();
+</script>
+</body>
+</html>

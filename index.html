@@ -339,6 +339,15 @@
     if (st.lld) $('tp-lld').innerHTML = st.lld.done ? `${bar(st.lld.done, st.lld.total)}${st.lld.done} of ${st.lld.total} read` : `${st.lld.total} topics`;
     const c = st.continue;
     if (c) { $('cta').href = c.href; $('cta').textContent = c.started ? `Continue: ${c.name}` : 'Start with DSA'; }
+    // Premium with a prep plan: the one button opens today's tasks instead
+    if (YTB.user && YTB.accessNow()?.unlocked) YTB.api('/api/plan').then((r) => {
+      if (!r.plan) return;
+      const d = new Date(), t0 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const done = new Set(r.done || []), left = r.plan.tasks.filter((t) => t.date === t0 && !done.has(t.k));
+      const late = r.plan.tasks.filter((t) => t.date < t0 && !done.has(t.k) && t.kind !== 'revise').length;
+      $('cta').href = YTB.root + 'prep/';
+      $('cta').textContent = left.length ? `Today's plan: ${left.length} task${left.length > 1 ? 's' : ''}` : late ? `Catch up on your plan (${late} left)` : 'Open my prep plan';
+    }).catch(() => {});
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
