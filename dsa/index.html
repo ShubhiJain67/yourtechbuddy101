@@ -24,6 +24,17 @@
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
   .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+  .topic .qn{margin-left:auto;flex:none;font:500 11px var(--mono);color:var(--muted);padding-top:3px}
+  .topic .qn.all{color:var(--ok)}
+  /* practice questions under each topic: open on LeetCode, tick when solved (same ticks as the practice box) */
+  .qs{list-style:none;margin:0 0 6px;padding:0 12px 0 48px;display:flex;flex-direction:column}
+  .qs li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;line-height:1.3;min-width:0}
+  .qs input{width:15px;height:15px;margin:0;flex:none;accent-color:var(--ok);cursor:pointer}
+  .qs a,.qs button{min-width:0;flex:1;color:var(--muted);text-decoration:none;background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .qs a:hover,.qs button:hover{color:var(--accent)}
+  .qs a::after{content:' ↗';font-size:11px;opacity:.6}
+  .qs li.done a{text-decoration:line-through;color:var(--faint)}
+  .qs .lq{font-size:11px;opacity:.7}
   .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
@@ -331,13 +342,28 @@
     $('lc-n').textContent = L.length ? `${n}/${L.length} solved` : '';
     $('lc-list').innerHTML = L.map((l, i) => { const k = S.key(l.u), d = S.has(k); return `<li class="${d ? 'done' : ''}"><input type="checkbox" id="lc-${i}" data-solved="${esc(k)}" ${d ? 'checked' : ''} aria-label="Solved: ${esc(l.t)}"><a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a><span class="src">LeetCode ↗</span></li>`; }).join('');
   }
-  $('lc-list').addEventListener('change', (e) => { const b = e.target.closest('[data-solved]'); if (!b) return; YTB.solved.set(b.dataset.solved, b.checked); drawLc(cur); });
+  $('lc-list').addEventListener('change', (e) => { const b = e.target.closest('[data-solved]'); if (!b) return; YTB.solved.set(b.dataset.solved, b.checked); drawLc(cur); drawList.keepScroll = true; drawList(); });
+  // ticks in the left list: same store as the practice box and the company checklists
+  $('plist').addEventListener('change', (e) => { const b = e.target.closest('[data-solved]'); if (!b) return; YTB.solved.set(b.dataset.solved, b.checked); drawList.keepScroll = true; drawList(); if (cur) drawLc(cur); });
   function drawList() {
     const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
-    const lock = (t) => (isLocked(t) ? '<span class="lk" title="Premium">🔒</span>' : '');
-    $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read</span></div><div class="kids">`
-      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${lock(t)}</button>`).join('')
+    const S = YTB.solved, sk = (l) => S.key(l.u);
+    const qs = (t) => t.links || [], solvedIn = (t) => qs(t).filter((l) => S.has(sk(l))).length;
+    const allQ = ch.items.flatMap(qs), allDone = ch.items.reduce((n, t) => n + solvedIn(t), 0);
+    // locked topics show their questions but open the topic (and its paywall) instead of LeetCode
+    const sub = (t) => !qs(t).length ? '' : `<ol class="qs">${qs(t).map((l) => {
+      if (isLocked(t)) return `<li><span class="lq">🔒</span><button type="button" data-k="${t.key}" title="${esc(l.t)}: Premium">${esc(l.t)}</button></li>`;
+      const k = sk(l), d = S.has(k);
+      return `<li class="${d ? 'done' : ''}"><input type="checkbox" data-solved="${esc(k)}" ${d ? 'checked' : ''} aria-label="Solved: ${esc(l.t)}"><a href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.t)}: solve on LeetCode">${esc(l.t)}</a></li>`;
+    }).join('')}</ol>`;
+    const count = (t) => (isLocked(t) ? '<span class="lk" title="Premium">🔒</span>'
+      : qs(t).length ? `<span class="qn ${solvedIn(t) === qs(t).length ? 'all' : ''}" title="Questions solved">${solvedIn(t)}/${qs(t).length}</span>` : '');
+    const pl0 = $('plist'), keep = pl0.scrollTop, same = pl0.dataset.ch === ch.key; // ticking shouldn't jump the list
+    $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read${allQ.length ? ` · ${allDone} of ${allQ.length} questions solved` : ''}</span></div><div class="kids">`
+      + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${count(t)}</button>${sub(t)}`).join('')
       + '</div>';
+    pl0.dataset.ch = ch.key;
+    if (same && drawList.keepScroll) { pl0.scrollTop = keep; drawList.keepScroll = false; return; }
     const pl = $('plist'), c = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
     if (c && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, c.offsetTop - pl.clientHeight / 2);
   }
