@@ -151,6 +151,13 @@
   .sub-h{font:600 15px var(--sans);margin:0 0 -6px}
   .vsoon{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--border-strong);border-radius:var(--r);background:var(--panel2)}
   .vsoon span{flex:1;min-width:200px;line-height:1.5;color:var(--muted)} .vsoon b{display:block;color:var(--text)}
+  .asks{display:flex;flex-direction:column;gap:8px}
+  .asks details{border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel)}
+  .asks summary{padding:11px 14px;font-weight:500;font-size:14.5px;cursor:pointer;list-style:none;display:flex;gap:10px;line-height:1.45}
+  .asks summary::before{content:"Q";flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:600 11px var(--mono)}
+  .asks details[open] summary{border-bottom:1px solid var(--border)}
+  .asks details p{margin:0;padding:11px 14px 13px 44px;font-size:14.5px;line-height:1.6;color:var(--text)}
+  .asks-h{display:flex;align-items:baseline;gap:10px} .asks-h small{color:var(--muted);font-size:12.5px;font-weight:400}
   .lvl{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font:600 10.5px var(--mono);color:var(--muted);border:1px solid var(--border)}
 </style>
 </head>
@@ -181,6 +188,8 @@
         <h3 class="sub-h" id="deep-h" hidden>Deep dives</h3>
         <ul class="pts" id="deep" hidden></ul>
         <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
+        <h3 class="sub-h asks-h">Questions interviewers ask <small>Try answering first, then open</small></h3>
+        <div class="asks" id="asks"></div>
         <div class="self"><b id="self-t">Think it through</b><p id="practice"></p>
           <div class="acts"><a class="btn primary" id="mock" href="../practice/?track=hld" hidden>Try a system design mock interview</a><label class="selfdone"><input type="checkbox" id="self-done"> I've worked it out</label></div></div>
         <div class="markrow" id="markrow"></div>
@@ -244,6 +253,7 @@
     $('pts').innerHTML = li(it.points);
     $('deep').hidden = $('deep-h').hidden = !it.deep; $('deep').innerHTML = it.deep ? li(it.deep) : '';
     $('tip').textContent = it.tip;
+    $('asks').innerHTML = (it.asks || []).map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
     $('self-t').textContent = design ? 'Follow-up question' : 'Think it through'; $('practice').textContent = it.practice;
     $('mock').hidden = !design;
     $('self-done').checked = YTB.solved.has('hld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
@@ -282,13 +292,14 @@
     if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
   });
   const BLURB = {
-    basics: 'How the round works, requirements, estimation, latency numbers, APIs and scaling out.',
+    basics: 'How the round works, requirements, estimation, latency and numbers, TCP/HTTP, APIs and scaling out.',
     traffic: 'DNS, CDNs, load balancers and API gateways: how a request reaches your servers.',
-    data: 'Picking a database, SQL vs NoSQL, indexes, replication, sharding, caching, blob storage and search.',
-    distributed: 'CAP and PACELC, consistency, unique IDs, idempotency, sagas and consensus.',
-    async: 'Queues, Kafka, polling vs SSE vs WebSockets, batch vs stream.',
-    reliability: 'Availability, retries and circuit breakers, rate limiting, monitoring and security.',
-    designs: '13 full designs from a URL shortener to Uber and payments, each worked step by step.',
+    data: 'Databases, modeling, transactions and locking, storage engines, replication, sharding, caching, Redis, geo, analytics.',
+    distributed: 'CAP, consistency, quorums, clocks, gossip, conflicts, IDs, idempotency, sagas, consensus and locks.',
+    async: 'Queues, Kafka in depth, real-time delivery, scheduled jobs, webhooks, backpressure, batch vs stream.',
+    architecture: 'Monolith vs microservices, service discovery, service mesh, events, CQRS, multi-tenancy and migrations.',
+    reliability: 'SLOs, retries and circuit breakers, deployments, disaster recovery, capacity, rate limiting, monitoring and security.',
+    designs: `${(getCh('designs') || { items: [] }).items.length} full designs from a URL shortener to a stock exchange, each worked step by step.`,
   };
 
   /* ---------- the roadmap: foundations → building blocks → designs → mock interviews ---------- */
@@ -298,15 +309,16 @@
     data: { title: 'Storing data', ch: 'data' },
     distributed: { title: 'Distributed systems', ch: 'distributed' },
     async: { title: 'Async and real-time', ch: 'async' },
-    reliability: { title: 'Reliability', ch: 'reliability' },
+    architecture: { title: 'Architecture patterns', ch: 'architecture' },
+    reliability: { title: 'Reliability and security', ch: 'reliability' },
     starter: { title: 'Starter designs', ch: 'designs', lvl: 'Starter' },
     core: { title: 'Core designs', ch: 'designs', lvl: 'Core' },
     advanced: { title: 'Advanced designs', ch: 'designs', lvl: 'Advanced' },
     mocks: { title: 'Mock interviews', href: '../practice/?track=hld', sub: 'Practise with AI review' },
   };
-  const RM_ROWS = [['basics'], ['traffic', 'data'], ['distributed', 'async'], ['reliability'], ['starter'], ['core'], ['advanced'], ['mocks']];
+  const RM_ROWS = [['basics'], ['traffic', 'data'], ['distributed', 'async'], ['architecture', 'reliability'], ['starter'], ['core'], ['advanced'], ['mocks']];
   const RM_EDGES = [['basics', 'traffic'], ['basics', 'data'], ['traffic', 'distributed'], ['data', 'distributed'], ['data', 'async'],
-    ['distributed', 'reliability'], ['async', 'reliability'], ['reliability', 'starter'], ['starter', 'core'], ['core', 'advanced'], ['advanced', 'mocks']];
+    ['distributed', 'architecture'], ['async', 'reliability'], ['architecture', 'starter'], ['reliability', 'starter'], ['starter', 'core'], ['core', 'advanced'], ['advanced', 'mocks']];
   function roadmap() {
     const r = read();
     const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.lvl || it.level === n.lvl).map((it) => ({ c, it })) : []; };
@@ -341,7 +353,7 @@
     overviewOn = true;
     $('pl').hidden = true; $('ov').hidden = false;
     $('title').textContent = 'System design';
-    $('intro').textContent = 'Learn the building blocks one at a time, then put them together in full designs, then practise in mock interviews. Videos are coming soon; every topic has written notes now.';
+    $('intro').textContent = 'Everything a good company expects you to know: the building blocks one at a time, then full designs, each with the questions interviewers actually ask. Videos are coming soon; every topic has written notes now.';
     document.title = 'System design notes — YourTechBuddy';
     const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it) => ({ c, it, k: c.key + ':' + it.key })));
     const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
