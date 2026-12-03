@@ -1126,7 +1126,7 @@ Rules:
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
 // One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
-const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 399;
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 999;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
@@ -1196,7 +1196,7 @@ async function listFeedback(env) {
 
 /* ---------- Welcome offer: WELCOME_PCT% off if you buy within WELCOME_MINUTES of signing up ---------- */
 // Real deadline: it's worked out from users.created_at here, so the timer on the site can't be gamed and never resets.
-const welcomeCfg = (env) => ({ pct: Number(env.WELCOME_PCT) || 25, mins: Number(env.WELCOME_MINUTES) || 15 });
+const welcomeCfg = (env) => ({ pct: Number(env.WELCOME_PCT) || 50, mins: Number(env.WELCOME_MINUTES) || 15 });
 async function welcomeOffer(env, user) {
   if (!user || user.isAdmin) return null;
   const { pct, mins } = welcomeCfg(env);
@@ -1220,7 +1220,7 @@ const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-
 async function quote(env, slug, couponIn, offer = null) {
   const q = await couponQuote(env, slug, couponIn);
   if (!offer) return q;
-  let final = Math.round((q.price * (100 - offer.pct)) / 100 / 100) * 100; // whole rupees
+  let final = Math.floor((q.price * (100 - offer.pct)) / 100 / 100) * 100; // whole rupees, rounded down (50% of ₹999 = ₹499)
   if (final >= q.final) return { ...q, offer }; // the coupon is already as good or better
   return { ...q, discount: q.price - final, final, welcome: true, offer, message: `Welcome offer: ${offer.pct}% off` + (q.coupon ? ` (better than ${q.coupon})` : '') };
 }

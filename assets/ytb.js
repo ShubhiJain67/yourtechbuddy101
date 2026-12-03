@@ -4,7 +4,7 @@
    - Offline mode: courses from courses/courses.js, progress saved in this browser only. */
 (function () {
   const CFG = window.YTB_CONFIG || {};
-  const WELCOME = Object.assign({ pct: 25, mins: 15 }, CFG.welcome || {}); // new accounts: pct% off Premium for their first mins minutes
+  const WELCOME = Object.assign({ pct: 50, mins: 15 }, CFG.welcome || {}); // new accounts: pct% off Premium for their first mins minutes
   const API = (CFG.apiBase || '').replace(/\/+$/, '');
   const apiOn = !!API;
   const authOn = apiOn && !!CFG.googleClientId;
@@ -376,7 +376,7 @@
     .ov-card .ov-f{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px;font-size:12.5px;color:var(--muted)}
     .ov-card .ov-f .ov-bar{flex:1;margin:0;height:6px}
     .ov-card.extra{border-style:dashed;background:var(--panel2)}`;
-  // the ₹399 pass paywall, shared by courses, notes, company checklists and mock interviews
+  // the ₹999 pass paywall, shared by courses, notes, company checklists and mock interviews
   css += `
     .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
     .pw h3{margin:0;font-size:20px} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--text)}
@@ -725,7 +725,7 @@
     });
   }
   /* ---------------- Buying the pass (Razorpay Checkout) ----------------
-     One ₹399 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
+     One ₹999 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
      order and checks Razorpay's signature, so a purchase can't be faked from the browser. Resolves true once unlocked. */
   async function buyPass(coupon) {
     const slug = 'pass';
@@ -792,14 +792,14 @@
       }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
   }
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
-  function priceText() { return `₹${CFG.passPrice || 399}`; } // a function so it's ready before YTB is built
+  function priceText() { return `₹${CFG.passPrice || 999}`; } // a function so it's ready before YTB is built
 
   /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }.
      The last answer is remembered in this browser, so pages can draw at once (accessNow) while access()
      re-checks with the server in the background. */
   let accessP = null;
   const ACC_KEY = 'ytb:access';
-  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 399, days: 365 });
+  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 999, days: 365 });
   function accessNow() {
     if (!session || !apiOn) return noAccess();
     const c = LS.get(ACC_KEY, null);
@@ -888,10 +888,10 @@
   // "New here?" line for visitors who aren't signed in. finalInr: the price they see now (with a coupon), if any.
   // Empty when a coupon already beats the welcome price, since offers don't combine.
   // Who sees what:
-  //   signed out, no creator code  → ~~₹399~~ ₹299 "when you sign up", valid for 15 minutes after signing up
-  //   creator code (signed in or out) → ~~₹399~~ creator price "because you came from X's video" (no welcome offer)
-  //   signed in, welcome offer live → ~~₹399~~ ₹299 with the countdown everywhere
-  function welcomeInr() { return Math.round(((CFG.passPrice || 399) * (100 - WELCOME.pct)) / 100); }
+  //   signed out, no creator code  → ~~₹999~~ ₹499 "when you sign up", valid for 15 minutes after signing up
+  //   creator code (signed in or out) → ~~₹999~~ creator price "because you came from X's video" (no welcome offer)
+  //   signed in, welcome offer live → ~~₹999~~ ₹499 with the countdown everywhere
+  function welcomeInr() { return Math.floor(((CFG.passPrice || 999) * (100 - WELCOME.pct)) / 100); }
   function welcomeNote(hasCode = false) {
     if (session || !WELCOME.pct || hasCode) return '';
     return `🎁 Sign up now and Premium is ₹${welcomeInr()}. The offer is valid for ${WELCOME.mins} minutes after you sign up.`;
@@ -902,7 +902,7 @@
   }
   function creatorLine(q) { return `Because you came from ${q.by}'s video: ₹${Math.round(q.discount / 100)} off`; }
   const offerLive = () => !!wOffer && wOffer.ends > Date.now();
-  const offerPrice = () => Math.round(((CFG.passPrice || 399) * (100 - (wOffer ? wOffer.pct : WELCOME.pct))) / 100);
+  const offerPrice = () => Math.floor(((CFG.passPrice || 999) * (100 - (wOffer ? wOffer.pct : WELCOME.pct))) / 100);
   function fmtLeft() { const ms = wOffer ? Math.max(0, wOffer.ends - Date.now()) : 0, m = Math.floor(ms / 60000), sec = Math.floor((ms % 60000) / 1000); return `${m}:${String(sec).padStart(2, '0')}`; }
   // locked topics this person has run into: shown in "what you're missing"
   function seeLocked() { try { const k = location.pathname + location.search, s = LS.get('ytb:locked-seen', []); if (!s.includes(k)) { s.push(k); LS.set('ytb:locked-seen', s.slice(-200)); } } catch {} }

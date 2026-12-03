@@ -52,7 +52,7 @@
   const { esc } = YTB, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
   const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
   const SITE = 'https://yourtechbuddy101.com';
-  let coupons = [], price = 399, courses = [];
+  let coupons = [], price = 999, courses = [];
   const fmt = (t) => t ? new Date(t * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const off = (c) => c.percent_off ? `${c.percent_off}%` : `₹${c.amount_off / 100}`;
   const finalPrice = (c) => { const f = Math.round(c.percent_off ? price * (100 - c.percent_off) / 100 : price - c.amount_off / 100); return f > 0 && f < 1 ? 1 : Math.max(f, 0); }; // same rounding as checkout
