@@ -153,7 +153,8 @@
   const TRACK_META = Object.fromEntries(YTBTracks.KEYS.map((k) => { const t = YTBTracks.get(k); return [k, { name: t.round, tag: t.tag, icon: t.icon, time: t.time, desc: t.desc }]; }));
   const urlTrack = () => { const t = new URLSearchParams(location.search).get('track'); return YTBTracks.valid(t) ? t : null; };
   let track = urlTrack() || YTBTracks.KEYS[0], mode = urlTrack() ? 'list' : 'choose';
-  let problems = null, attempts = [], diff = '', q = '', usage = null, showAll = false, access = null;
+  // access: what this browser last heard from the server, so locks show at once (re-checked below)
+  let problems = null, attempts = [], diff = '', q = '', usage = null, showAll = false, access = YTB.user ? YTB.accessNow() : null;
   const cls = (s) => s == null ? 'none' : s >= 7 ? 'hi' : s >= 5 ? 'mid' : 'lo';
   const ago = (t) => { const d = Math.floor(Date.now() / 1000 - t); return d < 3600 ? Math.max(1, Math.round(d / 60)) + 'm ago' : d < 86400 ? Math.round(d / 3600) + 'h ago' : Math.round(d / 86400) + 'd ago'; };
   const avg = (a) => { const v = Object.values(a.scores || {}); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length * 10) / 10 : null; };
@@ -251,7 +252,10 @@
     });
     const locked = !!(usage && !usage.unlimited && usage.startedToday?.[track]);
     const TR = YTBTracks.get(track).label;
-    const acc = access && access.mocks && access.mocks[track];
+    // not known yet for a signed-in visitor: assume the free plan (lock everything but the free problems) until the server answers
+    const guess = YTB.user && !(access && access.mocks) && !(access && access.unlocked)
+      ? { unlocked: false, left: 1, freeSlugs: problems.filter((p) => (p.track || 'lld') === track).slice(0, 2).map((p) => p.slug) } : null;
+    const acc = (access && access.mocks && access.mocks[track]) || (access && access.unlocked ? { unlocked: true } : guess);
     // one free interview of each type (on the first 2 problems); the rest are in the Premium package
     const paidOnly = !!(acc && !acc.unlocked && !(usage && usage.unlimited));
     const freeSet = new Set(paidOnly ? acc.freeSlugs || [] : []);
@@ -259,8 +263,8 @@
     const passLocked = (p) => paidOnly && (freeUsed || !freeSet.has(p.slug));
     $('quota').innerHTML = !YTB.user ? `<div class="panel quota"><i class="dot"></i><span><b>One free ${TR} interview.</b> Sign in to start.</span></div>`
       : !usage ? '' : usage.unlimited ? `<div class="panel quota"><i class="dot"></i><span><b>Admin:</b> no daily interview limit for you.</span></div>`
-      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (one a day) unlocks with the Premium package (₹${access.price} for a year, access to the full website). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
-      : paidOnly && !locked ? `<div class="panel quota"><i class="dot"></i><span><b>You get one free ${TR} interview</b>, on either of the first ${freeSet.size} problems. Everything else 🔒 unlocks with the Premium package (₹${access.price} for a year). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
+      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (one a day) unlocks with the Premium package (${access && access.price ? '₹' + access.price : YTB.priceText()} for a year, access to the full website). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
+      : paidOnly && !locked ? `<div class="panel quota"><i class="dot"></i><span><b>You get one free ${TR} interview</b>, on either of the first ${freeSet.size} problems. Everything else 🔒 unlocks with the Premium package (${access && access.price ? '₹' + access.price : YTB.priceText()} for a year). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
       : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${TR} interview.</b> A new one unlocks at 5:30 AM IST. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Can't wait? Book a live mock ↗</a></span></div>`
       : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interview is ready.</b> You get one of each type a day.</span></div>`;
     const list = problems.filter((p) => (p.track || 'lld') === track && (!diff || p.difficulty === diff) && (!q || (p.title + ' ' + p.summary).toLowerCase().includes(q)));
@@ -299,12 +303,18 @@
   show();
   (async () => {
     if (!YTB.apiOn) { $('rows').innerHTML = '<div class="empty">Mock interviews need the site\'s API, which isn\'t configured yet.</div>'; return; }
+    if (YTB.user) YTB.access().catch(() => {}); // start the access check now, alongside the problem list
     try { problems = (await YTB.api('/api/practice/problems')).problems; }
     catch (e) { $('rows').innerHTML = `<div class="empty">Couldn't load problems: ${esc(e.message)}</div>`; return; }
     show();
     if (YTB.user) {
-      try { [attempts, usage] = await Promise.all([YTB.api('/api/practice/attempts').then((r) => r.attempts), YTB.api('/api/practice/usage')]); } catch {}
-      try { access = await YTB.api('/api/pay/access'); } catch {}
+      // attempts, usage and access load together (they were one after another, so locks appeared late)
+      const [mine, acc] = await Promise.all([
+        Promise.all([YTB.api('/api/practice/attempts').then((r) => r.attempts), YTB.api('/api/practice/usage')]).catch(() => null),
+        YTB.access().catch(() => null),
+      ]);
+      if (mine) [attempts, usage] = mine;
+      if (acc) access = acc;
       show();
     }
   })();
