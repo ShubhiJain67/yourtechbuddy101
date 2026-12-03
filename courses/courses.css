@@ -374,6 +374,16 @@ footer a:hover{color:var(--text)}
 .dps i small{position:absolute;top:1px;left:0;right:0;font:500 9.5px var(--mono);color:var(--faint)}
 .dps i.cur{background:var(--accent);border-color:var(--accent);color:var(--on-accent)} .dps i.cur small{color:var(--on-accent)}
 .dps i.path{background:var(--ok);border-color:var(--ok);color:var(--on-accent)} .dps i.path small{color:var(--on-accent)}
+/* array strips v2 */
+.dps.hasptr{padding-bottom:18px}
+.dps.hasptr > div{row-gap:22px}
+.dps i b{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 3px);font:700 10.5px var(--mono);color:var(--accent);white-space:nowrap}
+.dps i.dim{opacity:.32}
+.dps i.src{background:rgba(217,164,65,.28);border-color:#d9a441}
+.dps i.lft{background:rgba(20,120,140,.14);border-color:var(--accent)}
+.dpw td.dim{opacity:.3}
+.dpw table.wide td{min-width:28px;padding:0 3px;font-size:13px}
+.dpw table.wide th{padding:4px 3px}
 .dpts{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .dpt{min-width:0;max-width:100%}
 .dpt p{margin:0 0 6px;font-size:13px;color:var(--muted)}

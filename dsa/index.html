@@ -273,7 +273,7 @@
     key = key || vs[0][0];
     $('vtabs').hidden = vs.length < 2;
     $('vtabs').innerHTML = vs.length < 2 ? '' : vs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === key}" data-vz="${k}">${YTB.esc(l)}</button>`).join('');
-    viz.load(key === t.viz ? t : { ...t, viz: key, weighted: D.WEIGHTED.includes(key) });
+    viz.load(key === t.viz ? t : { ...t, viz: key, graph: !t.rl && !D.BAR_VIZ.includes(key), weighted: D.WEIGHTED.includes(key) });
     $('legend').innerHTML = legendFor(t, key).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
   }
   $('vtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-vz]'); if (b && b.getAttribute('aria-selected') !== 'true') showViz(cur, b.dataset.vz); });
@@ -284,7 +284,8 @@
   const ARR_VIZ = ['linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
   const LEGEND_GRID = [['var(--accent)', 'current cell'], ['#d9a441', 'on the path'], ['var(--ok)', 'visited / safe'], ['var(--err)', 'flipped / conflict'], ['var(--border-strong)', 'wall']];
   const LEGEND_DP = [['var(--accent)', 'filling now'], ['#d9a441', 'cells it reads'], ['var(--ok)', 'answer / chosen']];
-  const legendFor = (t, key) => (t.rl ? LEGEND_RL : D.DP_VIZ.includes(key) ? LEGEND_DP : D.GRID_VIZ.includes(key) ? LEGEND_GRID : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(key) ? LEGEND_ARR : LEGEND_SORT);
+  const LEGEND_ARR2 = [['var(--accent)', 'current'], ['#d9a441', 'being compared'], ['var(--ok)', 'answer / done'], ['var(--border-strong)', 'ruled out (faded)']];
+  const legendFor = (t, key) => (t.rl ? LEGEND_RL : D.ARR2_VIZ.includes(key) ? LEGEND_ARR2 : D.DP_VIZ.includes(key) ? LEGEND_DP : D.GRID_VIZ.includes(key) ? LEGEND_GRID : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(key) ? LEGEND_ARR : LEGEND_SORT);
   const LEGEND_GRAPH = [['var(--accent)', 'current / checking'], ['#d9a441', 'on the path'], ['var(--ok)', 'done / chosen edge'], ['var(--err)', 'conflict / skipped']];
 
   /* ---------- comparison table ---------- */

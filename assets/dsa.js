@@ -2001,7 +2001,7 @@
     g.snap = (note, info = '') => ({ dp: JSON.parse(JSON.stringify({ top: g.top, tables: g.tables })), note, info, ds: g.ds ? JSON.parse(JSON.stringify(g.ds)) : null });
     return g;
   }
-  const strip = (label, items, hi = {}) => ({ label, items: items.map(String), hi });
+  const strip = (label, items, hi = {}, ptr = {}) => ({ label, items: items.map(String), hi, ptr });
   const show = (x) => (x === Infinity ? INF : x === -Infinity ? '−∞' : x == null ? '' : String(x));
 
   /* recursion trees for climbing stairs: ways(n) = ways(n - 1) + ways(n - 2) */
@@ -2379,10 +2379,325 @@
   /* draw a dp frame: input strips on top, then one or more tables */
   function drawDP(f) {
     const e = YTB.esc, { top, tables } = f.dp;
-    const strips = (top || []).map((s) => `<div class="dps"><span>${e(s.label)}</span><div>${s.items.map((x, i) => `<i class="${s.hi[i] || ''}"><small>${i}</small>${e(x)}</i>`).join('')}</div></div>`).join('');
-    const tbls = tables.map((t) => `<div class="dpt">${t.title ? `<p>${e(t.title)}</p>` : ''}<div class="dpw"><table><thead><tr>${t.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${t.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${t.c[`${r},${c}`] || ''}${x === '' ? ' em' : ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
+    const strips = (top || []).map((s) => { const ptr = s.ptr || {}, has = s.items.some((_, i) => ptr[i]); return `<div class="dps${has ? ' hasptr' : ''}"><span>${e(s.label)}</span><div>${s.items.map((x, i) => `<i class="${s.hi[i] || ''}"><small>${i}</small>${e(x)}${ptr[i] ? `<b>${e(ptr[i])}</b>` : ''}</i>`).join('')}</div></div>`; }).join('');
+    const tbls = tables.map((t) => `<div class="dpt">${t.title ? `<p>${e(t.title)}</p>` : ''}<div class="dpw"><table class="${t.head.length > 10 ? 'wide' : ''}"><thead><tr>${t.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${t.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${t.c[`${r},${c}`] || ''}${x === '' ? ' em' : ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
     return `<div class="dpv">${strips}<div class="dpts">${tbls}</div></div>`;
   }
+
+  /* ---------------- searching & building blocks: arrays drawn as boxes with pointers ---------------- */
+  const rangeCls = (n, lo, hi, extra = {}) => { const c = {}; for (let i = 0; i < n; i++) c[i] = i < lo || i > hi ? 'dim' : ''; return { ...c, ...extra }; };
+
+  function* bsGeneric(a, title, intro, decide, finish) {
+    const g = dpRec(); let lo = 0, hi = a.length - 1;
+    const draw = (c, ptr) => { g.top = [strip(title, a, c, ptr)]; g.tables = []; };
+    draw(rangeCls(a.length, lo, hi), { [lo]: 'lo', [hi]: 'hi' });
+    yield g.snap(intro.note, intro.info);
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1, d = decide(a, lo, mid, hi);
+      draw(rangeCls(a.length, lo, hi, { [mid]: 'cur', ...(d.also || {}) }), { [lo]: 'lo', [hi]: lo === hi ? 'lo hi' : 'hi', [mid]: mid === lo ? 'lo mid' : 'mid' });
+      yield g.snap(d.note, `lo=${lo}, mid=${mid}, hi=${hi}`);
+      lo = d.lo ?? lo; hi = d.hi ?? hi;
+    }
+    draw(rangeCls(a.length, lo, hi, { [lo]: 'path' }), { [lo]: 'lo = hi' });
+    yield g.snap(finish(a, lo), 'O(log n)');
+  }
+
+  Object.assign(V, {
+    *freqMap() {
+      const words = 'the cat and the hat and the bat'.split(' '), m = new Map(), g = dpRec();
+      const draw = (i) => { g.top = [strip('words', words, i == null ? {} : { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'HashMap word → count', v: [...m].map(([k, v]) => `${k}: ${v}`), hi: i == null ? [] : [[...m.keys()].indexOf(words[i])] }]; };
+      draw();
+      yield g.snap('Count how often each word appears. One pass: for every word, map[word] = map[word] + 1. Each lookup is O(1) on average.', 'Instead of a nested loop counting each word: O(n²) → O(n)');
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i], had = m.get(w) || 0; m.set(w, had + 1); draw(i);
+        yield g.snap(had ? `"${w}" is already in the map: ${had} → ${had + 1}.` : `"${w}" is new: put it in with count 1.`);
+      }
+      const best = [...m].sort((x, y) => y[1] - x[1])[0];
+      g.ds[0].hi = [[...m.keys()].indexOf(best[0])];
+      yield g.snap(`Most frequent: "${best[0]}" with ${best[1]}. Read the answer straight from the map.`, 'Same pattern: anagrams, first unique character, majority element');
+    },
+    *twoSum() {
+      const a = [3, 8, 4, 1, 6], target = 10, seen = new Map(), g = dpRec();
+      const draw = (i, c = {}) => { g.top = [strip('nums', a, { ...(i == null ? {} : { [i]: 'cur' }), ...c })]; g.tables = []; g.ds = [{ t: 'seen: value → index', v: [...seen].map(([k, v]) => `${k}→${v}`) }]; };
+      draw();
+      yield g.snap(`Two Sum: find two numbers that add up to ${target}. For each number, ask the map: have I already seen ${target} − x?`, 'One pass, O(n), instead of checking every pair, O(n²)');
+      for (let i = 0; i < a.length; i++) {
+        const need = target - a[i];
+        if (seen.has(need)) { draw(i, { [i]: 'path', [seen.get(need)]: 'path' }); yield g.snap(`${a[i]} needs ${need}, and ${need} was seen at index ${seen.get(need)}. Answer: [${seen.get(need)}, ${i}].`); return; }
+        draw(i);
+        yield g.snap(`${a[i]} needs ${need}: not seen yet. Remember ${a[i]} → ${i}.`);
+        seen.set(a[i], i); draw(i);
+      }
+    },
+    *prefixK() {
+      const a = [1, 2, 3, -1, 1, 2], k = 3, m = new Map([[0, 1]]), pre = [], g = dpRec();
+      let sum = 0, count = 0;
+      const draw = (i, c = {}) => { g.top = []; g.tables = [{ title: '', head: ['i', ...a.map((_, j) => j)], rows: [['nums', ...a], ['prefix', ...a.map((_, j) => (pre[j] ?? ''))]], c }]; g.ds = [{ t: 'map: prefix → times seen', v: [...m].map(([p, v]) => `${p}: ${v}`) }, { t: 'count', v: [count] }]; };
+      draw(-1);
+      yield g.snap(`Count subarrays with sum ${k}. A subarray i..j sums to k exactly when prefix[j] − prefix[i − 1] = k, so at each j look up how many earlier prefixes equal prefix[j] − k.`, 'Start the map with {0: 1}: the empty prefix');
+      for (let j = 0; j < a.length; j++) {
+        sum += a[j]; pre[j] = sum;
+        const hit = m.get(sum - k) || 0; count += hit;
+        draw(j, { [`0,${j + 1}`]: 'src', [`1,${j + 1}`]: 'cur' });
+        yield g.snap(`prefix = ${sum}. Need earlier prefix ${sum} − ${k} = ${sum - k}: seen ${hit} time${hit === 1 ? '' : 's'}, so count += ${hit}.`);
+        m.set(sum, (m.get(sum) || 0) + 1); draw(j, { [`1,${j + 1}`]: 'cur' });
+      }
+      draw(-1);
+      yield g.snap(`${count} subarrays sum to ${k}. One pass, O(n). Works with negative numbers, where a sliding window would fail.`);
+    },
+    *productExcept() {
+      const a = [1, 2, 3, 4], n = a.length, L = Array(n).fill(null), R = Array(n).fill(null), ans = Array(n).fill(null), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: '', head: ['i', ...a.map((_, i) => i)], rows: [['nums', ...a], ['left (before i)', ...L.map(show)], ['right (after i)', ...R.map(show)], ['answer', ...ans.map(show)]], c }]; };
+      draw();
+      yield g.snap('Product of Array Except Self, without division. answer[i] = (product of everything left of i) × (product of everything right of i).', 'Two passes: left to right, then right to left');
+      let p = 1;
+      for (let i = 0; i < n; i++) { L[i] = p; draw({ [`1,${i + 1}`]: 'cur', ...(i ? { [`0,${i}`]: 'src', [`1,${i}`]: 'src' } : {}) }); yield g.snap(`left[${i}] = ${i ? `left[${i - 1}] × nums[${i - 1}] = ${p}` : '1 (nothing to the left)'}.`); p *= a[i]; }
+      p = 1;
+      for (let i = n - 1; i >= 0; i--) { R[i] = p; draw({ [`2,${i + 1}`]: 'cur', ...(i < n - 1 ? { [`0,${i + 2}`]: 'src', [`2,${i + 2}`]: 'src' } : {}) }); yield g.snap(`right[${i}] = ${i < n - 1 ? `right[${i + 1}] × nums[${i + 1}] = ${p}` : '1 (nothing to the right)'}.`); p *= a[i]; }
+      for (let i = 0; i < n; i++) { ans[i] = L[i] * R[i]; draw({ [`3,${i + 1}`]: 'cur', [`1,${i + 1}`]: 'src', [`2,${i + 1}`]: 'src' }); yield g.snap(`answer[${i}] = ${L[i]} × ${R[i]} = ${ans[i]}.`); }
+      draw(Object.fromEntries(a.map((_, i) => [`3,${i + 1}`, 'path'])));
+      yield g.snap('Done in O(n). Follow-up: store left in the answer array and keep right as one running variable for O(1) extra space.');
+    },
+    *rainWater() {
+      const h = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], n = h.length, L = Array(n).fill(null), R = Array(n).fill(null), W = Array(n).fill(null), g = dpRec();
+      const draw = (c = {}) => { g.tables = [{ title: '', head: ['i', ...h.map((_, i) => i)], rows: [['height', ...h], ['max left', ...L.map(show)], ['max right', ...R.map(show)], ['water', ...W.map(show)]], c }]; };
+      draw();
+      yield g.snap('Trapping Rain Water: water above bar i = min(highest bar on its left, highest on its right) − its own height. Precompute both sides.', 'Prefix max from the left, suffix max from the right');
+      for (let i = 0; i < n; i++) { L[i] = Math.max(i ? L[i - 1] : 0, h[i]); }
+      draw(Object.fromEntries(h.map((_, i) => [`1,${i + 1}`, 'cur'])));
+      yield g.snap('Left pass: max left[i] = max(max left[i − 1], height[i]).');
+      for (let i = n - 1; i >= 0; i--) { R[i] = Math.max(i < n - 1 ? R[i + 1] : 0, h[i]); }
+      draw(Object.fromEntries(h.map((_, i) => [`2,${i + 1}`, 'cur'])));
+      yield g.snap('Right pass: max right[i] = max(max right[i + 1], height[i]).');
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        W[i] = Math.min(L[i], R[i]) - h[i]; total += W[i];
+        if (!W[i]) continue;
+        draw({ [`3,${i + 1}`]: 'cur', [`1,${i + 1}`]: 'src', [`2,${i + 1}`]: 'src', [`0,${i + 1}`]: 'src' });
+        yield g.snap(`i=${i}: min(${L[i]}, ${R[i]}) − ${h[i]} = ${W[i]} unit${W[i] > 1 ? 's' : ''} of water.`, `Total so far: ${total}`);
+      }
+      draw(Object.fromEntries(h.map((_, i) => [`3,${i + 1}`, W[i] ? 'path' : ''])));
+      yield g.snap(`Total water: ${total}. O(n) time, O(n) space; two pointers can do it in O(1) space.`);
+    },
+    *diffArray() {
+      const n = 5, books = [[1, 2, 10], [2, 3, 20], [2, 5, 25]], diff = Array(n + 2).fill(0), res = Array(n + 1).fill(null), g = dpRec();
+      const draw = (c = {}, b = null) => { g.top = [strip('bookings [first, last, seats]', books.map((x) => `[${x.join(', ')}]`), b == null ? {} : { [b]: 'cur' })]; g.tables = [{ title: '', head: ['flight', ...Array.from({ length: n + 1 }, (_, i) => i + 1)], rows: [['diff', ...diff.slice(1, n + 2)], ['seats', ...res.slice(1).map(show), '']], c }]; };
+      draw();
+      yield g.snap('Corporate Flight Bookings. Adding seats to every flight in a range one by one is slow. Instead write +seats where the range starts and −seats just after it ends.', 'Each update is O(1), whatever the range length');
+      for (let b = 0; b < books.length; b++) {
+        const [l, r, v] = books[b];
+        diff[l] += v; diff[r + 1] -= v;
+        draw({ [`0,${l}`]: 'cur', [`0,${r + 1}`]: 'src' }, b);
+        yield g.snap(`Booking [${l}, ${r}, ${v}]: diff[${l}] += ${v}, diff[${r + 1}] −= ${v}.`);
+      }
+      let run = 0;
+      for (let i = 1; i <= n; i++) { run += diff[i]; res[i] = run; draw({ [`1,${i}`]: 'cur', [`0,${i}`]: 'src' }); yield g.snap(`Running sum of diff up to flight ${i}: ${run} seats.`); }
+      draw(Object.fromEntries(Array.from({ length: n }, (_, i) => [`1,${i + 1}`, 'path'])));
+      yield g.snap(`Seats per flight: ${res.slice(1).join(', ')}. O(updates + n) instead of O(updates × n).`, 'The 2D version (add to a rectangle) uses four corner marks');
+    },
+    *cyclicSort() {
+      const a = [4, 3, 2, 7, 8, 2, 3, 1], g = dpRec();
+      let i = 0;
+      const draw = (c = {}, ptr = {}) => { g.top = [strip('nums', a, c, ptr), strip('home of', a.map((_, k) => k + 1))]; g.tables = []; };
+      draw({}, { 0: 'i' });
+      yield g.snap('Cyclic Sort: values are 1..n, so value v belongs at index v − 1. At each i, swap a[i] to its home until a[i] is home or its home already holds the same value.', 'Each swap puts one number home for good: O(n) total');
+      while (i < a.length) {
+        const v = a[i], home = v - 1;
+        if (a[home] !== v) {
+          draw({ [i]: 'cur', [home]: 'src' }, { [i]: 'i' });
+          yield g.snap(`a[${i}] = ${v} belongs at index ${home}, which holds ${a[home]}. Swap them.`);
+          [a[i], a[home]] = [a[home], a[i]];
+          draw({ [home]: 'path' }, { [i]: 'i' });
+          yield g.snap(`${v} is home. Stay at i = ${i} and check the new value ${a[i]}.`);
+        } else {
+          draw({ [i]: home === i ? 'path' : 'dim' }, { [i]: 'i' });
+          yield g.snap(home === i ? `a[${i}] = ${v} is already home. Move on.` : `a[${i}] = ${v} is a duplicate: its home ${home} already holds ${v}. Move on.`);
+          i++;
+        }
+      }
+      const miss = a.map((v, k) => (v !== k + 1 ? k : -1)).filter((k) => k >= 0);
+      draw(Object.fromEntries(a.map((v, k) => [k, v === k + 1 ? 'path' : 'cur'])));
+      yield g.snap(`Now scan: every index whose value is not index + 1 is a missing number: ${miss.map((k) => k + 1).join(', ')}. The values sitting there (${miss.map((k) => a[k]).join(', ')}) are the duplicates.`, 'Missing Number, Find All Duplicates, First Missing Positive');
+    },
+    *indexMark() {
+      const a = [4, 3, 2, 7, 8, 2, 3, 1], g = dpRec(), dup = [];
+      const draw = (c = {}, ptr = {}) => { g.top = [strip('nums', a, c, ptr)]; g.tables = []; g.ds = [{ t: 'appears twice', v: dup }]; };
+      draw();
+      yield g.snap('Values are 1..n, so use the array as its own "seen" set: value v owns index v − 1. Seeing v flips a[v − 1] negative. Already negative means v was seen before.', 'O(n) time, O(1) extra space');
+      for (let i = 0; i < a.length; i++) {
+        const v = Math.abs(a[i]), k = v - 1;
+        if (a[k] < 0) { dup.push(v); draw({ [i]: 'cur', [k]: 'path' }, { [i]: 'i' }); yield g.snap(`Read ${v} (use |a[${i}]|). a[${k}] is already negative: ${v} was seen before. Duplicate!`); }
+        else { a[k] = -a[k]; draw({ [i]: 'cur', [k]: 'src' }, { [i]: 'i' }); yield g.snap(`Read ${v}. Flip a[${k}] to ${a[k]} to mark "${v} seen".`); }
+      }
+      draw(Object.fromEntries(a.map((v, k) => [k, v > 0 ? 'path' : ''])));
+      yield g.snap(`Duplicates: ${dup.join(', ')}. Any index still positive was never marked, so index + 1 is missing: ${a.map((v, k) => (v > 0 ? k + 1 : null)).filter(Boolean).join(', ')}.`, 'Restore the signs afterwards if the input must not change');
+    },
+    *boyerMoore() {
+      const a = [2, 2, 1, 1, 1, 2, 2], g = dpRec();
+      let cand = null, cnt = 0;
+      const draw = (i) => { g.top = [strip('nums', a, i == null ? {} : { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'candidate', v: [cand ?? '—'] }, { t: 'count', v: [cnt] }]; };
+      draw();
+      yield g.snap('Majority Element (appears more than n/2 times). Think of it as a fight: every different value cancels one vote. A true majority cannot be cancelled out.', 'O(n) time, O(1) space');
+      for (let i = 0; i < a.length; i++) {
+        let msg;
+        if (!cnt) { cand = a[i]; cnt = 1; msg = `Count is 0: ${a[i]} becomes the candidate, count 1.`; }
+        else if (a[i] === cand) { cnt++; msg = `${a[i]} matches the candidate: count up to ${cnt}.`; }
+        else { cnt--; msg = `${a[i]} differs: they cancel, count down to ${cnt}.`; }
+        draw(i); yield g.snap(msg);
+      }
+      draw();
+      yield g.snap(`Candidate ${cand} survives. If a majority is not guaranteed, do one more pass to count it.`);
+    },
+    *boyerMoore3() {
+      const a = [3, 2, 3, 1, 1, 1, 2, 1], g = dpRec();
+      let c1 = null, n1 = 0, c2 = null, n2 = 0;
+      const draw = (i, c = {}) => { g.top = [strip('nums', a, { ...(i == null ? {} : { [i]: 'cur' }), ...c })]; g.tables = []; g.ds = [{ t: 'candidate 1', v: [`${c1 ?? '—'} (${n1})`] }, { t: 'candidate 2', v: [`${c2 ?? '—'} (${n2})`] }]; };
+      draw();
+      yield g.snap(`More than n/3 times: at most 2 values can qualify, so keep 2 candidates. A value different from both cancels one vote from each.`, `n = ${a.length}, so a winner needs more than ${Math.floor(a.length / 3)}`);
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i]; let msg;
+        if (x === c1) { n1++; msg = `${x} = candidate 1: count up.`; }
+        else if (x === c2) { n2++; msg = `${x} = candidate 2: count up.`; }
+        else if (!n1) { c1 = x; n1 = 1; msg = `Slot 1 is empty: ${x} takes it.`; }
+        else if (!n2) { c2 = x; n2 = 1; msg = `Slot 2 is empty: ${x} takes it.`; }
+        else { n1--; n2--; msg = `${x} matches neither: both counts go down.`; }
+        draw(i); yield g.snap(msg);
+      }
+      const res = [c1, c2].filter((c) => c != null && a.filter((x) => x === c).length > a.length / 3).sort((x, y) => x - y);
+      draw(null, Object.fromEntries(a.map((x, i) => [i, res.includes(x) ? 'path' : ''])));
+      yield g.snap(`Second pass to verify the counts: ${res.join(', ')} appear${res.length === 1 ? 's' : ''} more than n/3 times.`, 'The verify pass is required here: survivors are only candidates');
+    },
+    *rotMin() {
+      yield* bsGeneric([15, 18, 2, 3, 6, 12], 'nums',
+        { note: 'Find the minimum of a rotated sorted array. Compare mid with hi: if a[mid] > a[hi], the drop (and the minimum) is to the right of mid.', info: 'Keep hi = mid when mid might be the answer' },
+        (a, lo, mid, hi) => (a[mid] > a[hi]
+          ? { note: `a[mid] = ${a[mid]} > a[hi] = ${a[hi]}: the right half contains the drop. lo = mid + 1.`, lo: mid + 1, also: { [hi]: 'src' } }
+          : { note: `a[mid] = ${a[mid]} ≤ a[hi] = ${a[hi]}: mid..hi is sorted, so the minimum is mid or to its left. hi = mid.`, hi: mid, also: { [hi]: 'src' } }),
+        (a, i) => `Minimum ${a[i]} at index ${i}, so the array was rotated ${i} times.`);
+    },
+    *searchRot() {
+      const a = [4, 5, 6, 7, 0, 1, 2], t = 0, g = dpRec();
+      let lo = 0, hi = a.length - 1;
+      const draw = (c, ptr) => { g.top = [strip('nums', a, c, ptr)]; g.tables = []; };
+      draw(rangeCls(a.length, lo, hi), { [lo]: 'lo', [hi]: 'hi' });
+      yield g.snap(`Search ${t} in a rotated sorted array. At every step one half is fully sorted. If the target lies inside that sorted half go there, otherwise go to the other half.`, '');
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1, c = rangeCls(a.length, lo, hi, { [mid]: 'cur' }), ptr = { [lo]: 'lo', [hi]: 'hi', [mid]: 'mid' };
+        if (a[mid] === t) { draw({ ...c, [mid]: 'path' }, ptr); yield g.snap(`a[${mid}] = ${t}. Found at index ${mid}.`, 'O(log n)'); return; }
+        let msg;
+        if (a[lo] <= a[mid]) {
+          for (let k = lo; k <= mid; k++) if (k !== mid) c[k] = 'src';
+          if (a[lo] <= t && t < a[mid]) { msg = `Left half ${a[lo]}..${a[mid]} is sorted and holds ${t}: go left.`; hi = mid - 1; }
+          else { msg = `Left half ${a[lo]}..${a[mid]} is sorted but ${t} is not in it: go right.`; lo = mid + 1; }
+        } else {
+          for (let k = mid; k <= hi; k++) if (k !== mid) c[k] = 'src';
+          if (a[mid] < t && t <= a[hi]) { msg = `Right half ${a[mid]}..${a[hi]} is sorted and holds ${t}: go right.`; lo = mid + 1; }
+          else { msg = `Right half ${a[mid]}..${a[hi]} is sorted but ${t} is not in it: go left.`; hi = mid - 1; }
+        }
+        draw(c, ptr); yield g.snap(msg, 'Amber = the half that is sorted');
+      }
+      yield g.snap(`${t} is not in the array: return -1.`);
+    },
+    *peakBs() {
+      yield* bsGeneric([1, 2, 1, 3, 5, 6, 4], 'nums',
+        { note: 'Find a peak (bigger than both neighbours). Look at mid and mid + 1: if the slope goes up, a peak must exist on the right.', info: 'The array does not need to be sorted' },
+        (a, lo, mid) => (a[mid] < a[mid + 1]
+          ? { note: `${a[mid]} < ${a[mid + 1]}: going uphill, so a peak is to the right. lo = mid + 1.`, lo: mid + 1, also: { [mid + 1]: 'src' } }
+          : { note: `${a[mid]} > ${a[mid + 1]}: going downhill, so mid or something left of it is a peak. hi = mid.`, hi: mid, also: { [mid + 1]: 'src' } }),
+        (a, i) => `Peak ${a[i]} at index ${i}.`);
+    },
+    *singleBs() {
+      yield* bsGeneric([1, 1, 2, 3, 3, 4, 4, 8, 8], 'nums',
+        { note: 'Single Element in a Sorted Array: every value appears twice except one. Before the single one, pairs start at even indexes; after it, at odd ones.', info: 'Check pairs from an even mid' },
+        (a, lo, mid) => {
+          const m = mid % 2 ? mid - 1 : mid;
+          return a[m] === a[m + 1]
+            ? { note: `Even index ${m}: a[${m}] = a[${m + 1}] = ${a[m]}, the pair is intact, so the single element is further right. lo = ${m + 2}.`, lo: m + 2, also: { [m]: 'src', [m + 1]: 'src' } }
+            : { note: `Even index ${m}: a[${m}] = ${a[m]} ≠ a[${m + 1}] = ${a[m + 1]}, the pairing broke at or before ${m}. hi = ${m}.`, hi: m, also: { [m]: 'src' } };
+        },
+        (a, i) => `The single element is ${a[i]} at index ${i}.`);
+    },
+    *bsAnswer() {
+      const w = [3, 2, 2, 4, 1, 4], D = 3, g = dpRec();
+      let lo = Math.max(...w), hi = w.reduce((s, x) => s + x, 0);
+      const caps = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), ok = {};
+      const days = (cap) => { let d = 1, load = 0; const which = []; for (const x of w) { if (load + x > cap) { d++; load = 0; } load += x; which.push('d' + d); } return [d, which]; };
+      const draw = (c = {}, which = null) => {
+        g.top = [strip('packages (day)', w, {}, which ? Object.fromEntries(which.map((x, i) => [i, x])) : {}), strip('capacity', caps, c, Object.fromEntries(caps.map((c2, i) => [i, ok[c2] || ''])))];
+        g.tables = [];
+      };
+      const range = () => Object.fromEntries(caps.map((c2, i) => [i, c2 < lo || c2 > hi ? 'dim' : '']));
+      draw(range());
+      yield g.snap(`Ship packages in order within ${D} days. Answer is between ${lo} (the heaviest package) and ${hi} (everything in one day). Bigger capacity never makes it worse, so binary search the capacity.`, 'Check(cap): greedily fill each day, count the days');
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1, [d, which] = days(mid), good = d <= D;
+        ok[mid] = good ? 'yes' : 'no';
+        draw({ ...range(), [mid - caps[0]]: 'cur' }, which);
+        yield g.snap(`Try capacity ${mid}: it takes ${d} days. ${good ? `That fits, so try smaller: hi = ${mid}.` : `Too many, so it must be bigger: lo = ${mid + 1}.`}`, `lo=${lo}, hi=${hi}`);
+        if (good) hi = mid; else lo = mid + 1;
+        draw(range(), which);
+      }
+      const [, which] = days(lo); ok[lo] = 'yes';
+      draw({ ...range(), [lo - caps[0]]: 'path' }, which);
+      yield g.snap(`Smallest capacity that works: ${lo}. O(n log(sum)): a cheap check run log(range) times.`, 'Koko Eating Bananas, split array largest sum, minimum days for bouquets');
+    },
+    *matrixStair() {
+      const M = [[1, 4, 7, 11], [2, 5, 8, 12], [3, 6, 9, 16], [10, 13, 14, 17]], t = 9, g = dpRec();
+      let r = 0, c = M[0].length - 1;
+      const gone = {};
+      const draw = (extra = {}) => { g.tables = [{ title: 'rows and columns sorted ascending', head: ['', ...M[0].map((_, j) => j)], rows: M.map((row, i) => [i, ...row]), c: { ...gone, ...extra } }]; };
+      draw({ [`0,${c + 1}`]: 'cur' });
+      yield g.snap(`Search ${t}. Start at the top-right corner: everything left of it is smaller, everything below is bigger. So every comparison throws away a whole row or column.`, 'O(rows + cols)');
+      while (r < M.length && c >= 0) {
+        const v = M[r][c];
+        if (v === t) { draw({ [`${r},${c + 1}`]: 'path' }); yield g.snap(`${v} = ${t}: found at (${r}, ${c}).`); return; }
+        if (v > t) { for (let i = r; i < M.length; i++) gone[`${i},${c + 1}`] = 'dim'; c--; draw(c >= 0 ? { [`${r},${c + 1}`]: 'cur' } : {}); yield g.snap(`${v} > ${t}: the whole column below is even bigger. Drop it, move left.`); }
+        else { for (let j = 0; j <= c; j++) gone[`${r},${j + 1}`] = 'dim'; r++; draw(r < M.length ? { [`${r},${c + 1}`]: 'cur' } : {}); yield g.snap(`${v} < ${t}: the whole row to the left is even smaller. Drop it, move down.`); }
+      }
+      yield g.snap(`Walked off the matrix: ${t} is not there.`);
+    },
+    *countNeg() {
+      const M = [[4, 3, 2, -1], [3, 2, 1, -1], [1, 1, -1, -2], [-1, -1, -2, -3]], g = dpRec(), mark = {};
+      let r = M.length - 1, c = 0, count = 0;
+      const draw = (extra = {}) => { g.tables = [{ title: 'rows and columns sorted descending', head: ['', ...M[0].map((_, j) => j)], rows: M.map((row, i) => [i, ...row]), c: { ...mark, ...extra } }]; g.ds = [{ t: 'negatives', v: [count] }]; };
+      draw({ [`${r},1`]: 'cur' });
+      yield g.snap('Count negatives in a matrix sorted in decreasing order. Start bottom-left. A negative there means everything to its right in that row is negative too.', 'O(rows + cols)');
+      while (r >= 0 && c < M[0].length) {
+        if (M[r][c] < 0) {
+          const k = M[0].length - c; count += k;
+          for (let j = c; j < M[0].length; j++) mark[`${r},${j + 1}`] = 'path';
+          r--; draw(r >= 0 ? { [`${r},${c + 1}`]: 'cur' } : {});
+          yield g.snap(`Negative: the rest of row ${r + 1} from column ${c} is negative too, +${k}. Move up.`);
+        } else { c++; draw(c < M[0].length ? { [`${r},${c + 1}`]: 'cur' } : {}); yield g.snap(`Not negative: move right.`); }
+      }
+      draw();
+      yield g.snap(`${count} negatives, checking only ${M.length + M[0].length} cells instead of all ${M.length * M[0].length}.`);
+    },
+    *medianTwo() {
+      const A = [1, 3, 8, 9, 15], B = [7, 11, 18, 19, 21, 25], m = A.length, n = B.length, half = (m + n + 1) >> 1, g = dpRec();
+      let lo = 0, hi = m;
+      const v = (x) => (x === -Infinity ? '−∞' : x === Infinity ? '∞' : x);
+      const draw = (i, j) => {
+        g.top = [strip('A (smaller)', A, Object.fromEntries(A.map((_, k) => [k, k < i ? 'lft' : ''])), { [i - 1]: 'maxL', [i]: 'minR' }), strip('B', B, Object.fromEntries(B.map((_, k) => [k, k < j ? 'lft' : ''])), { [j - 1]: 'maxL', [j]: 'minR' })];
+        g.tables = [];
+      };
+      draw(0, 0);
+      yield g.snap(`Median of two sorted arrays (${m + n} numbers). Cut A after i items and B after j = ${half} − i items, so the left side holds ${half}. The cut is right when every left value ≤ every right value.`, 'Binary search i over the smaller array: O(log(min(m, n)))');
+      while (lo <= hi) {
+        const i = (lo + hi) >> 1, j = half - i;
+        const aL = i ? A[i - 1] : -Infinity, aR = i < m ? A[i] : Infinity, bL = j ? B[j - 1] : -Infinity, bR = j < n ? B[j] : Infinity;
+        draw(i, j);
+        g.ds = [{ t: 'A left max / right min', v: [v(aL), v(aR)] }, { t: 'B left max / right min', v: [v(bL), v(bR)] }];
+        if (aL <= bR && bL <= aR) {
+          const med = (m + n) % 2 ? Math.max(aL, bL) : (Math.max(aL, bL) + Math.min(aR, bR)) / 2;
+          yield g.snap(`i = ${i}, j = ${j}: ${v(aL)} ≤ ${v(bR)} and ${v(bL)} ≤ ${v(aR)}. Valid cut! Odd total, so the median is the biggest left value: max(${v(aL)}, ${v(bL)}) = ${med}.`, 'Even total: average of max(left) and min(right)');
+          return;
+        }
+        if (aL > bR) { yield g.snap(`i = ${i}, j = ${j}: A's left max ${v(aL)} > B's right min ${v(bR)}. Too much from A: move the cut left.`); hi = i - 1; }
+        else { yield g.snap(`i = ${i}, j = ${j}: B's left max ${v(bL)} > A's right min ${v(aR)}. Too little from A: move the cut right.`); lo = i + 1; }
+      }
+    },
+  });
 
   /* draw one graph frame as SVG */
   function drawGraph(f) {
@@ -2622,11 +2937,25 @@
     'interval-dp': [['mcm', 'Matrix chain']],
     'tree-dp': [['treeRob', 'House Robber III']],
     'bitmask-dp': [['bitAssign', 'Assignment over masks']],
+    hashing: [['freqMap', 'Frequency map'], ['twoSum', 'Two Sum']],
+    'prefix-sum': [['prefix', 'Prefix sums'], ['prefixK', 'Subarray sum = k']],
+    'prefix-suffix': [['productExcept', 'Product except self'], ['rainWater', 'Trapping rain water']],
+    'difference-array': [['diffArray', 'Flight bookings']],
+    'cyclic-sort': [['cyclicSort', 'Cyclic sort']],
+    'index-marking': [['indexMark', 'Mark by flipping signs']],
+    'boyer-moore': [['boyerMoore', 'Majority (n/2)'], ['boyerMoore3', 'Two candidates (n/3)']],
+    'modified-binary-search': [['rotMin', 'Rotated minimum'], ['searchRot', 'Search rotated'], ['peakBs', 'Peak'], ['singleBs', 'Single element']],
+    'binary-search-answer': [['bsAnswer', 'Ship within D days']],
+    'sorted-matrix-search': [['matrixStair', 'Search the matrix'], ['countNeg', 'Count negatives']],
+    'median-two-sorted': [['medianTwo', 'Partition search']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
-  const DP_VIZ = ['tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
+  const ARR2_VIZ = ['freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
+  const DP_VIZ = ['prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
   const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
-  T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = true; t.weighted = WEIGHTED.includes(t.viz); } });
+  // the original bar-chart animations take a random array; everything else draws its own fixed example
+  const BAR_VIZ = ['bubble', 'selection', 'insertion', 'mergeSort', 'quick', 'heap', 'counting', 'merge', 'partition', 'dutch', 'gap', 'linear', 'binary', 'lowerBound', 'twoPointers', 'windowFixed', 'windowVar', 'prefix', 'kadane', 'monoStack'];
+  T.forEach((t) => { if (VIZS[t.key]) { t.vizs = VIZS[t.key]; t.viz = t.vizs[0][0]; t.graph = !BAR_VIZ.includes(t.viz); t.weighted = WEIGHTED.includes(t.viz); } });
   // Chapters that have a YouTube playlist follow its order (topics not listed keep their place after these)
   const PLAYLIST_ORDER = {"Graphs": ["graph-basics", "dfs", "bfs", "flood-fill", "grid-bfs", "cycle-detection", "bipartite", "topological-sort", "union-find", "dijkstra", "zero-one-bfs", "bellman-ford", "floyd-warshall", "kruskal", "prim", "bidirectional-bfs", "graph-dp", "bridges", "scc", "eulerian-path", "graph-pick-algorithm", "graph-top-problems", "graph-mock-interview"], "Linked lists": ["ll-basics", "dummy-node", "reverse-linked-list", "fast-slow-pointers", "ll-merge-sort", "merge-two-sorted-lists", "reverse-k-group", "ll-combine", "ll-random-pointer", "lru-cache", "ll-interview"], "Two pointers": ["two-pointers", "two-pointers-same-direction", "k-sum", "merge-algorithm", "merge-without-extra-space", "partition", "sort-012", "trapping-rain-water", "two-pointers-interview"], "Sliding window": ["sliding-window-fixed", "sliding-window-variable", "sliding-window-shortest", "sliding-window-at-most-k", "anagram-window", "monotonic-deque", "sliding-window-interview"], "Heaps": ["heap-operations", "heap-internals", "top-k", "k-way-merge", "two-heaps", "heap-scheduling", "heap-greedy", "heap-interview"], "Trees": ["tree-basics", "tree-traversals", "level-order", "tree-dfs-values", "tree-paths", "tree-views", "tree-construct", "bst-operations", "validate-bst", "lca", "serialize-tree", "tree-parent-map", "tree-interview"], "Greedy": ["greedy-basics", "greedy-choice", "greedy-sorting", "interval-scheduling", "merge-intervals", "sweep-line", "greedy-stack", "greedy-interview"], "Strings": ["string-basics", "char-counting", "expand-center", "string-parsing", "trie", "kmp", "rabin-karp", "string-interview"], "Dynamic programming": ["memoization", "tabulation", "dp-1d", "grid-dp", "knapsack-01", "unbounded-knapsack", "lcs", "palindrome-dp", "lis", "partition-dp", "state-machine-dp", "interval-dp", "tree-dp", "bitmask-dp", "dp-spot", "dp-interview"], "Getting started": ["big-o", "python-dsa"], "Building blocks": ["hashing", "prefix-sum", "kadane", "prefix-suffix", "difference-array", "cyclic-sort", "index-marking", "boyer-moore", "spiral-traversal", "rotate-matrix", "arrays-interview"], "Searching": ["linear-search", "binary-search", "lower-upper-bound", "modified-binary-search", "binary-search-answer", "sorted-matrix-search", "median-two-sorted", "binary-search-interview"], "Stacks & queues": ["stack-queue-basics", "stack-matching", "min-stack", "monotonic-stack", "largest-rectangle", "stack-simulation", "stack-interview"], "Recursion & backtracking": ["recursion-basics", "subsets", "combinations", "permutations", "backtracking", "backtracking-strings", "backtracking-interview"], "Design": ["design-ds-approach", "randomized-set", "lfu-cache", "time-map", "hit-counter", "design-twitter", "design-iterators"], "Bit manipulation": ["bit-basics", "xor-tricks", "bitmask-subsets"], "Math": ["gcd", "sieve", "fast-power"]};
   for (const [cat, keys] of Object.entries(PLAYLIST_ORDER)) {
@@ -2636,5 +2965,5 @@
     rest.splice(Math.min(at, rest.length), 0, ...mine); T.splice(0, T.length, ...rest);
   }
 
-  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, WEIGHTED, GRID_VIZ, DP_VIZ, get: (k) => T.find((t) => t.key === k) };
+  window.YTBDSA = { list: T, cats: ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'], viz: V, player, WEIGHTED, GRID_VIZ, DP_VIZ, ARR2_VIZ, BAR_VIZ, get: (k) => T.find((t) => t.key === k) };
 })();
