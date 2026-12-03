@@ -426,9 +426,11 @@
   // the ₹499 pass paywall, shared by courses, notes, company checklists and mock interviews
   css += `
     .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
-    .pw h3{margin:0;font-size:20px} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--text)}
-    .pw ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:14px;color:var(--muted)}
-    .pw ul li::before{content:"✓ ";color:var(--ok)}
+    .pw h3{margin:0;font-size:19px;line-height:1.35;max-width:36ch} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--muted);font-size:14.5px}
+    .pw ul{margin:4px 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;text-align:left;font-size:14px;color:var(--text);max-width:640px;width:100%}
+    .pw ul li{position:relative;padding-left:22px;line-height:1.45}
+    .pw ul li::before{content:"✓";position:absolute;left:0;top:0;color:var(--ok);font-weight:700}
+    @media (max-width:640px){ .pw{padding:20px 16px;gap:10px} .pw h3{font-size:17px} .pw ul{grid-template-columns:1fr;gap:6px} .pw .pw-price{font-size:26px} }
     .pw .pw-sub{font-weight:600;color:var(--accent)} .pw .pw-price{font:700 30px var(--sans)} .pw .pw-price small{font-size:14px;font-weight:500;color:var(--muted)}
     .pw .pw-cpn{display:flex;flex-direction:column;align-items:center;gap:6px}
     .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}

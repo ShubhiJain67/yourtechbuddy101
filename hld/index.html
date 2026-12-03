@@ -45,7 +45,7 @@
   .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
   .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
   .vh p{margin:6px 0 0;color:var(--muted);font-size:15.5px;max-width:62ch}
-  .vh .sp{flex:1}
+  .vh .sp{flex:1} .vh > div:first-child{flex:1 1 360px;min-width:0}
   .vh .nav{display:flex;gap:6px}
   .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.55;max-width:75ch}
   .tip{display:flex;gap:12px;padding:12px 16px;border-radius:var(--r-sm);background:var(--panel2);font-size:14.5px;line-height:1.55}
@@ -111,8 +111,9 @@
   .dz b{display:block;font-size:13px;margin-bottom:6px} .dz ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
   .dz p{margin:0;font-size:14px;line-height:1.55} .dz code{font:12.5px var(--mono)}
   .sub-h{font:600 15px var(--sans);margin:0 0 -6px}
-  .vsoon{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--border-strong);border-radius:var(--r);background:var(--panel2)}
-  .vsoon span{flex:1;min-width:200px;line-height:1.5;color:var(--muted)} .vsoon b{display:block;color:var(--text)}
+  .vsoon{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px dashed var(--border-strong);border-radius:var(--r-sm);background:var(--panel2);font-size:13.5px}
+  .vsoon .vs-more{display:none} .vsoon .btn{min-height:30px;padding:4px 10px;font-size:13px}
+  .vsoon span{flex:1;min-width:0;line-height:1.4;color:var(--muted)} .vsoon b{display:inline;color:var(--text);font-weight:600}
   @media (max-width:640px){ .vsoon .vs-more{display:none} .vsoon b{font-size:14px} }
 
   /* architecture diagram drawn from the flow text: one row of boxes per line */
@@ -246,7 +247,9 @@
       if (!parts.length) return '';
       return `<div class="dg-row">${lab ? `<span class="dg-lab">${esc(lab)}</span>` : ''}${parts.map((x) => x === '→' ? '<span class="dg-a">→</span>' : x === '⇄' ? '<span class="dg-a">⇄</span>' : `<span class="dg-b k-${kindOf(x)}">${esc(/^\(.*\)$/.test(x) ? x.slice(1, -1) : x)}</span>`).join('')}</div>`;
     }).join('');
-    return rows + `<div class="dg-key"><span><i style="border-color:#4f7fd9"></i>Client</span><span><i style="border-color:#2aa7a0"></i>Edge</span><span><i style="border-color:#7a6ad8"></i>Gateway / LB</span><span><i style="border-color:#d98a2b"></i>Cache / memory</span><span><i style="border-color:#c0508a"></i>Queue / stream</span><span><i style="border-color:#3f9a57"></i>Storage</span><span><i style="border-color:var(--border-strong)"></i>Service</span></div>`;
+    const LEG = [['client', '#4f7fd9', 'Client'], ['edge', '#2aa7a0', 'Edge'], ['gw', '#7a6ad8', 'Gateway / LB'], ['cache', '#d98a2b', 'Cache / memory'], ['queue', '#c0508a', 'Queue / stream'], ['data', '#3f9a57', 'Storage'], ['svc', 'var(--border-strong)', 'Service']];
+    const used = LEG.filter(([k]) => rows.includes('k-' + k + '"'));
+    return rows + (used.length > 1 ? `<div class="dg-key">${used.map(([, c, l]) => `<span><i style="border-color:${c}"></i>${l}</span>`).join('')}</div>` : '');
   }
   // what a locked topic shows: the first lines of its notes, faded, and a list of what Premium adds for it
   function preview(title, lines, inside) {
@@ -278,7 +281,7 @@
     // locked: only the title and the Premium box, nothing of the topic itself
     $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
     if (locked) $('lockbox').innerHTML = (design ? preview('Requirements', it.reqs, ['Scale calculator', 'API and data model', 'Clickable architecture diagram', `${it.deep.length} deep dives`, `${it.tradeoffs.length} trade-off decisions`, `${it.asks.length} interview questions with answers`, 'SDE2 / SDE3 / Staff expectations'])
-      : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+      : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     $('name').textContent = it.name; $('line').textContent = it.line;
     $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
     steps = buildSteps(it, design); step = 0; drawStep();

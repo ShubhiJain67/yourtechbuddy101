@@ -60,7 +60,9 @@
   .banner-t{flex:1;min-width:260px}
   .banner h1{margin:0;font:700 clamp(26px,3.2vw,36px)/1.15 var(--sans);letter-spacing:-.02em}
   .banner p{margin:8px 0 0;font-size:15.5px;line-height:1.5;opacity:.88;max-width:58ch}
-  .banner-a{display:flex;gap:10px;flex-wrap:wrap}
+  .banner-a{display:flex;gap:10px;flex-wrap:wrap} .show-sm{display:none}
+  /* the 1:1 block at the bottom: "Taught by" already introduces Shubhi, so only the sessions show */
+  #about .about{grid-template-columns:1fr} #about .about > *{grid-column:1/-1;grid-row:auto} #about .about-me,#about .about-line{display:none}
   .btn.on-dark-primary{background:#fff;color:#0F5560;border-color:#fff;font-weight:600}
   .btn.on-dark-primary:hover{background:#EAF6F7}
   .btn.on-dark{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
@@ -135,10 +137,9 @@
     .explorer .tabs button{font-size:12.5px;padding:6px 4px}
     .resume{grid-template-columns:minmax(0,1fr)}
   }
-  .who{display:flex;gap:16px;align-items:flex-start;padding:16px 20px;margin:-4px 0 22px}
+  .who{display:flex;gap:16px;align-items:flex-start;padding:16px 20px;margin:14px 0 26px}
   .who img{border-radius:50%;flex:none;background:var(--panel2)} .who div{flex:1;min-width:0} .who b{display:block;font-size:15.5px} .who small{color:var(--muted);font-size:13px} .who p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--text)}
-  .banner-a{display:flex;gap:10px;flex-wrap:wrap}
-  @media (max-width:640px){ .who{padding:14px;gap:12px} .who img{width:40px;height:40px} .who .btn{display:none} .who p{font-size:13.5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden} .hide-sm{display:none} }
+  @media (max-width:640px){ .who{padding:14px;gap:12px} .who img{width:40px;height:40px} .who .btn{display:none} .show-sm{display:inline} .who p{font-size:13.5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden} .hide-sm{display:none} }
 </style>
 </head>
 <body>
@@ -154,7 +155,7 @@
       <h1 id="hero-h">Crack your tech interviews.</h1>
       <p id="hero-p">DSA, low level design and system design: clear notes, visuals you can play with, and AI mock interviews that review your answers. New videos every week.</p>
     </div>
-    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="paths/">Pick your path<span class="hide-sm">: Intern → SDE1 · SDE1 → SDE2</span></a></div>
+    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="paths/"><span class="hide-sm">Pick your path: Intern → SDE1 · SDE1 → SDE2</span><span class="show-sm">Pick your path</span></a></div>
   </section>
 
   <section class="panel who" id="who" hidden></section>

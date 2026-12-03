@@ -152,7 +152,7 @@
   /* ---------- all companies ---------- */
   function drawList() {
     document.title = 'Prepare by company — YourTechBuddy';
-    root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Your ticks are saved in this browser.</p></div></div>
+    root.innerHTML = `<div class="ph"><div><h1>Prepare by company</h1><p>A checklist per company: the DSA problems to solve, the low level and high level designs to practise, with a mock interview for each design. Sign in and your ticks follow you to every device.</p></div></div>
       <div class="cos">${C.list.map((co) => {
         const per = C.tracks.filter(([t]) => co[t]).map(([t]) => [C.label(co, t), count(co, t)]), tot = per.reduce((a, [, c]) => ({ s: a.s + c.stars, d: a.d + c.starsDone }), { s: 0, d: 0 });
         return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ` <span class="cofree">${FREE_CO} free questions</span>`}</h2><p>${esc(co.blurb)}</p>
@@ -326,7 +326,7 @@
     const total = C.tracks.filter(([t]) => co[t]).reduce((n, [t]) => n + count(co, t).all, 0);
     root.innerHTML = `<div class="crumb"><a href="./">Prepare by company</a> / ${esc(co.name)}</div>
       <div class="ph"><div><h1>${esc(co.name)}</h1><p>${esc(co.blurb)}</p></div></div>
-      <section class="freeco"><h2>Start with ${free.length} free must-do DSA questions</h2><p>Tick them off as you solve them. Your ticks are saved in this browser.</p>
+      <section class="freeco"><h2>Start with ${free.length} free must-do DSA questions</h2><p>Tick them off as you solve them. Sign in and your ticks follow you to every device.</p>
         <ul class="items">${free.map(itemHtml).join('')}</ul></section>
       <h2 class="inside-h">The full ${esc(co.name)} checklist</h2>
       <ul class="inside">${per}</ul>
