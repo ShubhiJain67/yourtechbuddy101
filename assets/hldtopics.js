@@ -42,6 +42,34 @@
     ]
    },
    {
+    "key": "levels",
+    "name": "What each level is expected to show",
+    "line": "The same question is scored differently for SDE2, SDE3 and Staff. Know the bar you are aiming at.",
+    "points": [
+     "SDE2 / mid: a working end-to-end design, sensible components, clear API and data model, basic scaling (cache, replicas, queue).",
+     "SDE3 / senior: you drive the interview, quantify with estimates, go deep on 2 or 3 hard parts, compare options with trade-offs, cover failures.",
+     "Staff: you shape the problem, question requirements, discuss cost, operations, migration, team and org impact, and long-term evolution.",
+     "Every level: clear communication, checking in, and not over-engineering.",
+     "Signals that hurt at any level: jumping to tools by name (\"use Kafka\") without saying why, ignoring the interviewer's hints, no numbers."
+    ],
+    "tip": "Showing the depth of your target level, and making your trade-offs explicit.",
+    "practice": "Take the URL shortener. Write one sentence an SDE2, an SDE3 and a Staff candidate would each add that the level below would not.",
+    "asks": [
+     [
+      "What separates a senior answer from a mid-level one?",
+      "Senior answers are driven by numbers and trade-offs, go deep on the hardest parts unprompted, and cover failure modes and operations."
+     ],
+     [
+      "How much should you lead the interview?",
+      "At SDE3 and above you should lead: propose the plan, set the order, and check in at each step, while adapting to the interviewer's steering."
+     ],
+     [
+      "Is it bad to say \"I don't know\"?",
+      "No. Say what you do know, reason from first principles, and state the assumption you would verify. Bluffing is worse."
+     ]
+    ]
+   },
+   {
     "key": "requirements",
     "name": "Functional and non-functional requirements",
     "line": "What the system does, and how well it has to do it. Non-functional ones decide the architecture.",
@@ -243,6 +271,35 @@
     ]
    },
    {
+    "key": "serialization",
+    "name": "Data formats: JSON, Protobuf, Avro",
+    "line": "How data is encoded on the wire and on disk, and how formats change safely.",
+    "points": [
+     "JSON: human readable, everywhere, verbose and slow to parse; no enforced schema.",
+     "Protobuf (gRPC) and Thrift: compact binary with a schema and numbered fields; fast.",
+     "Avro: binary with schema stored or registered separately; common in Kafka pipelines and data lakes.",
+     "Schema evolution: add optional fields, never reuse field numbers or rename silently.",
+     "Schema registry checks compatibility before a producer can publish a new version.",
+     "Columnar formats (Parquet, ORC) for analytics files."
+    ],
+    "tip": "Choosing binary schemas for internal high-volume traffic and planning compatibility.",
+    "practice": "A Kafka topic has 20 consumers. You need to add a field to the event. What do you do so nothing breaks?",
+    "asks": [
+     [
+      "Why use Protobuf over JSON between services?",
+      "Smaller payloads, faster parsing, typed contracts generated for every language, and safe evolution through field numbers."
+     ],
+     [
+      "What is backward vs forward compatibility?",
+      "Backward: new readers can read old data. Forward: old readers can read new data (ignoring unknown fields). Both are needed during rolling deploys."
+     ],
+     [
+      "Why does Kafka often use Avro with a registry?",
+      "Messages carry only a schema id; the registry stores schemas and enforces compatible changes across producers and consumers."
+     ]
+    ]
+   },
+   {
     "key": "scaling",
     "name": "Vertical vs horizontal scaling",
     "line": "Bigger machine, or more machines. Real systems do the second, and that is why everything else in this course exists.",
@@ -297,6 +354,202 @@
      [
       "What size is 1 million 1 KB records?",
       "About 1 GB. A billion is about 1 TB."
+     ]
+    ]
+   },
+   {
+    "key": "decision-guide",
+    "name": "When to use what: the decision guide",
+    "line": "One page that maps common needs to the component you reach for, and why.",
+    "table": [
+     [
+      "Money, orders, anything that must be correct",
+      "Relational DB (Postgres/MySQL)",
+      "Transactions and constraints"
+     ],
+     [
+      "Huge write volume, query by one key + time",
+      "Cassandra / DynamoDB",
+      "Scales writes, partition + sort key"
+     ],
+     [
+      "Flexible product or profile documents",
+      "Document DB (MongoDB) or JSON in Postgres",
+      "Schema varies per item"
+     ],
+     [
+      "Sessions, carts, counters, leaderboards",
+      "Redis",
+      "In-memory, rich data structures"
+     ],
+     [
+      "Read-heavy data that changes rarely",
+      "Cache (Redis) + CDN",
+      "Most reads never reach the DB"
+     ],
+     [
+      "Images, video, files, backups",
+      "Blob storage (S3) + CDN",
+      "Cheap, durable, served at the edge"
+     ],
+     [
+      "Full-text search, filters, typo tolerance",
+      "Elasticsearch / OpenSearch",
+      "Inverted index and relevance"
+     ],
+     [
+      "Nearby search",
+      "Geohash / H3 index (Redis GEO, PostGIS)",
+      "Only nearby cells are scanned"
+     ],
+     [
+      "Similar items, semantic search, RAG",
+      "Vector DB / ANN index",
+      "Nearest neighbours over embeddings"
+     ],
+     [
+      "Analytics and dashboards over history",
+      "Warehouse (BigQuery, Redshift, ClickHouse)",
+      "Columnar, fast aggregations"
+     ],
+     [
+      "Metrics over time",
+      "Time-series DB",
+      "Compression and range queries"
+     ],
+     [
+      "Background work the user need not wait for",
+      "Task queue (SQS, RabbitMQ)",
+      "Retries, decoupling"
+     ],
+     [
+      "Many services react to one event; replay",
+      "Kafka",
+      "Durable log, consumer groups"
+     ],
+     [
+      "Server → client live updates (one way)",
+      "SSE",
+      "Simple, HTTP, auto reconnect"
+     ],
+     [
+      "Two-way real-time (chat, games)",
+      "WebSockets",
+      "Low latency both ways"
+     ],
+     [
+      "Audio / video calls",
+      "WebRTC + SFU",
+      "Peer media with server forwarding"
+     ],
+     [
+      "Unique sortable IDs at scale",
+      "Snowflake / UUIDv7",
+      "No coordination, time ordered"
+     ],
+     [
+      "Exactly one leader or lock",
+      "etcd / ZooKeeper",
+      "Consensus-backed"
+     ],
+     [
+      "Multi-step business flow across services",
+      "Saga + outbox",
+      "Recoverable without 2PC"
+     ],
+     [
+      "Protect APIs from overload / abuse",
+      "Rate limiter at the gateway",
+      "Token bucket in Redis"
+     ]
+    ],
+    "points": [
+     "Start from the access pattern and guarantees, then pick the component.",
+     "Name the trade-off you are accepting with every pick.",
+     "Fewer components is better: add one only when a requirement forces it."
+    ],
+    "tip": "Every component you draw has a reason tied to a requirement.",
+    "practice": "For a food delivery app, go down this table and pick a component for each part of the app. Which rows did you not need?",
+    "asks": [
+     [
+      "When would you not add a cache?",
+      "When data changes on almost every read, must be strongly consistent, or is rarely re-read: the hit rate would be low and correctness risky."
+     ],
+     [
+      "Kafka or SQS for sending emails?",
+      "SQS (a task queue): each email is one job with retries and a dead letter queue; no need for replay or many consumers."
+     ],
+     [
+      "Why not use one database for everything?",
+      "You can at small scale (Postgres goes far). At scale, specialised stores serve their access patterns far better; the cost is syncing them."
+     ]
+    ]
+   },
+   {
+    "key": "worked-example",
+    "name": "Worked example: a full 45-minute interview",
+    "line": "What a strong answer to \"design Instagram's news feed\" sounds like, minute by minute.",
+    "script": [
+     [
+      "0–5 min",
+      "Clarify",
+      "\"Before I design, can I confirm scope? Users post photos, follow others, and see a home feed of people they follow. Is the feed ranked or chronological? Do we need likes, comments, stories? Roughly how many users?\" Agree: post, follow, feed (ranked later), 300M daily users, feed under 200 ms, eventual consistency is fine."
+     ],
+     [
+      "5–8 min",
+      "Estimate",
+      "\"300M DAU, each opens the feed ~10 times: 3B feed reads a day ≈ 35k/s, peak ~100k/s. 2 posts per user per week ≈ 100M posts/day ≈ 1.2k writes/s. Reads dominate 30:1, so I'll optimise reads: precomputed feeds and caches. Photos ≈ 100M × 1 MB ≈ 100 TB/day: blob storage + CDN.\""
+     ],
+     [
+      "8–12 min",
+      "API",
+      "\"POST /posts {caption, mediaIds}; POST /users/{id}/follow; GET /feed?cursor= returns post ids with author and media URLs. Media upload goes directly to blob storage with a pre-signed URL.\""
+     ],
+     [
+      "12–16 min",
+      "Data model",
+      "\"Posts table keyed by post_id with author_id and created_at (sharded by post_id). Follows: two tables, followers_of and following_of, sharded by user. Feed cache: per-user list of the latest ~500 post ids in Redis.\""
+     ],
+     [
+      "16–25 min",
+      "High level design",
+      "Draw: client → CDN (media) and → LB → API gateway → Post service, Follow service, Feed service. Post creation writes to the Posts DB and emits PostCreated to Kafka. Fan-out workers read followers and push the post id into each follower's feed list. Feed read: Feed service reads ids from Redis, hydrates posts from a post cache, returns. \"Let me walk one post end to end…\""
+     ],
+     [
+      "25–38 min",
+      "Deep dives",
+      "\"The hardest part is fan-out for celebrities: 50M followers means 50M writes per post. I'll use a hybrid: push for normal users, and for accounts above ~100k followers, don't push; at read time merge their recent posts into the feed. Second: ranking. Candidates = feed list + celebrity posts, score with a lightweight model (affinity, recency, engagement), take the top 50. Third: cache misses for inactive users: rebuild their feed on login from followees' recent posts.\""
+     ],
+     [
+      "38–43 min",
+      "Failures and scale",
+      "\"If fan-out lags, feeds are slightly stale, which is acceptable. Kafka retains events so workers replay after a crash. Redis is replicated; on loss we rebuild feeds lazily. Hot posts are cached separately. Multi-region: feeds served from the nearest region, posts replicated async.\""
+     ],
+     [
+      "43–45 min",
+      "Wrap up",
+      "\"To summarise: precomputed feeds with hybrid fan-out, ranked at read time, media via CDN. Next I would add monitoring on fan-out lag and feed latency p99, and look at stories and notifications. Which area would you like to go deeper on?\""
+     ]
+    ],
+    "points": [
+     "Notice the shape: agree scope, quantify, then every design choice cites a number or requirement.",
+     "Deep dives are chosen by the candidate, on the hardest parts.",
+     "The candidate keeps checking in and ends with a summary and next steps."
+    ],
+    "tip": "Structure, numbers driving choices, and leading the deep dives.",
+    "practice": "Do this same 45-minute run for \"design WhatsApp\" out loud, with a timer. Note where you ran over.",
+    "asks": [
+     [
+      "How long should requirements take?",
+      "About 5 minutes. Long enough to agree scope and scale; short enough to leave half the interview for design and deep dives."
+     ],
+     [
+      "What if the interviewer interrupts your plan?",
+      "Follow them; their question shows what they want to score. Return to your plan afterwards."
+     ],
+     [
+      "Should you draw everything at once?",
+      "No. Draw the simplest working version, walk a request through it, then add components as requirements and numbers demand."
      ]
     ]
    }
@@ -479,6 +732,35 @@
      [
       "How do you fail over a whole region?",
       "Health checks mark it down, DNS / global LB stops routing to it, and the other regions take load; data must already be replicated and capacity reserved."
+     ]
+    ]
+   },
+   {
+    "key": "ddos-waf",
+    "name": "DDoS protection and web firewalls",
+    "line": "Keeping the site up when someone floods it, and filtering malicious requests at the edge.",
+    "points": [
+     "Volumetric attacks (floods of traffic) are absorbed by CDNs and anycast networks with huge capacity.",
+     "Protocol attacks (SYN floods) are handled by edge load balancers and SYN cookies.",
+     "Application attacks (expensive requests) need rate limits, caching and bot detection.",
+     "A WAF filters requests by rules: SQL injection patterns, bad bots, geo blocks.",
+     "Hide origin servers so attackers can't bypass the CDN.",
+     "Make expensive endpoints cheap or protected (CAPTCHA, auth, quotas)."
+    ],
+    "tip": "Layered defence, starting at the edge, and protecting the expensive endpoints.",
+    "practice": "Your search endpoint is being hit with 50k random queries per second. List your defences from the edge inwards.",
+    "asks": [
+     [
+      "How does a CDN help against DDoS?",
+      "It spreads traffic over a global network with far more capacity than your origin and filters known attack traffic before it reaches you."
+     ],
+     [
+      "What is a WAF?",
+      "A web application firewall that inspects HTTP requests and blocks those matching attack patterns or rules."
+     ],
+     [
+      "How do you protect an expensive API?",
+      "Require auth, rate limit per user and IP, cache results, add CAPTCHA for anonymous heavy use, and shed load when overloaded."
      ]
     ]
    }
@@ -753,6 +1035,34 @@
     ]
    },
    {
+    "key": "secondary-index-sharded",
+    "name": "Secondary indexes on sharded data",
+    "line": "Querying by something other than the shard key without asking every shard.",
+    "points": [
+     "Local index: each shard indexes only its own rows. Writes are cheap; a query by that field asks every shard.",
+     "Global index: an index partitioned by the indexed field itself. Queries hit one partition; writes update a second place (often async).",
+     "DynamoDB GSIs are global and eventually consistent; Cassandra secondary indexes are local.",
+     "Alternative: a separate lookup table (email → user_id) you maintain yourself.",
+     "Or send the data to a search engine built for many access patterns."
+    ],
+    "tip": "Knowing why a query by a non-shard-key field is expensive and choosing local vs global index.",
+    "practice": "Users are sharded by user_id. Login looks users up by email. Design the lookup.",
+    "asks": [
+     [
+      "Local vs global secondary index?",
+      "Local: index lives with each shard, cheap writes, scatter-gather reads. Global: index partitioned by indexed value, single-partition reads, extra (often async) writes."
+     ],
+     [
+      "How do you enforce a unique email across shards?",
+      "A separate table keyed by email (sharded by email) with a conditional insert; create the user only if the email claim succeeds."
+     ],
+     [
+      "Why are global indexes often eventually consistent?",
+      "Updating the index synchronously would need a distributed transaction across partitions; async keeps writes fast."
+     ]
+    ]
+   },
+   {
     "key": "consistent-hashing",
     "name": "Consistent hashing",
     "line": "A way to spread keys over servers so adding or removing a server moves only a small share of keys.",
@@ -928,6 +1238,34 @@
     ]
    },
    {
+    "key": "dfs",
+    "name": "Distributed file systems (GFS / HDFS)",
+    "line": "Store huge files across thousands of machines and read them in parallel.",
+    "points": [
+     "Files split into large chunks (64 to 128 MB), each replicated (usually 3 times) on different machines and racks.",
+     "A master / NameNode keeps metadata (file → chunks → locations); data flows directly between clients and chunk servers.",
+     "Optimised for large sequential reads and appends, not small random writes.",
+     "Rack-aware placement survives a whole rack failing.",
+     "Foundation for MapReduce/Spark; today often replaced by object storage for data lakes."
+    ],
+    "tip": "Explaining the metadata vs data split and why chunks are large.",
+    "practice": "Why would storing millions of tiny 1 KB files in HDFS be a problem?",
+    "asks": [
+     [
+      "Why are chunks so big in GFS/HDFS?",
+      "Fewer chunks mean less metadata in the master and efficient sequential reads; workloads are large batch files."
+     ],
+     [
+      "What is the single point of failure and how is it handled?",
+      "The metadata master; it uses a write-ahead log, standby replicas and automatic failover."
+     ],
+     [
+      "HDFS vs S3 for a data lake?",
+      "S3 separates storage from compute, scales without managing nodes and is cheaper to keep; HDFS gives data locality but needs a cluster always running."
+     ]
+    ]
+   },
+   {
     "key": "search",
     "name": "Search and inverted indexes",
     "line": "Find documents by words in them, ranked by relevance, in milliseconds.",
@@ -982,6 +1320,63 @@
      [
       "What is change data capture?",
       "Reading the database's change log (binlog / WAL) and streaming every insert, update and delete to other systems (search, cache, warehouse) in near real time."
+     ]
+    ]
+   },
+   {
+    "key": "cdc",
+    "name": "Change data capture (CDC)",
+    "line": "Stream every database change to other systems by reading the database's own log.",
+    "points": [
+     "Tools like Debezium read the MySQL binlog or Postgres WAL and publish each insert, update, delete to Kafka.",
+     "Keeps search indexes, caches, warehouses and other services in sync with the source of truth.",
+     "No dual writes: the app writes only to its DB; everything else follows.",
+     "Events are ordered per row/key; consumers must handle replays and schema changes.",
+     "Initial snapshot + then streaming changes to bootstrap a new consumer."
+    ],
+    "flow": "App → Orders DB → binlog/WAL → CDC connector → Kafka → Search indexer / Cache invalidator / Warehouse loader",
+    "tip": "Using CDC instead of dual writes to keep derived stores in sync.",
+    "practice": "Product prices change in Postgres. Show how the search index, the cache and the warehouse all get the new price.",
+    "asks": [
+     [
+      "Why is CDC better than writing to the DB and Kafka from the app?",
+      "Dual writes can half-fail and diverge; CDC derives events from the committed log, so every committed change is published exactly as stored."
+     ],
+     [
+      "What are CDC's downsides?",
+      "Events mirror table structure (leaking internals), schema changes ripple downstream, and connectors are another system to run."
+     ],
+     [
+      "How does a new consumer get old data?",
+      "The connector takes an initial snapshot of the table, then continues from the log position where the snapshot ended."
+     ]
+    ]
+   },
+   {
+    "key": "data-lifecycle",
+    "name": "Data lifecycle: retention, archiving, hot and cold storage",
+    "line": "Not all data deserves the same expensive storage forever.",
+    "points": [
+     "Hot data (recent, often read) on fast storage and caches; cold data (old, rarely read) on cheap storage.",
+     "Tiering: move old partitions to object storage or archive classes (S3 Glacier) automatically.",
+     "Time-partitioned tables make dropping or moving old data cheap.",
+     "Retention policies driven by product, cost and law (keep invoices 8 years, delete logs after 30 days).",
+     "TTL-based deletes in Redis, Cassandra, DynamoDB."
+    ],
+    "tip": "Mentioning retention and tiering when a design stores ever-growing data.",
+    "practice": "Chat messages: users rarely open chats older than a year. Design storage tiers and what happens when they do.",
+    "asks": [
+     [
+      "How do you keep a growing table fast?",
+      "Partition by time, keep indexes on recent partitions hot, archive or drop old partitions, and move analytics elsewhere."
+     ],
+     [
+      "What is cold storage good for?",
+      "Backups, compliance archives and rarely read history: very cheap to store, slow and costly to retrieve."
+     ],
+     [
+      "How do you delete data at scale?",
+      "Drop whole time partitions or use TTLs rather than row-by-row deletes that create load and fragmentation."
      ]
     ]
    },
@@ -1603,6 +1998,36 @@
     ]
    },
    {
+    "key": "webrtc",
+    "name": "Real-time audio and video: WebRTC, SFU, TURN",
+    "line": "How video calls send media with very low delay, and why servers are still needed.",
+    "points": [
+     "WebRTC: browser/app standard for real-time audio, video and data, usually over UDP with built-in encryption.",
+     "Signalling (your server, often WebSocket) exchanges offers, answers and network candidates; media then flows separately.",
+     "STUN finds a device's public address; TURN relays media when direct connection is blocked by NATs or firewalls.",
+     "Peer-to-peer works for 2 people; for groups an SFU (selective forwarding unit) receives each stream once and forwards it to everyone.",
+     "Simulcast: senders upload several qualities; the SFU forwards the right one to each receiver.",
+     "MCU mixes streams into one (heavy CPU); used for recording or weak clients."
+    ],
+    "flow": "Client A ⇄ Signalling server ⇄ Client B\nClient A → SFU → Clients B, C, D (media)\nBlocked networks → TURN relay",
+    "tip": "Separating signalling from media and choosing P2P vs SFU by call size.",
+    "practice": "A 20-person call: compare upload bandwidth per user for mesh P2P vs an SFU.",
+    "asks": [
+     [
+      "Why not peer-to-peer for group calls?",
+      "In a mesh each user uploads their video to every other user; 20 people means 19 uploads each, which home connections can't handle. An SFU needs one upload."
+     ],
+     [
+      "What is TURN and why is it costly?",
+      "A relay that forwards all media when direct paths fail; it carries full video bandwidth for those users, so it is the expensive part to run."
+     ],
+     [
+      "SFU vs MCU?",
+      "An SFU forwards streams without decoding (cheap, scalable); an MCU decodes and mixes into one stream (CPU heavy, simpler clients)."
+     ]
+    ]
+   },
+   {
     "key": "batch-stream",
     "name": "Batch vs stream processing",
     "line": "Process data in big chunks on a schedule, or event by event as it arrives.",
@@ -1838,6 +2263,35 @@
     ]
    },
    {
+    "key": "mobile-offline",
+    "name": "Mobile clients and offline-first design",
+    "line": "Phones lose network, sleep, and have limited battery. The backend design must expect that.",
+    "points": [
+     "Local database on the device; the UI reads it, a sync engine talks to the server.",
+     "Queue writes while offline, send them with idempotency keys when back online.",
+     "Sync with cursors or version numbers: \"give me changes since version 812\".",
+     "Push notifications to wake the app instead of constant polling (battery).",
+     "Small payloads, pagination, image sizes per screen, retries with backoff.",
+     "Old app versions live for years: APIs must stay backward compatible; force-upgrade only as a last resort."
+    ],
+    "tip": "Designing APIs for flaky networks and old clients, not just for the browser.",
+    "practice": "A field-sales app must take orders with no network. Design how orders are stored and synced without duplicates.",
+    "asks": [
+     [
+      "How does an offline-first app sync?",
+      "It records local changes, sends them with ids when online, and pulls server changes since its last version; conflicts are resolved by rules or merge."
+     ],
+     [
+      "How do you avoid draining battery with real-time updates?",
+      "Use push notifications or a single long-lived connection only while the app is in use, and batch background syncs."
+     ],
+     [
+      "Why is API versioning harder for mobile?",
+      "You can't update users' apps; versions from months ago keep calling your API, so you must support them or force an upgrade."
+     ]
+    ]
+   },
+   {
     "key": "migration",
     "name": "Migrating systems: strangler fig and dual writes",
     "line": "Replacing an old system piece by piece while it keeps serving users.",
@@ -1862,6 +2316,188 @@
      [
       "How do you verify the new system is correct?",
       "Shadow reads compare responses, data comparison jobs, gradual rollout with metrics, and an instant fallback path."
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "key": "ai",
+  "title": "AI and ML systems",
+  "short": "AI/ML",
+  "intro": "The building blocks behind recommendations, semantic search and LLM products: embeddings, RAG, model serving, recommenders and experiments.",
+  "items": [
+   {
+    "key": "embeddings-vector",
+    "name": "Embeddings and vector search",
+    "line": "Turn text, images or users into vectors so \"similar\" becomes \"close together\", then search by distance.",
+    "points": [
+     "An embedding model maps an item to a vector (e.g. 768 numbers); similar meaning → nearby vectors.",
+     "Similarity by cosine or dot product.",
+     "Exact search over millions of vectors is slow; approximate nearest neighbour (ANN) indexes trade a little recall for speed.",
+     "HNSW (graph based) is the common index: fast and accurate, memory heavy. IVF and product quantisation cut memory.",
+     "Vector stores: pgvector, Elasticsearch/OpenSearch kNN, Pinecone, Milvus, Weaviate.",
+     "Hybrid search combines keyword (BM25) and vector scores for best results."
+    ],
+    "tip": "Knowing why ANN is needed, the recall/latency/memory trade-off, and combining with keyword search.",
+    "practice": "Search 100M product images by a photo. Estimate memory for 512-dim float vectors and say how you would reduce it.",
+    "asks": [
+     [
+      "What is an embedding?",
+      "A fixed-size vector produced by a model where distances reflect similarity of meaning or content."
+     ],
+     [
+      "Why approximate nearest neighbour instead of exact?",
+      "Exact search compares against every vector (too slow at millions); ANN indexes like HNSW find nearly the best matches in milliseconds."
+     ],
+     [
+      "How do you update a vector index with new items?",
+      "Insert incrementally into HNSW-style indexes, or rebuild partitions periodically; keep metadata filters in sync."
+     ]
+    ]
+   },
+   {
+    "key": "rag",
+    "name": "RAG: retrieval-augmented generation",
+    "line": "Give an LLM the right documents at question time so it answers from your data, not from memory.",
+    "points": [
+     "Ingest: split documents into chunks, embed each chunk, store vectors + text + metadata (source, permissions).",
+     "Query: embed the question, retrieve top chunks (hybrid keyword + vector), optionally re-rank with a cross-encoder.",
+     "Prompt the LLM with the question and retrieved chunks; ask it to cite sources.",
+     "Permissions: filter retrieved chunks by what the user may see.",
+     "Freshness: re-embed changed documents via a pipeline (CDC or webhooks).",
+     "Evaluate: retrieval recall, answer faithfulness, latency and cost per query."
+    ],
+    "flow": "Docs → chunk → embed → vector store\nQuestion → embed → retrieve (+ keyword) → re-rank → LLM with context → answer + citations",
+    "tip": "Covering chunking, retrieval quality, permissions and evaluation, not just \"put it in a vector DB\".",
+    "practice": "Design RAG over a company's 1M internal documents where different teams can see different documents.",
+    "asks": [
+     [
+      "Why RAG instead of fine-tuning?",
+      "RAG uses current data without retraining, can cite sources and respect permissions; fine-tuning changes style or skills but is costly to keep up to date."
+     ],
+     [
+      "How do you choose chunk size?",
+      "Small enough to be specific, large enough to keep context (often a few hundred tokens with overlap); tune with retrieval evaluations."
+     ],
+     [
+      "How do you reduce hallucinations?",
+      "Better retrieval and re-ranking, instructing the model to answer only from context and cite, and refusing when nothing relevant is found."
+     ]
+    ]
+   },
+   {
+    "key": "llm-serving",
+    "name": "Serving LLMs: latency, cost and streaming",
+    "line": "Running large models for many users is a GPU capacity and cost problem first.",
+    "points": [
+     "Latency = time to first token + time per output token. Stream tokens to the user (SSE) so it feels fast.",
+     "GPUs are the bottleneck: batch requests together (continuous batching) to use them well.",
+     "KV cache holds attention state per conversation; long contexts use lots of GPU memory.",
+     "Cost levers: smaller models for easy tasks (routing), caching repeated prompts and answers, shorter prompts, quantisation.",
+     "Rate limits and quotas per user/tenant by tokens, not just requests.",
+     "Fallbacks between models or providers when one is overloaded."
+    ],
+    "tip": "Talking in tokens, GPU capacity and cost per request, and streaming responses.",
+    "practice": "A chatbot serves 1M questions a day, 1,000 input + 300 output tokens each. Estimate tokens per second and what you would do to cut cost by half.",
+    "asks": [
+     [
+      "Why stream LLM responses?",
+      "Generation takes seconds; streaming shows the first words in under a second, and lets users stop early."
+     ],
+     [
+      "What is continuous batching?",
+      "The server adds new requests to the running batch as others finish, keeping the GPU busy instead of waiting for a whole batch to end."
+     ],
+     [
+      "How do you reduce LLM costs?",
+      "Route simple queries to small models, cache answers and prompt prefixes, trim context, set max tokens, and quantise self-hosted models."
+     ]
+    ]
+   },
+   {
+    "key": "recsys",
+    "name": "Recommendation systems",
+    "line": "Pick the few items each user is most likely to want from millions, in milliseconds.",
+    "points": [
+     "Two (or three) stages: candidate generation (thousands from millions), ranking (score each), re-ranking (diversity, business rules).",
+     "Candidates from collaborative filtering (\"people like you liked\"), content similarity (embeddings), popularity, follows.",
+     "Ranking model uses features: user history, item stats, context (time, device).",
+     "Offline training on logged impressions and clicks; online serving with features from a feature store.",
+     "Cold start: new users get popular / onboarding-based picks; new items get exploration traffic.",
+     "Feedback loop: log what was shown and what was clicked."
+    ],
+    "flow": "User request → candidate generators (ANN, co-visitation, trending) → feature store → ranking model → re-rank (diversity, rules) → results\nLogs → training pipeline → new model",
+    "tip": "The multi-stage funnel and the online/offline split.",
+    "practice": "Design \"recommended for you\" on a quick-commerce home screen. What candidates, what features, and how do you handle a brand new user?",
+    "asks": [
+     [
+      "Why split candidate generation and ranking?",
+      "Scoring millions of items with a heavy model per request is too slow; cheap retrieval narrows to hundreds, which the heavy model can score."
+     ],
+     [
+      "How do you handle cold start?",
+      "Popular and trending items, onboarding questions, content-based similarity for new items, and exploration slots to gather data."
+     ],
+     [
+      "How do you measure a recommender?",
+      "Offline metrics (recall, NDCG) to filter models, then online A/B tests on click-through, conversion and long-term engagement."
+     ]
+    ]
+   },
+   {
+    "key": "feature-store",
+    "name": "Feature stores and model serving",
+    "line": "Give models the same features in training and in production, fast.",
+    "points": [
+     "Offline store (warehouse) holds feature history for training.",
+     "Online store (Redis, DynamoDB) holds the latest feature values for millisecond lookups.",
+     "One definition of each feature feeds both, avoiding training/serving skew.",
+     "Streaming features (clicks in the last 10 minutes) computed by stream jobs.",
+     "Model serving: a model server behind an API, versioned models, canary rollout, shadow testing, monitoring for drift."
+    ],
+    "tip": "Naming training/serving skew and how the online/offline split avoids it.",
+    "practice": "A fraud model needs \"number of payments by this card in the last hour\" at prediction time. How is that feature computed and served?",
+    "asks": [
+     [
+      "What is training/serving skew?",
+      "Features computed differently in training and production, so the model sees different data live and performs worse."
+     ],
+     [
+      "Why an online and an offline store?",
+      "Training needs large history (cheap warehouse); serving needs the latest values in milliseconds (key-value store)."
+     ],
+     [
+      "How do you roll out a new model safely?",
+      "Shadow it on live traffic, compare, then canary a small percentage with metrics and automatic rollback."
+     ]
+    ]
+   },
+   {
+    "key": "ab-testing",
+    "name": "A/B testing and experimentation",
+    "line": "Decide with data whether a change actually helps, by showing it to a random part of users.",
+    "points": [
+     "Assign users to variants by hashing user id with the experiment id (stable, random).",
+     "Choose a primary metric and guardrail metrics (latency, crashes, revenue) before starting.",
+     "Run long enough for statistical significance and to cover weekly cycles.",
+     "Log exposures (who saw what) and outcomes; analyse in the warehouse.",
+     "Beware novelty effects, too many simultaneous peeks, and interference (users influencing each other)."
+    ],
+    "tip": "Deterministic assignment, pre-registered metrics and guardrails.",
+    "practice": "Test a new checkout button. How do you assign users, what do you measure, and when do you stop?",
+    "asks": [
+     [
+      "How do you assign users to variants?",
+      "Hash(user id + experiment id) into buckets; the same user always lands in the same variant and experiments are independent."
+     ],
+     [
+      "What are guardrail metrics?",
+      "Metrics that must not get worse (errors, latency, revenue) even if the primary metric improves."
+     ],
+     [
+      "Why not stop an experiment as soon as it looks significant?",
+      "Repeatedly peeking inflates false positives; decide sample size up front or use sequential testing methods."
      ]
     ]
    }
@@ -2045,6 +2681,34 @@
     ]
    },
    {
+    "key": "load-chaos",
+    "name": "Load testing and chaos engineering",
+    "line": "Find the breaking points on purpose, before real users do.",
+    "points": [
+     "Load test with realistic traffic mixes and data volumes; ramp until latency or errors break the SLO.",
+     "Soak tests run for hours to find memory leaks; spike tests check sudden jumps.",
+     "Test in an environment like production, or carefully in production with shadow traffic.",
+     "Chaos engineering: deliberately kill instances, add latency, cut a zone, and verify the system degrades gracefully.",
+     "Game days: rehearse incidents with the team, including failover runbooks."
+    ],
+    "tip": "Proving capacity and resilience with tests instead of assuming.",
+    "practice": "Plan a chaos experiment for a checkout service: what you break, what you expect, and when you abort.",
+    "asks": [
+     [
+      "Load test vs stress test?",
+      "A load test checks expected peak traffic meets SLOs; a stress test pushes beyond it to find the breaking point and how it fails."
+     ],
+     [
+      "What is chaos engineering?",
+      "Running controlled experiments that inject failures to confirm the system handles them as designed."
+     ],
+     [
+      "Why test failover regularly?",
+      "Untested failover usually fails when needed: configs drift, capacity is missing, runbooks are outdated."
+     ]
+    ]
+   },
+   {
     "key": "rate-limiting",
     "name": "Rate limiting algorithms",
     "line": "Cap how many requests a user or client can make, to protect the system and share it fairly.",
@@ -2187,6 +2851,63 @@
       "Publish a deletion event; every service deletes or anonymises its data; log the completion; let backups age out or crypto-shred the user's key."
      ]
     ]
+   },
+   {
+    "key": "abuse",
+    "name": "Abuse, bots and fraud prevention",
+    "line": "Any system with free sign-ups, money or user content will be attacked. Plan for it.",
+    "points": [
+     "Threats: fake accounts, credential stuffing, scraping, spam, promo abuse, payment fraud.",
+     "Signals: IP and device fingerprint, velocity (actions per minute), account age, behaviour patterns, graph links between accounts.",
+     "Controls: rate limits, CAPTCHA, phone/email verification, step-up auth (OTP) for risky actions.",
+     "Risk scoring service: rules first, ML models later; decide allow, challenge, review or block.",
+     "Asynchronous review queues and feedback loops from user reports and chargebacks."
+    ],
+    "flow": "Action → Risk service (rules + model, features from a fast store) → allow / challenge / block → events → review & model training",
+    "tip": "Adding an abuse layer when the design involves sign-ups, money, coupons or user content.",
+    "practice": "Your site gives 50% off to new sign-ups. List how people will abuse it and your defences.",
+    "asks": [
+     [
+      "How do you stop credential stuffing?",
+      "Rate limit by IP and account, detect many failed logins across accounts from one source, require CAPTCHA or OTP, and check passwords against breach lists."
+     ],
+     [
+      "How would you detect fake accounts?",
+      "Velocity of sign-ups per IP/device, disposable emails, shared devices or payment methods across accounts, and behaviour that differs from real users."
+     ],
+     [
+      "Rules or ML for fraud?",
+      "Start with rules (fast, explainable), then add models trained on labelled outcomes as data grows; keep rules for hard limits."
+     ]
+    ]
+   },
+   {
+    "key": "moderation",
+    "name": "Content moderation",
+    "line": "Keeping illegal, harmful or spam content off a platform at scale.",
+    "points": [
+     "Pipeline: hash matching of known bad content, ML classifiers, then human review for uncertain cases.",
+     "Pre-publication checks for high-risk content; post-publication for the rest with fast takedown.",
+     "User reports feed a prioritised review queue.",
+     "Store decisions and reasons for appeals and audits.",
+     "Region-specific rules (laws differ by country)."
+    ],
+    "tip": "A layered, mostly asynchronous moderation pipeline with human review for edge cases.",
+    "practice": "Design moderation for user-uploaded profile photos: what runs before upload completes, and what runs after.",
+    "asks": [
+     [
+      "Should moderation block publishing?",
+      "For high-risk or low-latency-tolerant content, yes; otherwise publish and scan asynchronously to keep the experience fast, with rapid takedown."
+     ],
+     [
+      "How do you find known illegal images?",
+      "Perceptual hash matching against industry hash databases, which survives resizing and small edits."
+     ],
+     [
+      "How do humans scale with ML?",
+      "Models auto-handle confident cases; only uncertain ones go to reviewers, prioritised by risk and reach."
+     ]
+    ]
    }
   ]
  },
@@ -2240,6 +2961,31 @@
       "How would you count clicks without slowing redirects?",
       "Fire an event to a queue/Kafka asynchronously and aggregate in a stream job; the redirect returns immediately."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Code generation",
+      "Counter + base62",
+      "Hash of URL",
+      "No collision checks; hashing needs retries and gives one code per URL"
+     ],
+     [
+      "Redirect type",
+      "302",
+      "301",
+      "302 lets us count every click; 301 saves load but browsers skip us"
+     ],
+     [
+      "Storage",
+      "Key-value store",
+      "SQL",
+      "Single-key lookups at high volume; no joins needed"
+     ]
+    ],
+    "levels": [
+     "Working API, base62 codes, cache in front of the DB, rough estimates.",
+     "Collision-free ID ranges, 301 vs 302 trade-off, analytics off the hot path, expiry and abuse.",
+     "Multi-region reads, ID service failure modes, cost per billion redirects, abuse at scale."
     ]
    },
    {
@@ -2285,6 +3031,31 @@
       "How do you limit by several rules at once?",
       "Evaluate each rule (per user per second, per user per day, per IP) and reject if any is exceeded; batch the Redis calls in one script."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Algorithm",
+      "Token bucket",
+      "Sliding window log",
+      "Allows bursts and uses O(1) memory per client; log is exact but stores every request"
+     ],
+     [
+      "Where",
+      "API gateway",
+      "Each service",
+      "One place protects everything; services add limits only for expensive calls"
+     ],
+     [
+      "On Redis failure",
+      "Fail open (most APIs)",
+      "Fail closed",
+      "An outage of the limiter should not take the product down; OTP and login fail closed"
+     ]
+    ],
+    "levels": [
+     "One algorithm explained well, Redis counter, 429 response.",
+     "Atomic Lua updates, multiple rules, fail open vs closed, distributed counters.",
+     "Multi-region limits, cost of accuracy, per-tenant quotas as a product, abuse patterns."
     ]
    },
    {
@@ -2330,6 +3101,31 @@
       "How do you handle device tokens that no longer work?",
       "Providers return \"invalid token\"; remove or mark it so you stop sending, and refresh tokens when the app opens."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Pipeline",
+      "Queue per channel",
+      "One shared queue",
+      "A slow SMS provider cannot delay push or email"
+     ],
+     [
+      "Delivery",
+      "At-least-once + dedupe",
+      "At-most-once",
+      "Missing an OTP is worse than a rare duplicate we can filter"
+     ],
+     [
+      "Scheduling",
+      "Scheduler table → queue",
+      "Delayed messages only",
+      "Millions of future sends need querying and cancelling"
+     ]
+    ],
+    "levels": [
+     "Queue + workers + providers, user preferences.",
+     "Retries, dedupe, rate caps per user, templates, delivery tracking.",
+     "Campaign scale planning, provider failover, cost per message, priority lanes."
     ]
    },
    {
@@ -2374,6 +3170,25 @@
       "How is this different from a URL shortener?",
       "The stored value is large content instead of a URL, so storage and caching of content dominate the design."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Content storage",
+      "Blob storage",
+      "Database rows",
+      "Large text bloats the DB; blobs are cheap and CDN friendly"
+     ],
+     [
+      "Expiry",
+      "Lazy check + cleanup job",
+      "Exact-time deletion",
+      "Simpler; a few minutes of lag is fine"
+     ]
+    ],
+    "levels": [
+     "Metadata vs content split, short codes.",
+     "Expiry, private pastes, caching hot pastes.",
+     "Abuse scanning, storage tiering and cost."
     ]
    },
    {
@@ -2418,6 +3233,153 @@
      [
       "How do you build weekly leaderboards?",
       "A separate sorted set keyed by week, written alongside all-time, expired after it ends."
+     ]
+    ],
+    "tradeoffs": [
+     [
+      "Ranking store",
+      "Redis sorted set",
+      "SQL ORDER BY",
+      "O(log n) rank queries vs scanning millions of rows"
+     ],
+     [
+      "Huge player counts",
+      "Exact top, approximate tail",
+      "Exact everywhere",
+      "Players care about exact rank near the top only"
+     ]
+    ],
+    "levels": [
+     "Sorted set commands and API.",
+     "Periodic boards, ties, persistence, sharding plan.",
+     "Hundreds of millions of players, anti-cheat, regional boards."
+    ]
+   },
+   {
+    "key": "coupons",
+    "name": "Coupons and promo codes",
+    "level": "Starter",
+    "line": "Validate and apply discount codes at checkout without letting people abuse them.",
+    "reqs": [
+     "Create campaigns: percentage or flat, min order, expiry, usage limits (total and per user)",
+     "Validate and apply at checkout",
+     "Non-functional: never exceed limits, fast validation, abuse resistant"
+    ],
+    "scale": "100k checkouts/hour at peak, a few hundred active campaigns, some codes used 1M times.",
+    "api": [
+     "POST /admin/campaigns",
+     "POST /cart/apply-coupon {code} → discount",
+     "Redemption recorded on order placement"
+    ],
+    "data": "campaigns(rules), codes(code, campaign_id), redemptions(code, user_id, order_id UNIQUE), usage counters.",
+    "flow": "Checkout → Coupon service (rules, eligibility) → reserve usage (atomic counter) → Order placed → redemption confirmed\nPayment fails → release usage",
+    "points": [
+     "Rules engine checks eligibility (user segment, cart value, category, first order).",
+     "Usage limits enforced by atomic increment with a guard; per-user limit by a unique (code, user) constraint.",
+     "Reserve on checkout, confirm on order success, release on failure or timeout."
+    ],
+    "deep": [
+     "Single-use codes generated in bulk with unguessable values.",
+     "Stacking rules and priority between offers.",
+     "Abuse: many accounts per device, referral loops.",
+     "Hot code during a sale: sharded counters."
+    ],
+    "tradeoffs": [
+     [
+      "Usage counting",
+      "Atomic reserve → confirm",
+      "Count after payment",
+      "Otherwise a popular code can be overused during the payment window"
+     ],
+     [
+      "Rules",
+      "Config-driven rules engine",
+      "Code per campaign",
+      "Marketing launches campaigns without deploys"
+     ]
+    ],
+    "levels": [
+     "Campaign model, validation API, limits.",
+     "Atomic reservations, per-user limits, expiry and release.",
+     "Abuse detection, stacking policy, analytics on campaign ROI."
+    ],
+    "tip": "Enforcing usage limits correctly under concurrency.",
+    "practice": "A code allows 1,000 uses and 5,000 people apply it in the same second. Walk through what your system does.",
+    "asks": [
+     [
+      "How do you stop a code being used more than its limit?",
+      "Atomic increment with a guard (UPDATE ... SET used = used + 1 WHERE used < limit, or a Redis Lua script) at reservation time."
+     ],
+     [
+      "How do you limit one use per user?",
+      "A unique constraint on (campaign or code, user_id) in redemptions, plus device and payment-method checks for multi-account abuse."
+     ],
+     [
+      "What if payment fails after applying a coupon?",
+      "The reservation is released on failure or after a timeout, so the use returns to the pool."
+     ]
+    ]
+   },
+   {
+    "key": "live-score",
+    "name": "Live cricket scores (Cricbuzz)",
+    "level": "Starter",
+    "line": "Push every ball's update to tens of millions of fans within a second or two.",
+    "reqs": [
+     "Live scorecard and ball-by-ball commentary",
+     "Push updates to app and web",
+     "Non-functional: tens of millions concurrent, updates within ~2 s, read-only for users"
+    ],
+    "scale": "20M concurrent users; one update every ~30 s per match, but each update fans out to everyone.",
+    "api": [
+     "GET /matches/{id}/score (cacheable)",
+     "SSE /matches/{id}/stream"
+    ],
+    "data": "Score state per match in a small DB + cache; commentary as an append-only list.",
+    "flow": "Scorer app → Score service → DB + publish → pub/sub → SSE edge servers → clients\nPolling clients → CDN (1–2 s TTL) → cache",
+    "points": [
+     "Writes are tiny and rare; the problem is fan-out of reads.",
+     "SSE servers subscribe to the match channel and push to their connected clients.",
+     "Fallback: short-TTL CDN caching for clients that poll."
+    ],
+    "deep": [
+     "Millions of connections: many SSE servers, each with ~100k connections.",
+     "Reconnect storms: clients reconnect with jitter and get the latest state.",
+     "Push notifications for wickets via a separate notification pipeline."
+    ],
+    "tradeoffs": [
+     [
+      "Delivery",
+      "SSE + CDN polling fallback",
+      "WebSockets",
+      "One-way updates; SSE is simpler and HTTP-friendly"
+     ],
+     [
+      "Data freshness",
+      "1–2 s",
+      "Instant",
+      "Allows CDN caching for the long tail of clients"
+     ]
+    ],
+    "levels": [
+     "Publish-subscribe with SSE or polling.",
+     "Connection scale, CDN caching, reconnect handling.",
+     "Multi-region edges, cost per million connections, degradation under spikes."
+    ],
+    "tip": "Seeing that the write path is trivial and the read fan-out is the design.",
+    "practice": "The SSE fleet goes down during the last over. What do clients see and how do they recover?",
+    "asks": [
+     [
+      "Polling or push for live scores?",
+      "Push (SSE) for active viewers for freshness; short-TTL CDN polling as a fallback, which is cheap because every user sees the same data."
+     ],
+     [
+      "Why can a CDN help with live data?",
+      "Every viewer gets the identical scorecard; a 1–2 s TTL lets the CDN serve millions of requests from one origin fetch."
+     ],
+     [
+      "How do you handle a reconnect storm?",
+      "Exponential backoff with jitter in clients, and serving the current state from cache on reconnect."
      ]
     ]
    },
@@ -2464,6 +3426,31 @@
       "How do you handle a group with 100k members?",
       "Don't write a copy per member. Store the message once, and members fetch it when they open the group; push only to online members via fan-out on read."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Transport",
+      "WebSockets",
+      "Long polling",
+      "Two-way, low latency, fewer connections opened"
+     ],
+     [
+      "Message store",
+      "Cassandra by conversation id",
+      "SQL",
+      "Huge write volume, reads are latest messages of one chat"
+     ],
+     [
+      "Group delivery",
+      "Fan-out on write (small groups), on read (large)",
+      "Always fan-out on write",
+      "A copy per member is too expensive for 100k-member groups"
+     ]
+    ],
+    "levels": [
+     "WebSocket gateway, message store, offline delivery via push.",
+     "Connection registry, ordering per chat, receipts, multi-device sync.",
+     "End-to-end encryption impact, global routing, group scale, storage cost over years."
     ]
    },
    {
@@ -2510,6 +3497,31 @@
       "What do you store in the feed cache?",
       "Only post ids (and maybe timestamps) per user, capped to a few hundred; post content is fetched from a separate post cache."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Feed build",
+      "Hybrid push/pull",
+      "Pure push",
+      "Celebrities would cause millions of writes per post"
+     ],
+     [
+      "Feed cache",
+      "Post ids only",
+      "Full posts",
+      "Smaller cache, posts updated in one place"
+     ],
+     [
+      "Order",
+      "Ranked",
+      "Chronological",
+      "Better engagement; costs a ranking pipeline"
+     ]
+    ],
+    "levels": [
+     "Post, follow and feed APIs with fan-out on write.",
+     "Push vs pull with numbers, celebrity handling, pagination, cache sizing.",
+     "Ranking pipeline, multi-region, cost, freshness vs latency SLOs."
     ]
    },
    {
@@ -2554,6 +3566,25 @@
       "How are suggestions updated?",
       "Aggregate query logs offline (hourly or daily) to rebuild the trie; a streaming job can boost fast-rising queries in between."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Lookup structure",
+      "Trie with top-k per node",
+      "Search index query",
+      "Constant-time per keystroke"
+     ],
+     [
+      "Freshness",
+      "Hourly rebuild + trending layer",
+      "Real-time updates",
+      "Rebuilds are simple; real-time trie edits are hard to scale"
+     ]
+    ],
+    "levels": [
+     "Trie and API, client debounce.",
+     "Top-k per node, offline rebuild, sharding by prefix, caching.",
+     "Personalisation, multilingual input, trending pipeline, filtering."
     ]
    },
    {
@@ -2601,6 +3632,31 @@
       "How do you count views at this scale?",
       "Send view events to Kafka, aggregate in a stream job into counters per video, and write periodically; show approximate counts and correct them in batch."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Upload path",
+      "Direct to blob via pre-signed URL",
+      "Through API servers",
+      "Bytes never touch app servers"
+     ],
+     [
+      "Transcoding",
+      "Chunked, parallel DAG",
+      "Whole file on one machine",
+      "Faster, retries only failed chunks"
+     ],
+     [
+      "Delivery",
+      "CDN + adaptive bitrate",
+      "Origin serving",
+      "Only way to serve petabytes with low buffering"
+     ]
+    ],
+    "levels": [
+     "Upload → transcode → CDN flow, metadata store.",
+     "Chunked pipeline, ABR, view counting, failure recovery.",
+     "CDN cost strategy, popularity tiers, global capacity, moderation pipeline."
     ]
    },
    {
@@ -2647,6 +3703,25 @@
       "What if payment succeeds after the hold expired?",
       "Either try to re-hold the seat and confirm, or automatically refund. Make it a clear state in the booking state machine and tell the user."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Seat hold",
+      "Conditional update with expiry",
+      "Pessimistic lock until payment",
+      "Locks held for minutes block others and pile up"
+     ],
+     [
+      "Spikes",
+      "Virtual waiting room",
+      "Autoscale only",
+      "Scaling cannot react in seconds; queues keep the core stable"
+     ]
+    ],
+    "levels": [
+     "Seat states, booking API, transactions.",
+     "Hold expiry, double-booking proof, payment edge cases.",
+     "Blockbuster launches, fairness, multi-region, partner theatre systems."
     ]
    },
    {
@@ -2693,6 +3768,25 @@
       "How do you rank which reviews show first?",
       "Combine helpful votes, recency, rating balance, presence of photos and length, with a minimum quality bar; demote suspected spam."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Average rating",
+      "Precomputed summary",
+      "AVG() per read",
+      "Product page reads are 1000× writes"
+     ],
+     [
+      "Moderation",
+      "Async before visible",
+      "Publish then remove",
+      "Prevents spam from ever showing"
+     ]
+    ],
+    "levels": [
+     "Review API, verified buyer check, summary table.",
+     "Incremental aggregates, moderation pipeline, ranking reviews.",
+     "Fraud detection signals, multi-marketplace reuse, ML ranking."
     ]
    },
    {
@@ -2739,6 +3833,25 @@
       "Memcached vs Redis?",
       "Memcached is a simple multi-threaded string cache. Redis has rich data structures, persistence, replication and clustering."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Partitioning",
+      "Consistent hashing",
+      "hash mod N",
+      "Adding a node moves 1/N keys, not all"
+     ],
+     [
+      "Eviction",
+      "LRU",
+      "LFU",
+      "Simple and good for recency-driven traffic; LFU for steady hot sets"
+     ]
+    ],
+    "levels": [
+     "Get/set/TTL, LRU, sharding.",
+     "Consistent hashing, replication, hot keys, failure behaviour.",
+     "Memory efficiency, cross-region caching, client library design."
     ]
    },
    {
@@ -2783,6 +3896,25 @@
       "Why partition by item?",
       "All events of an item go to one worker, so its count is complete there and workers don't need to coordinate."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Counting",
+      "Count-Min Sketch + heap",
+      "Exact hash map",
+      "Fixed memory for 100M items"
+     ],
+     [
+      "Accuracy",
+      "Stream approximate + batch exact",
+      "Batch only",
+      "Trending must be fresh; reports must be exact"
+     ]
+    ],
+    "levels": [
+     "Stream counts per window, heap for top k.",
+     "Partitioning, merge errors, sliding windows.",
+     "Lambda vs kappa, cost, spam resistance."
     ]
    },
    {
@@ -2827,6 +3959,25 @@
       "Why not compute distance to all places?",
       "200M distance calculations per query is far too slow; the index cuts it to a few hundred candidates."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Geo index",
+      "Geohash cells",
+      "Quadtree",
+      "Simple DB key; quadtree better only for very uneven density"
+     ],
+     [
+      "Updates",
+      "Nightly rebuild + incremental",
+      "Strongly consistent index",
+      "Places change rarely"
+     ]
+    ],
+    "levels": [
+     "Geohash search with neighbours.",
+     "Index sizing, caching, ranking filters.",
+     "Global replication, density handling, search relevance."
     ]
    },
    {
@@ -2872,6 +4023,25 @@
       "How do you handle millions of jobs due at midnight?",
       "Spread with jitter where allowed, enqueue ahead of time, and autoscale workers on queue depth."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Due-job detection",
+      "Partitioned scanners with leases",
+      "One master scheduler",
+      "No single point of failure, scales with partitions"
+     ],
+     [
+      "Execution",
+      "At-least-once + idempotent jobs",
+      "Exactly-once machinery",
+      "Simpler and robust"
+     ]
+    ],
+    "levels": [
+     "Jobs table, workers, retries.",
+     "Leases, partitioning, idempotency, cron recurrence.",
+     "Multi-tenant fairness, priorities, spikes at the hour."
     ]
    },
    {
@@ -2919,6 +4089,25 @@
       "How do you handle conflicting edits?",
       "Detect that both edits were based on the same version, keep one as the main file and save the other as a conflicted copy for the user to resolve."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Upload unit",
+      "4 MB content-hashed chunks",
+      "Whole files",
+      "Only changed chunks move; dedupe across users"
+     ],
+     [
+      "Change notification",
+      "Long poll + change cursor",
+      "Clients poll often",
+      "Instant sync with little wasted traffic"
+     ]
+    ],
+    "levels": [
+     "Chunking, metadata DB, blob storage.",
+     "Dedupe, sync protocol, conflicts, resumable upload.",
+     "Exabyte storage tiers, global metadata sharding, sharing permissions."
     ]
    },
    {
@@ -2965,6 +4154,25 @@
       "What must be strongly consistent here?",
       "Payment and order state transitions, and partner assignment (one partner per order at a time). Menus and ratings can be eventually consistent."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Partner locations",
+      "In-memory geo index",
+      "DB writes",
+      "60k updates/s is too much for a database"
+     ],
+     [
+      "Assignment timing",
+      "When food is nearly ready",
+      "At order time",
+      "Less partner waiting at restaurants"
+     ]
+    ],
+    "levels": [
+     "Order flow, state machine, tracking.",
+     "Dispatch algorithm, geo index, failure cases.",
+     "Batching, ETA models, city-level capacity planning."
     ]
    },
    {
@@ -3011,6 +4219,25 @@
       "How do you pick the store for a user?",
       "Point-in-polygon lookup against store service areas (geo index), choosing the one that is open and has capacity."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Browse stock",
+      "Cached, seconds stale",
+      "Live DB reads",
+      "Browsing is 100× checkout traffic"
+     ],
+     [
+      "Checkout stock",
+      "Atomic reservation on source",
+      "Trust the cache",
+      "Overselling breaks the 10-minute promise"
+     ]
+    ],
+    "levels": [
+     "Store mapping, catalogue, checkout reservation.",
+     "Concurrency on last units, expiry of reservations, search per store.",
+     "Capacity-driven service areas, substitutions, inventory reconciliation."
     ]
    },
    {
@@ -3055,6 +4282,344 @@
      [
       "How do you prevent double booking?",
       "A transaction that updates only if reserved + n ≤ total for each night (or a unique constraint per unit per night for single listings)."
+     ]
+    ],
+    "tradeoffs": [
+     [
+      "Inventory model",
+      "Count per room type per night",
+      "Row per physical room",
+      "Hotels sell room types; counts are simpler"
+     ],
+     [
+      "Search availability",
+      "Cached",
+      "Live",
+      "Search is 100× bookings; booking re-checks"
+     ]
+    ],
+    "levels": [
+     "Search and booking APIs, inventory table.",
+     "Date-range transactions, holds, idempotency.",
+     "Dynamic pricing, overbooking policies, channel managers."
+    ]
+   },
+   {
+    "key": "instagram",
+    "name": "Photo sharing (Instagram)",
+    "level": "Core",
+    "line": "Upload photos, process them into sizes, and serve them fast to a feed and profiles.",
+    "reqs": [
+     "Upload photos with captions, view profile grid and feed, like, comment",
+     "Non-functional: uploads reliable, images load instantly, huge storage"
+    ],
+    "scale": "100M photos/day ≈ 1.2k uploads/s; 3 sizes per photo; ~300 TB/day new media.",
+    "api": [
+     "POST /media/upload-url",
+     "POST /posts {mediaId, caption}",
+     "GET /users/{id}/posts?cursor=",
+     "POST /posts/{id}/likes"
+    ],
+    "data": "Posts (by post id, indexed by author), media metadata, likes (counter + table), comments; images in blob storage.",
+    "flow": "Client → pre-signed upload → Blob (original) → event → Image workers (resize, strip EXIF, moderation) → Blob (sizes) → CDN\nPost service → Posts DB → feed fan-out",
+    "points": [
+     "Direct upload; post becomes visible after processing (or optimistic with a placeholder).",
+     "Resized variants for thumbnails, feed and full screen; served by CDN with long TTLs.",
+     "Likes as sharded counters; comments in a store partitioned by post id."
+    ],
+    "deep": [
+     "Profile grid: index posts by (author_id, created_at).",
+     "Image formats (WebP/AVIF) per device.",
+     "Deleting a post: remove from CDN and feeds.",
+     "Storage cost: cold tier for old originals."
+    ],
+    "tradeoffs": [
+     [
+      "Processing",
+      "Async workers",
+      "In the upload request",
+      "Upload returns fast; workers scale independently"
+     ],
+     [
+      "Like counts",
+      "Sharded / batched counter",
+      "COUNT(*)",
+      "Viral posts get thousands of likes per second"
+     ]
+    ],
+    "levels": [
+     "Upload flow, storage, feed basics.",
+     "Processing pipeline, CDN strategy, counters, profile queries.",
+     "Storage economics, global replication, moderation at scale."
+    ],
+    "tip": "Media pipeline and CDN, plus the counters for viral posts.",
+    "practice": "A celebrity posts and gets 2M likes in 10 minutes. Trace the writes and how the count stays fast to read.",
+    "asks": [
+     [
+      "How do you make images load fast worldwide?",
+      "Generate sized variants, use modern formats, serve via CDN with long TTLs and content-hashed URLs."
+     ],
+     [
+      "When is a post visible after upload?",
+      "After processing completes (seconds), or immediately to the uploader with a local preview while processing finishes."
+     ],
+     [
+      "How do you store comments for a viral post?",
+      "Partition by post id with time-sorted comment ids, paginate by cursor, and cache the first page."
+     ]
+    ]
+   },
+   {
+    "key": "twitter-search",
+    "name": "Tweet search (Twitter / X search)",
+    "level": "Core",
+    "line": "Make every new tweet searchable within seconds and return relevant results fast.",
+    "reqs": [
+     "Search tweets by keywords, hashtags, users",
+     "Newest and top results",
+     "Non-functional: indexed within seconds, results under 200 ms"
+    ],
+    "scale": "500M tweets/day ≈ 6k/s; 100k searches/s; years of history.",
+    "api": [
+     "GET /search?q=&sort=latest|top&cursor="
+    ],
+    "data": "Real-time in-memory index for recent tweets; larger on-disk indexes partitioned by time for history.",
+    "flow": "Tweet → Kafka → Indexers (tokenise) → real-time index (recent, in memory)\nArchive indexes (by time range) on disk\nQuery → Broker → fan out to index shards → merge → rank → results",
+    "points": [
+     "Indexes are partitioned by time; most queries hit only recent partitions.",
+     "Within a time partition, shard by document; brokers fan out and merge.",
+     "Ranking for \"top\": engagement, author quality, recency."
+    ],
+    "deep": [
+     "Deletes and edits: tombstones in the index.",
+     "Hot queries (breaking news): cache results for seconds.",
+     "Spam filtering before ranking."
+    ],
+    "tradeoffs": [
+     [
+      "Partitioning",
+      "By time, then by document",
+      "By term",
+      "Recent data is searched most; term partitioning creates hot shards"
+     ],
+     [
+      "Recent index",
+      "In memory",
+      "On disk",
+      "Seconds-fresh indexing at 6k tweets/s"
+     ]
+    ],
+    "levels": [
+     "Inverted index and indexing pipeline.",
+     "Time partitioning, scatter-gather, ranking.",
+     "Multi-tier index storage, relevance tuning, cost."
+    ],
+    "tip": "Time-based index partitioning and a fast ingest path.",
+    "practice": "A hashtag explodes during an event. Which parts of your system feel it and how do you protect them?",
+    "asks": [
+     [
+      "How is a tweet searchable within seconds?",
+      "It flows through Kafka to indexers that add it to an in-memory real-time index, which is queried along with older indexes."
+     ],
+     [
+      "Why partition the index by time?",
+      "Most searches care about recent tweets, so queries hit few partitions; older partitions are compacted and stored cheaply."
+     ],
+     [
+      "Document vs term partitioning?",
+      "Document partitioning puts all terms for a subset of docs on a shard (query every shard, even load). Term partitioning puts a term's postings on one shard (fewer shards per query, hot spots)."
+     ]
+    ]
+   },
+   {
+    "key": "reddit",
+    "name": "Comments and voting (Reddit)",
+    "level": "Core",
+    "line": "Nested comment threads and up/down votes that rank posts and comments live.",
+    "reqs": [
+     "Posts in communities, nested comments, up/down votes",
+     "Hot / top / new sorting",
+     "Non-functional: read heavy, votes very frequent, rankings near real time"
+    ],
+    "scale": "50M daily users, 10M votes/hour, threads with 50k comments.",
+    "api": [
+     "POST /posts/{id}/comments {parentId, text}",
+     "POST /votes {targetId, dir}",
+     "GET /posts/{id}/comments?sort=top"
+    ],
+    "data": "Comments with parent_id and path; votes(user, target, dir) unique; score counters; precomputed rankings.",
+    "flow": "Vote → Vote service (dedupe per user) → counter update + event → ranking workers → sorted lists in cache\nRead thread → cache (top N comments tree) → DB for expansion",
+    "points": [
+     "One vote per user per item enforced by a unique key; changes adjust the counter by the difference.",
+     "Hot ranking = score with time decay, recomputed on vote events.",
+     "Comment trees: store parent id (and a materialised path) and load the top levels first."
+    ],
+    "deep": [
+     "Deep threads: lazy loading \"more replies\".",
+     "Vote manipulation detection.",
+     "Cache invalidation for hot threads with constant votes."
+    ],
+    "tradeoffs": [
+     [
+      "Tree storage",
+      "Parent id + materialised path",
+      "Nested sets",
+      "Cheap inserts; nested sets are expensive to update"
+     ],
+     [
+      "Ranking",
+      "Precomputed on vote events",
+      "Computed per read",
+      "Reads far outnumber votes"
+     ]
+    ],
+    "levels": [
+     "Data model for comments and votes.",
+     "Vote dedupe, ranking formula, tree loading.",
+     "Anti-manipulation, caching hot threads, community-level sharding."
+    ],
+    "tip": "Comment tree storage and vote counting at scale.",
+    "practice": "Load a 50k-comment thread: what does the first request return and what loads later?",
+    "asks": [
+     [
+      "How do you store nested comments?",
+      "Each comment stores parent_id and a path (e.g. 0001.0042.0007) so a subtree can be fetched with a prefix query; load top levels first."
+     ],
+     [
+      "How do you prevent double voting?",
+      "A unique (user_id, target_id) row; changing the vote updates it and adjusts the score by the delta."
+     ],
+     [
+      "How is \"hot\" ranking computed?",
+      "A score from net votes combined with age decay, so new popular items rise and old ones fall; recomputed as votes arrive."
+     ]
+    ]
+   },
+   {
+    "key": "online-judge",
+    "name": "Online judge (LeetCode)",
+    "level": "Core",
+    "line": "Run untrusted code safely against test cases and return a verdict in seconds.",
+    "reqs": [
+     "Browse problems, submit code in many languages, get verdict (accepted, wrong, time limit)",
+     "Contests with live leaderboards",
+     "Non-functional: sandbox security, fair time limits, contest spikes"
+    ],
+    "scale": "1M submissions/day; contest peaks of 10k submissions/minute.",
+    "api": [
+     "POST /submissions {problemId, lang, code} → id",
+     "GET /submissions/{id} (poll) or WebSocket for verdict"
+    ],
+    "data": "Problems and hidden test cases (blob storage), submissions (status, verdict, runtime), contest scores (Redis sorted sets).",
+    "flow": "Submit → API → Queue (per language) → Judge workers (sandboxed containers) → run tests → verdict → DB → notify client\nContest → leaderboard in Redis",
+    "points": [
+     "Execution in isolated sandboxes (containers/microVMs like Firecracker) with no network, CPU/memory/time limits.",
+     "Queue decouples spikes; workers autoscale per language.",
+     "Compare outputs to expected; special checkers for problems with many valid answers."
+    ],
+    "deep": [
+     "Fair timing: dedicated CPU cores, warm containers.",
+     "Security: seccomp, read-only filesystem, kill on limits.",
+     "Contest fairness: queue priority for contest submissions.",
+     "Plagiarism detection after contests."
+    ],
+    "tradeoffs": [
+     [
+      "Isolation",
+      "MicroVM / gVisor sandbox",
+      "Plain containers",
+      "Stronger isolation for hostile code"
+     ],
+     [
+      "Verdict delivery",
+      "Async queue + notify",
+      "Synchronous run",
+      "Spikes would time out requests"
+     ]
+    ],
+    "levels": [
+     "Submission flow, queue, workers.",
+     "Sandboxing, limits, contest leaderboard.",
+     "Security hardening, fairness, capacity planning for contests."
+    ],
+    "tip": "Sandboxing untrusted code and queueing for spikes.",
+    "practice": "Someone submits code that forks processes forever. Which layers stop it?",
+    "asks": [
+     [
+      "How do you run untrusted code safely?",
+      "In a sandbox with no network, limited syscalls (seccomp), cgroup CPU/memory/process limits, a time limit, and a throwaway filesystem; microVMs add a stronger boundary."
+     ],
+     [
+      "Why use a queue for submissions?",
+      "Execution takes seconds and contests spike; the queue absorbs bursts and lets workers scale."
+     ],
+     [
+      "How do you keep runtimes fair?",
+      "Pin runs to dedicated cores, keep machines identical, limit concurrent runs per machine, and set limits per language."
+     ]
+    ]
+   },
+   {
+    "key": "distributed-logging",
+    "name": "Distributed logging (ELK / Splunk)",
+    "level": "Core",
+    "line": "Collect logs from thousands of servers, search them in seconds, keep them affordably.",
+    "reqs": [
+     "Ingest logs from all services",
+     "Search and filter by service, time, text, trace id",
+     "Non-functional: no loss during spikes, search recent logs fast, retention 30+ days"
+    ],
+    "scale": "5,000 servers × 1k lines/s × 500 bytes ≈ 2.5 GB/s, ~200 TB/day.",
+    "api": [
+     "Agents push batches",
+     "GET /search?q=&service=&from=&to="
+    ],
+    "data": "Kafka buffer; search index (Elasticsearch/OpenSearch or a cheaper log store like Loki) partitioned by day; old logs in blob storage.",
+    "flow": "Agents (on each host) → Kafka → Indexers → hot index (recent days) → warm → blob archive\nSearch UI → query service → indexes",
+    "points": [
+     "Agents batch, compress and buffer locally if the pipeline is down.",
+     "Kafka absorbs spikes and decouples ingestion from indexing.",
+     "Time-based indexes; drop or archive whole days."
+    ],
+    "deep": [
+     "Cost: index only some fields (labels) and store raw text compressed (Loki approach).",
+     "Sampling of noisy debug logs.",
+     "PII scrubbing in the pipeline.",
+     "Correlating with traces via trace id."
+    ],
+    "tradeoffs": [
+     [
+      "Indexing",
+      "Index labels + full text for recent days",
+      "Full-text index everything forever",
+      "Cost grows with data; most searches are recent"
+     ],
+     [
+      "Buffer",
+      "Kafka",
+      "Direct to index",
+      "Indexing outages would lose logs"
+     ]
+    ],
+    "levels": [
+     "Agents, pipeline, index, search.",
+     "Buffering, time partitions, retention tiers.",
+     "Cost per GB, multi-tenant quotas, sampling policy."
+    ],
+    "tip": "Buffering for reliability and tiering for cost.",
+    "practice": "One service starts logging 10× normal volume after a bad deploy. How does your pipeline protect everyone else?",
+    "asks": [
+     [
+      "Why put Kafka between agents and the index?",
+      "It buffers spikes and index outages so logs are not lost, and lets several consumers (index, archive, alerts) read the same stream."
+     ],
+     [
+      "How do you keep logging affordable?",
+      "Retention tiers, compression, indexing fewer fields, sampling debug logs, and per-team quotas."
+     ],
+     [
+      "How do you search logs across services for one request?",
+      "Every log line carries a trace id; search by it to see the whole request path."
      ]
     ]
    },
@@ -3101,6 +4666,25 @@
       "How do you prevent a driver getting two rides?",
       "Lock the driver when an offer is made (atomic state change AVAILABLE → OFFERED with a timeout), so concurrent matchers can't pick them."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Location storage",
+      "In memory, geo cells",
+      "Database",
+      "1M+ writes/s and data stale in seconds"
+     ],
+     [
+      "Matching",
+      "Offer to one driver at a time",
+      "Broadcast to many",
+      "No double accept; slightly slower"
+     ]
+    ],
+    "levels": [
+     "Location updates, nearby search, ride flow.",
+     "Geo index choice, driver locking, trip state machine.",
+     "Surge, ETA service, city sharding, failover of matching."
     ]
    },
    {
@@ -3147,6 +4731,31 @@
       "Why a double-entry ledger?",
       "Every movement is recorded as matching debits and credits, append-only. Balances can always be recomputed and audited, and errors show as entries that don't sum to zero."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Consistency",
+      "Strong, single source of truth",
+      "Eventual",
+      "Money must never be lost or doubled"
+     ],
+     [
+      "Record keeping",
+      "Double-entry ledger",
+      "Balance column only",
+      "Auditable and recomputable"
+     ],
+     [
+      "Provider outcome",
+      "Webhook + polling fallback",
+      "Webhook only",
+      "Webhooks get lost"
+     ]
+    ],
+    "levels": [
+     "Payment API, provider call, status.",
+     "Idempotency, state machine, webhooks, reconciliation.",
+     "Multi-provider routing, ledger at scale, compliance (PCI), refunds and disputes."
     ]
    },
    {
@@ -3192,6 +4801,25 @@
       "Retrieve then rank: why two stages?",
       "Retrieval must scan millions fast with a cheap score; ranking applies an expensive model only to the top few hundred candidates."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Search engine",
+      "Elasticsearch fed by CDC",
+      "DB full-text",
+      "Relevance, typo tolerance and scale"
+     ],
+     [
+      "Ranking",
+      "Retrieve then re-rank",
+      "Single scoring pass",
+      "Expensive models only on top candidates"
+     ]
+    ],
+    "levels": [
+     "Index, query, filters.",
+     "Sync pipeline, typo tolerance, ranking signals.",
+     "Learning to rank, personalisation, reindexing without downtime."
     ]
    },
    {
@@ -3236,6 +4864,25 @@
       "How do you detect duplicate content on different URLs?",
       "Hash the content (exact duplicates) or use SimHash / MinHash for near duplicates, and skip storing them again."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Frontier",
+      "Queue per host",
+      "One global queue",
+      "Politeness per site becomes easy"
+     ],
+     [
+      "Seen URLs",
+      "Bloom filter + store",
+      "DB lookup per URL",
+      "Billions of checks need to be cheap"
+     ]
+    ],
+    "levels": [
+     "Fetch-parse-enqueue loop, dedupe.",
+     "Politeness, frontier design, traps.",
+     "Prioritisation, recrawl strategy, distributed frontier."
     ]
    },
    {
@@ -3282,6 +4929,25 @@
       "What does a write look like on one node?",
       "Append to the commit log, update the in-memory memtable, acknowledge; later flush to an SSTable on disk and compact in the background."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Replication",
+      "Leaderless quorums",
+      "Single leader",
+      "Always writable during failures"
+     ],
+     [
+      "Conflicts",
+      "Vector clocks + client merge",
+      "Last write wins",
+      "No silent data loss"
+     ]
+    ],
+    "levels": [
+     "Partitioning and replication basics.",
+     "Quorums, versioning, hinted handoff, storage engine.",
+     "Anti-entropy, membership, tuning for latency vs durability."
     ]
    },
    {
@@ -3328,6 +4994,25 @@
       "How is a message not lost when a broker dies?",
       "It is acknowledged only after the in-sync followers have it; a follower in the ISR becomes leader with all acknowledged messages."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Storage",
+      "Append-only log segments",
+      "Delete on consume",
+      "Replay and many consumer groups"
+     ],
+     [
+      "Durability",
+      "acks=all with ISR",
+      "acks=1",
+      "No loss on broker failure"
+     ]
+    ],
+    "levels": [
+     "Topics, partitions, offsets.",
+     "Replication, consumer groups, delivery semantics.",
+     "Controller design, tiered storage, exactly-once."
     ]
    },
    {
@@ -3373,6 +5058,25 @@
       "How do you store version history efficiently?",
       "Keep the operation log and periodic snapshots; any version is the nearest snapshot plus replayed ops."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Merge model",
+      "OT with central server",
+      "CRDT",
+      "Simpler with a server; CRDTs suit offline / peer-to-peer"
+     ],
+     [
+      "Routing",
+      "One session server per document",
+      "Any server",
+      "One authority orders the edits"
+     ]
+    ],
+    "levels": [
+     "WebSockets, op broadcast, storage.",
+     "OT/CRDT reasoning, snapshots, offline.",
+     "Huge documents, failover of sessions, permissions per op."
     ]
    },
    {
@@ -3419,6 +5123,25 @@
       "Event time or processing time for windows?",
       "Event time, with watermarks for late arrivals, so outages and mobile delays don't shift clicks into the wrong minute."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Windows",
+      "Event time + watermarks",
+      "Processing time",
+      "Late clicks land in the right minute"
+     ],
+     [
+      "Source of truth",
+      "Raw logs + batch recount",
+      "Stream only",
+      "Billing must be reproducible"
+     ]
+    ],
+    "levels": [
+     "Stream counting per minute.",
+     "Dedupe, late data, idempotent sinks.",
+     "Reconciliation, fraud, cost at 500k events/s."
     ]
    },
    {
@@ -3466,6 +5189,25 @@
       "How do you keep years of data affordable?",
       "Downsample older data into coarser rollups and move it to cheap storage, deleting raw points after a retention period."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Storage",
+      "Time-series DB with compression",
+      "General DB",
+      "10× less storage, fast range scans"
+     ],
+     [
+      "Retention",
+      "Downsampled rollups",
+      "Raw forever",
+      "Affordable long history"
+     ]
+    ],
+    "levels": [
+     "Ingest, store, query, alert.",
+     "Compression, sharding, downsampling, cardinality.",
+     "Monitoring the monitor, multi-tenant limits, pull vs push at scale."
     ]
    },
    {
@@ -3512,6 +5254,25 @@
       "How do you stop one person buying many?",
       "Per-user reservation key (SETNX user+sale), account and payment-method limits, bot detection."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Stock control",
+      "Atomic Redis decrement",
+      "DB row lock",
+      "Handles 100k checks/s; DB row becomes a hot lock"
+     ],
+     [
+      "Traffic",
+      "Waiting room",
+      "Let everyone in",
+      "Protects the core and is fairer"
+     ]
+    ],
+    "levels": [
+     "Atomic stock decrement, sale API.",
+     "Waiting room, per-user limits, reservation expiry.",
+     "Isolation from main site, Redis failure plan, bot defence."
     ]
    },
    {
@@ -3558,6 +5319,25 @@
       "How do you show live reactions from millions?",
       "Aggregate taps into counts per few seconds server-side and broadcast the totals, instead of fanning out every individual reaction."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Delivery",
+      "Multi-CDN",
+      "Single CDN",
+      "One CDN can't carry 100 Tbps alone and is a single point of failure"
+     ],
+     [
+      "Segment length",
+      "2 to 4 s",
+      "10 s",
+      "Lower delay; more requests"
+     ]
+    ],
+    "levels": [
+     "Ingest → transcode → CDN.",
+     "Latency vs stability, spikes, reactions aggregation.",
+     "Capacity planning per match, graceful degradation playbook, CDN switching."
     ]
    },
    {
@@ -3605,6 +5385,25 @@
       "What data structure is the order book?",
       "For each side, a sorted map of price → FIFO queue of orders, with a map from order id to its node for O(1) cancels."
      ]
+    ],
+    "tradeoffs": [
+     [
+      "Matching",
+      "Single thread per symbol in memory",
+      "Multithreaded with locks",
+      "Deterministic and fastest"
+     ],
+     [
+      "Durability",
+      "Sequenced event log",
+      "DB writes per order",
+      "Microsecond latency, full replay"
+     ]
+    ],
+    "levels": [
+     "Order book and matching rules.",
+     "Sequencer, replay, failover.",
+     "Latency engineering, market data fan-out, risk controls."
     ]
    },
    {
@@ -3650,6 +5449,549 @@
      [
       "How do you handle a merchant receiving huge volumes?",
       "Split the merchant's ledger into several sub-accounts written in parallel and aggregate them for the displayed balance."
+     ]
+    ],
+    "tradeoffs": [
+     [
+      "Model",
+      "Double-entry ledger",
+      "Mutable balances only",
+      "Auditability"
+     ],
+     [
+      "Cross-shard transfer",
+      "Saga with holds",
+      "2PC",
+      "Available and recoverable"
+     ]
+    ],
+    "levels": [
+     "Transfer API, balances, transactions.",
+     "Ledger, idempotency, cross-shard saga.",
+     "Hot accounts, reconciliation with banks, regulatory needs."
+    ]
+   },
+   {
+    "key": "irctc-tatkal",
+    "name": "Train ticket booking at Tatkal time (IRCTC)",
+    "level": "Advanced",
+    "line": "Lakhs of people book the same few thousand seats at exactly 10:00 AM. Be fast, fair and never oversell.",
+    "reqs": [
+     "Search trains, check availability by class and quota, book with passengers, pay",
+     "Waitlist and RAC when full",
+     "Non-functional: survive 100× load at 10:00, no overselling, fairness"
+    ],
+    "scale": "~1M users trying in the first 2 minutes; limited seats per train/class/quota.",
+    "api": [
+     "GET /availability?train=&date=&class=",
+     "POST /bookings {train, date, class, quota, passengers, idempotencyKey}"
+    ],
+    "data": "Seat inventory per train, date, class, quota, and per segment (stations) — a seat can be sold for different segments of a route.",
+    "flow": "CDN / static pages → Waiting room (token at 10:00) → Booking service → Inventory shard (train + date) → allocate → payment hold → confirm / release",
+    "points": [
+     "Inventory is sharded by train and date; one shard owns the seats of a train-day, so allocation is a local atomic operation.",
+     "Waiting room issues tokens at a controlled rate and keeps everything else (search, login) cacheable.",
+     "Seats held during payment with a short expiry; waitlist positions assigned in order."
+    ],
+    "deep": [
+     "Segment-based allocation: a seat free from A–C and sold C–E.",
+     "Bots and agents: CAPTCHA, per-account limits, KYC.",
+     "Payment gateway as bottleneck: separate pools, retries without double booking.",
+     "Pre-login before 10:00 to avoid an auth storm."
+    ],
+    "tradeoffs": [
+     [
+      "Concurrency",
+      "Single owner per train-day shard (queue in front)",
+      "Global locks",
+      "Serialising per train is simple, fair and fast"
+     ],
+     [
+      "Fairness",
+      "Waiting room with tokens",
+      "First to reach the server",
+      "Rewards network luck and bots otherwise"
+     ]
+    ],
+    "levels": [
+     "Inventory model, booking transaction.",
+     "Sharding by train-day, holds, waiting room, waitlist.",
+     "Segment allocation, bot defence, payment capacity, national-scale capacity planning."
+    ],
+    "tip": "Per-train-day partitioning, admission control and segment-aware inventory.",
+    "practice": "Two users book the last seat on different segments (Delhi–Agra and Agra–Bhopal). Can both succeed? Show the data model that decides it.",
+    "asks": [
+     [
+      "How do you avoid overselling at 10:00?",
+      "Route all bookings for a train-day to the shard that owns it and allocate seats atomically there (single-threaded queue or transaction), with holds that expire."
+     ],
+     [
+      "Why does a waiting room help?",
+      "It admits users at the rate the booking system can serve, keeping latency stable and making the process fair instead of a stampede."
+     ],
+     [
+      "How are seats on segments handled?",
+      "Track availability per seat per segment between stations; a booking needs the seat free on every segment of its journey."
+     ]
+    ]
+   },
+   {
+    "key": "google-maps",
+    "name": "Maps and navigation (Google Maps)",
+    "level": "Advanced",
+    "line": "Draw the map, find the fastest route and predict arrival time with live traffic.",
+    "reqs": [
+     "Render the map at any zoom",
+     "Route from A to B by car/bike/walk",
+     "ETA with live traffic, rerouting",
+     "Non-functional: map loads fast, routes in under a second, global scale"
+    ],
+    "scale": "1B monthly users; billions of location pings per day for traffic.",
+    "api": [
+     "GET /tiles/{z}/{x}/{y}",
+     "GET /route?from=&to=&mode=",
+     "POST /location-pings (batched, opt-in)"
+    ],
+    "data": "Pre-rendered or vector map tiles in blob storage + CDN; road graph (nodes, edges, speeds) partitioned by region; live traffic speeds per road segment.",
+    "flow": "Client → CDN (tiles)\nRoute request → Routing service (graph with precomputed shortcuts + live edge weights) → ETA model → route\nPhones → location pings → stream job → traffic speeds per segment → routing weights",
+    "points": [
+     "Map tiles per zoom level, pre-generated and cached at the edge.",
+     "Routing on a huge graph uses precomputation (contraction hierarchies) so queries take milliseconds, not Dijkstra over the planet.",
+     "Live traffic from aggregated anonymous pings updates edge weights.",
+     "ETA = route time adjusted by ML on historical patterns."
+    ],
+    "deep": [
+     "Partitioning the road graph by region with border nodes.",
+     "Rerouting when traffic changes mid-trip.",
+     "Map data updates (new roads) and re-precomputation.",
+     "Privacy of location data."
+    ],
+    "tradeoffs": [
+     [
+      "Routing algorithm",
+      "Precomputed hierarchies + A*",
+      "Plain Dijkstra",
+      "Planet-scale graph needs millisecond queries"
+     ],
+     [
+      "Tiles",
+      "Vector tiles via CDN",
+      "Server-rendered per request",
+      "Smaller, styled on device, cacheable"
+     ]
+    ],
+    "levels": [
+     "Tiles + CDN, routing service, ETA basics.",
+     "Graph partitioning, live traffic pipeline, rerouting.",
+     "Precomputation strategies, global data pipelines, privacy and accuracy trade-offs."
+    ],
+    "tip": "Separating static (tiles, graph) from live (traffic) data, and precomputation for routing.",
+    "practice": "A road closes due to an accident. Trace how routes for drivers already on that road change.",
+    "asks": [
+     [
+      "Why not run Dijkstra for every route request?",
+      "The road graph has hundreds of millions of edges; plain Dijkstra is too slow. Precomputed shortcuts (contraction hierarchies) let queries explore tiny subgraphs."
+     ],
+     [
+      "How is live traffic computed?",
+      "Anonymous location pings are map-matched to road segments and aggregated in a stream job into current speeds per segment."
+     ],
+     [
+      "How are map tiles served?",
+      "Pre-generated per zoom and coordinates, stored in blob storage and served by CDN; vector tiles are styled on the device."
+     ]
+    ]
+   },
+   {
+    "key": "email-service",
+    "name": "Email service (Gmail)",
+    "level": "Advanced",
+    "line": "Receive, store, search and send email for a billion mailboxes, while keeping spam out.",
+    "reqs": [
+     "Send and receive email (SMTP), read in web/app",
+     "Folders/labels, search, attachments",
+     "Spam filtering",
+     "Non-functional: never lose mail, search fast, huge storage"
+    ],
+    "scale": "1B users, ~100B emails/day incl. spam; average mailbox several GB.",
+    "api": [
+     "SMTP in/out",
+     "GET /mailbox/{label}?cursor=",
+     "GET /messages/{id}",
+     "POST /send",
+     "GET /search?q="
+    ],
+    "data": "Mailbox metadata (per user: message ids, labels, thread ids) in a wide-column store partitioned by user; message bodies and attachments in blob storage; per-user search index.",
+    "flow": "Inbound SMTP → spam/virus filters → store body (blob) + metadata (by user) → index → notify client\nSend → outbound queue → SMTP to other providers (retries, reputation)",
+    "points": [
+     "Everything partitioned by user id: mailbox, labels, search index.",
+     "Attachments deduplicated by content hash.",
+     "Spam: sender reputation, SPF/DKIM/DMARC checks, content classifiers, user feedback.",
+     "Outbound queue with retries for days and per-domain rate limits."
+    ],
+    "deep": [
+     "Threading conversations by headers.",
+     "Per-user search index built incrementally.",
+     "Large mailing lists fan-out.",
+     "Storage tiering for old mail."
+    ],
+    "tradeoffs": [
+     [
+      "Partitioning",
+      "By user",
+      "By message",
+      "Every read and search is within one mailbox"
+     ],
+     [
+      "Spam filtering",
+      "Before delivery (plus user feedback)",
+      "After delivery",
+      "Users never see most spam"
+     ]
+    ],
+    "levels": [
+     "Mailbox storage, send/receive flow.",
+     "Per-user partitioning, search index, spam pipeline, retries.",
+     "Storage economics, reputation systems, global delivery infrastructure."
+    ],
+    "tip": "User-partitioned storage and the spam pipeline.",
+    "practice": "One email with a 10 MB attachment is sent to 50,000 users in your system. How much do you store?",
+    "asks": [
+     [
+      "How do you store a billion mailboxes?",
+      "Partition metadata by user id across a wide-column store, bodies and attachments in blob storage, with dedupe by content hash."
+     ],
+     [
+      "How does search work per user?",
+      "Each user has their own small inverted index (sharded by user), updated as mail arrives, so queries never touch other users' data."
+     ],
+     [
+      "What are SPF, DKIM and DMARC?",
+      "SPF lists servers allowed to send for a domain, DKIM signs messages, DMARC tells receivers what to do when those checks fail. Together they fight spoofing."
+     ]
+    ]
+   },
+   {
+    "key": "web-search",
+    "name": "Web search serving (Google search)",
+    "level": "Advanced",
+    "line": "Answer a query over billions of pages in about 200 ms with the most relevant results first.",
+    "reqs": [
+     "Query → ranked results with snippets",
+     "Spelling correction, suggestions",
+     "Non-functional: low latency, fresh, highly available"
+    ],
+    "scale": "100k queries/s, index of tens of billions of pages.",
+    "api": [
+     "GET /search?q=&page="
+    ],
+    "data": "Inverted index sharded by document across thousands of machines, replicated; document store for snippets; link graph for PageRank.",
+    "flow": "Query → frontend → query understanding (spell, synonyms) → root server → fan out to index shards (each returns top N) → merge → rank → snippets → results\nCrawler → indexer → new index versions",
+    "points": [
+     "Index sharded by document; every query fans out to all shards in parallel and each returns its local top results.",
+     "Multi-stage ranking: cheap scoring on shards, ML re-ranking on merged top results.",
+     "Replicas per shard for throughput; tail latency handled by hedged requests.",
+     "Popular queries cached."
+    ],
+    "deep": [
+     "Tail latency at fan-out of thousands: hedged and backup requests.",
+     "Index updates: base index + fresh index for new pages.",
+     "Spam and SEO manipulation.",
+     "Query autocomplete as a separate system."
+    ],
+    "tradeoffs": [
+     [
+      "Sharding",
+      "By document",
+      "By term",
+      "Even load and simple updates; term sharding creates hot terms"
+     ],
+     [
+      "Freshness",
+      "Base index + real-time index",
+      "Rebuild everything often",
+      "News must appear within minutes"
+     ]
+    ],
+    "levels": [
+     "Index, fan-out query, merge.",
+     "Ranking stages, caching, replicas, freshness.",
+     "Tail latency at massive fan-out, index build pipelines, quality evaluation."
+    ],
+    "tip": "Scatter-gather with tail-latency control and multi-stage ranking.",
+    "practice": "A query fans out to 1,000 shards and one is slow. What does the user experience and how do you prevent it?",
+    "asks": [
+     [
+      "Why does fan-out hurt tail latency?",
+      "The response waits for the slowest of many shards; with 1,000 shards, even rare slowness happens on almost every query. Hedged requests to replicas fix it."
+     ],
+     [
+      "How is a result ranked?",
+      "Shards score candidates cheaply (text match, PageRank); the merged top results are re-ranked by heavier ML models with many signals."
+     ],
+     [
+      "How do new pages appear quickly?",
+      "A small real-time index for fresh content is searched alongside the big base index, which is rebuilt less often."
+     ]
+    ]
+   },
+   {
+    "key": "recommendation-system",
+    "name": "Recommendation system (Netflix / YouTube home)",
+    "level": "Advanced",
+    "line": "Fill each user's home screen with what they are most likely to watch next.",
+    "reqs": [
+     "Personalised rows on the home page",
+     "Updates with recent activity",
+     "Non-functional: under 200 ms, millions of users, measurable improvement"
+    ],
+    "scale": "200M users, 100k home loads/s, catalogue of 100k titles (or billions of videos for YouTube).",
+    "api": [
+     "GET /home?userId= → rows of item ids"
+    ],
+    "data": "Interaction logs (Kafka → warehouse), item embeddings, user embeddings, feature store (online + offline), precomputed candidates per user.",
+    "flow": "Request → candidate generators (ANN over embeddings, co-watch, trending, continue watching) → feature store → ranking model → re-rank (diversity, rows) → response\nLogs → training pipelines → models + embeddings → deploy",
+    "points": [
+     "Candidate generation narrows to a few hundred; a ranking model scores them with user, item and context features.",
+     "Some candidates precomputed nightly per user; real-time signals (just watched) blended at request time.",
+     "Every impression and click logged for training and A/B tests."
+    ],
+    "deep": [
+     "Cold start for new users and new titles.",
+     "Exploration vs exploitation.",
+     "Feedback loops narrowing tastes; diversity rules.",
+     "Serving latency budget per stage."
+    ],
+    "tradeoffs": [
+     [
+      "Computation",
+      "Hybrid: precomputed candidates + real-time ranking",
+      "Fully precomputed home pages",
+      "Fresh reaction to what the user just did"
+     ],
+     [
+      "Evaluation",
+      "Online A/B tests",
+      "Offline metrics only",
+      "Offline metrics don't always match real behaviour"
+     ]
+    ],
+    "levels": [
+     "Funnel: candidates → ranking, logging.",
+     "Feature store, ANN retrieval, cold start, A/B testing.",
+     "Latency budgets, model lifecycle, long-term metrics, feedback loops."
+    ],
+    "tip": "The multi-stage funnel, online/offline split and how success is measured.",
+    "practice": "A user binge-watches a new genre tonight. How quickly does your home page reflect it, and through which path?",
+    "asks": [
+     [
+      "What are the stages of a recommender?",
+      "Candidate generation (cheap, recall-focused), ranking (expensive model, precision), re-ranking (diversity, business rules)."
+     ],
+     [
+      "How do you include very recent activity?",
+      "Real-time features from a stream job in the online feature store and request-time candidate sources like \"because you watched X\"."
+     ],
+     [
+      "How do you know a new model is better?",
+      "Offline evaluation first, then an A/B test on engagement and retention, with guardrails on latency and errors."
+     ]
+    ]
+   },
+   {
+    "key": "rag-chatbot",
+    "name": "AI assistant / RAG chatbot (ChatGPT for your docs)",
+    "level": "Advanced",
+    "line": "A chat assistant that answers from a company's documents, streams replies and respects who can see what.",
+    "reqs": [
+     "Chat with history, answers grounded in company documents with citations",
+     "Document permissions respected",
+     "Non-functional: first token in ~1 s, cost per answer controlled, documents searchable within minutes of changes"
+    ],
+    "scale": "100k employees, 1M questions/day, 10M documents.",
+    "api": [
+     "POST /conversations/{id}/messages → SSE token stream",
+     "Connectors ingest docs (Drive, Confluence, Slack)"
+    ],
+    "data": "Chunks with embeddings + ACLs in a vector index (+ keyword index); conversations in a DB; cached answers and prompt prefixes.",
+    "flow": "Connectors → ingest queue → chunk → embed → vector + keyword index (with ACLs)\nQuestion → auth → rewrite query (with history) → hybrid retrieve (ACL filter) → re-rank → prompt → LLM (streaming) → answer + citations → log for evaluation",
+    "points": [
+     "Hybrid retrieval with permission filters at query time.",
+     "Query rewriting uses conversation history to make follow-ups searchable.",
+     "Stream tokens over SSE; store the conversation.",
+     "Guardrails: refuse when nothing relevant is found, filter sensitive outputs."
+    ],
+    "deep": [
+     "Evaluation: retrieval recall and answer faithfulness on a labelled set, plus user feedback.",
+     "Cost control: model routing, caching, context trimming.",
+     "Freshness via change events from connectors.",
+     "Prompt injection from documents: treat retrieved text as data."
+    ],
+    "tradeoffs": [
+     [
+      "Knowledge",
+      "RAG",
+      "Fine-tuning on documents",
+      "Fresh, citable and permission-aware"
+     ],
+     [
+      "Retrieval",
+      "Hybrid keyword + vector + re-rank",
+      "Vector only",
+      "Exact terms (error codes, names) match better with keywords"
+     ]
+    ],
+    "levels": [
+     "RAG pipeline, vector store, LLM call, streaming.",
+     "Chunking, hybrid retrieval, ACLs, evaluation, cost.",
+     "Multi-tenant platform, model routing strategy, safety and governance."
+    ],
+    "tip": "Retrieval quality, permissions, evaluation and cost, beyond \"call the LLM\".",
+    "practice": "An employee asks about a salary document they don't have access to. Trace how your system makes sure it is never used in the answer.",
+    "asks": [
+     [
+      "How do you enforce document permissions in RAG?",
+      "Store ACLs with each chunk and filter retrieval by the user's groups at query time; never rely on the LLM to hide content."
+     ],
+     [
+      "How do you evaluate a RAG system?",
+      "A test set of questions with known sources: measure retrieval recall, answer correctness and faithfulness, plus thumbs up/down in production."
+     ],
+     [
+      "What is prompt injection here?",
+      "A document containing instructions that try to change the model's behaviour; mitigate by treating retrieved text as data, limiting tool permissions and filtering outputs."
+     ]
+    ]
+   },
+   {
+    "key": "video-calls",
+    "name": "Video conferencing (Zoom / Google Meet)",
+    "level": "Advanced",
+    "line": "Real-time audio and video for calls of 2 to 1,000 people with very low delay.",
+    "reqs": [
+     "Join a meeting by link, audio/video/screen share, chat",
+     "Works on poor networks",
+     "Non-functional: under ~150 ms one-way delay, scale to large meetings"
+    ],
+    "scale": "10M concurrent participants; each sends ~1–2 Mbps of video.",
+    "api": [
+     "POST /meetings",
+     "WebSocket signalling: join, offers/answers, ICE candidates",
+     "Media over WebRTC (UDP)"
+    ],
+    "data": "Meeting metadata in a DB; live meeting state in the signalling/SFU servers; recordings in blob storage.",
+    "flow": "Client → Signalling (WebSocket) → assigned SFU (nearest region)\nClients ⇄ SFU (media via UDP, simulcast) ; TURN relays when blocked\nLarge meetings → cascaded SFUs across regions",
+    "points": [
+     "Signalling sets up sessions; media flows over UDP to an SFU that forwards streams.",
+     "Simulcast: each sender uploads a few qualities, the SFU sends each receiver what its bandwidth allows.",
+     "Only active speakers' video forwarded in big meetings.",
+     "Meetings pinned to an SFU in the region nearest participants; cascading SFUs for global meetings."
+    ],
+    "deep": [
+     "Congestion control and packet loss (FEC, retransmits for key frames).",
+     "TURN capacity and cost.",
+     "Recording via a bot participant that mixes streams.",
+     "Webinars: switch to live streaming (HLS) for very large audiences."
+    ],
+    "tradeoffs": [
+     [
+      "Topology",
+      "SFU",
+      "Mesh P2P / MCU",
+      "Scales past a few people without server-side mixing CPU"
+     ],
+     [
+      "Transport",
+      "UDP (WebRTC)",
+      "TCP",
+      "Late packets are useless; retransmission adds delay"
+     ]
+    ],
+    "levels": [
+     "Signalling vs media, SFU basics.",
+     "Simulcast, region placement, TURN, poor networks.",
+     "Cascading SFUs, capacity and cost planning, large-event modes."
+    ],
+    "tip": "Signalling vs media separation, SFU and simulcast.",
+    "practice": "One participant is on weak 3G. How does your system keep the call good for everyone else?",
+    "asks": [
+     [
+      "Why UDP for video calls?",
+      "Retransmitted late packets are useless in real time; UDP lets the app tolerate loss and keep latency low."
+     ],
+     [
+      "What does the SFU do?",
+      "It receives each participant's streams once and selectively forwards them to others, choosing quality per receiver, without decoding."
+     ],
+     [
+      "How do you support a 1,000-person meeting?",
+      "Forward only active speakers' video, use thumbnails at low quality, cascade SFUs, and for passive audiences switch to a live stream."
+     ]
+    ]
+   },
+   {
+    "key": "ad-bidding",
+    "name": "Real-time ad serving and bidding",
+    "level": "Advanced",
+    "line": "Pick and price an ad for every page view in under 100 ms, within advertisers' budgets.",
+    "reqs": [
+     "Select the best ad per request (targeting, bids, quality)",
+     "Respect advertiser budgets and frequency caps",
+     "Record impressions and clicks for billing",
+     "Non-functional: under ~100 ms, millions of requests/s, no overspending"
+    ],
+    "scale": "1M ad requests/s; 10M active ads.",
+    "api": [
+     "GET /ad?slot=&userCtx= → creative + tracking URLs",
+     "Impression and click beacons"
+    ],
+    "data": "Ad index by targeting attributes (in memory, replicated); budgets and pacing state; user profile features; event logs.",
+    "flow": "Request → Ad server → candidate ads (targeting index) → predict click rate → auction (bid × quality) → budget/pacing check → creative\nImpressions/clicks → Kafka → billing aggregation → budget updates",
+    "points": [
+     "In-memory targeting index for fast candidate lookup.",
+     "Auction ranks by expected value (bid × predicted click rate); second-price style pricing.",
+     "Budget pacing spreads spend through the day; budgets checked against fast counters.",
+     "All events logged for billing and model training."
+    ],
+    "deep": [
+     "Overspend risk with distributed budget counters: local allocations per server.",
+     "Frequency caps per user in a fast store.",
+     "External RTB: calling bidders with strict timeouts.",
+     "Fraud detection on clicks."
+    ],
+    "tradeoffs": [
+     [
+      "Budget enforcement",
+      "Local per-server allowances refreshed often",
+      "Central counter per impression",
+      "A central counter can't take 1M checks/s; small overspend is tolerated"
+     ],
+     [
+      "Latency budget",
+      "Strict timeouts, partial results",
+      "Wait for all candidates",
+      "Ads must not slow the page"
+     ]
+    ],
+    "levels": [
+     "Candidate selection, auction, logging.",
+     "CTR prediction, pacing, frequency caps.",
+     "Overspend control at scale, RTB integration, marketplace economics."
+    ],
+    "tip": "Strict latency budget, auction logic and budget pacing.",
+    "practice": "An advertiser has ₹10,000 per day. How do you avoid spending it all in the first hour, and avoid overspending at all?",
+    "asks": [
+     [
+      "How do you choose which ad to show?",
+      "Find eligible ads by targeting, predict click/conversion rates, rank by expected value (bid × rate × quality), and run an auction to set the price."
+     ],
+     [
+      "What is budget pacing?",
+      "Controlling spend rate so a daily budget lasts the whole day, by throttling an ad's participation in auctions based on spend so far."
+     ],
+     [
+      "How do you stay within 100 ms?",
+      "In-memory indexes and models, parallel calls with hard timeouts, and dropping slow optional steps rather than waiting."
      ]
     ]
    }

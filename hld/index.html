@@ -158,6 +158,29 @@
   .asks details[open] summary{border-bottom:1px solid var(--border)}
   .asks details p{margin:0;padding:11px 14px 13px 44px;font-size:14.5px;line-height:1.6;color:var(--text)}
   .asks-h{display:flex;align-items:baseline;gap:10px} .asks-h small{color:var(--muted);font-size:12.5px;font-weight:400}
+  /* architecture diagram drawn from the flow text: one row of boxes per line */
+  .dg{display:flex;flex-direction:column;gap:14px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);overflow-x:auto}
+  .dg-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .dg-lab{flex:none;font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-right:4px}
+  .dg-b{padding:8px 11px;border-radius:8px;border:1.5px solid var(--border-strong);background:var(--panel);font-size:13px;line-height:1.3;max-width:220px}
+  .dg-b.k-client{border-color:#4f7fd9;background:color-mix(in srgb,#4f7fd9 10%,var(--panel))}
+  .dg-b.k-edge{border-color:#2aa7a0;background:color-mix(in srgb,#2aa7a0 10%,var(--panel))}
+  .dg-b.k-gw{border-color:#7a6ad8;background:color-mix(in srgb,#7a6ad8 10%,var(--panel))}
+  .dg-b.k-cache{border-color:#d98a2b;background:color-mix(in srgb,#d98a2b 12%,var(--panel))}
+  .dg-b.k-data{border-color:#3f9a57;background:color-mix(in srgb,#3f9a57 11%,var(--panel))}
+  .dg-b.k-queue{border-color:#c0508a;background:color-mix(in srgb,#c0508a 10%,var(--panel))}
+  .dg-a{flex:none;color:var(--faint);font-size:15px}
+  .dg-key{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)} .dg-key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;border:1.5px solid}
+  /* tables: trade-offs, decision guide */
+  .tbl{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+  .tbl th{text-align:left;font:600 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:1.5px solid var(--border-strong)}
+  .tbl td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top} .tbl td:first-child{font-weight:600}
+  .tblw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-sm)}
+  .lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .lv div{padding:12px 14px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--panel2);font-size:14px;line-height:1.5} .lv b{display:block;font:600 12px var(--mono);color:var(--accent);margin-bottom:4px}
+  .script{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--border-strong);margin-left:8px}
+  .script > div{position:relative;padding:4px 0 16px 20px} .script > div::before{content:"";position:absolute;left:-7px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+  .script b{font-size:14.5px} .script small{font:600 12px var(--mono);color:var(--muted);margin-right:8px} .script p{margin:5px 0 0;font-size:14.5px;line-height:1.6;max-width:78ch}
   .lvl{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font:600 10.5px var(--mono);color:var(--muted);border:1px solid var(--border)}
 </style>
 </head>
@@ -182,11 +205,18 @@
       <div class="tbody" id="tbody">
         <div class="dz" id="dz" hidden></div>
         <div class="flow-h" id="flow-h" hidden>How it fits together</div>
-        <pre class="flow" id="flow" hidden></pre>
+        <div class="dg" id="flow" hidden></div>
+        <h3 class="sub-h" id="script-h" hidden>The interview, minute by minute</h3>
+        <div class="script" id="script" hidden></div>
+        <div class="tblw" id="table" hidden></div>
         <h3 class="sub-h" id="pts-h"></h3>
         <ul class="pts" id="pts"></ul>
         <h3 class="sub-h" id="deep-h" hidden>Deep dives</h3>
         <ul class="pts" id="deep" hidden></ul>
+        <h3 class="sub-h" id="trade-h" hidden>Trade-offs to say out loud</h3>
+        <div class="tblw" id="trade" hidden></div>
+        <h3 class="sub-h" id="lv-h" hidden>What each level is expected to cover</h3>
+        <div class="lv" id="lv" hidden></div>
         <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
         <h3 class="sub-h asks-h">Questions interviewers ask <small>Try answering first, then open</small></h3>
         <div class="asks" id="asks"></div>
@@ -216,6 +246,22 @@
   const READ = 'ytb:hld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
   const keyOf = () => sec.key + ':' + sec.items[idx].key;
   const li = (xs) => xs.map((x) => `<li>${esc(x)}</li>`).join('');
+  // the flow text becomes a diagram: each line is a row of boxes joined by arrows, coloured by what the box is
+  const KINDS = [['client', /^(client|user|rider|driver|browser|mobile|web|app|phone|player|viewer|agent|camera|scorer|broker|question|clients?\b)/i],
+    ['edge', /cdn|edge|dns/i], ['gw', /load balancer|\blb\b|gateway|proxy|waiting room|signalling|frontend/i],
+    ['cache', /cache|redis|memory|in-memory/i], ['queue', /kafka|queue|topic|pub\/sub|stream|event|webhook/i],
+    ['data', /\bdb\b|database|store|storage|blob|index|ledger|log|table|warehouse|tsdb|s3|archive|trie|vector/i]];
+  const kindOf = (t) => (KINDS.find(([, re]) => re.test(t)) || ['svc'])[0];
+  function diagram(flow) {
+    const rows = flow.split('\n').map((line) => {
+      let l = line.replace(/[↘↙↖↗]/g, '').trim(), lab = '';
+      const m = l.match(/^([A-Z][A-Za-z ]{1,24}):\s+(.*)$/); if (m) { lab = m[1]; l = m[2]; }
+      const parts = l.split(/\s*(→|⇄)\s*/).filter((x) => x && x.trim());
+      if (!parts.length) return '';
+      return `<div class="dg-row">${lab ? `<span class="dg-lab">${esc(lab)}</span>` : ''}${parts.map((x) => x === '→' ? '<span class="dg-a">→</span>' : x === '⇄' ? '<span class="dg-a">⇄</span>' : `<span class="dg-b k-${kindOf(x)}">${esc(/^\(.*\)$/.test(x) ? x.slice(1, -1) : x)}</span>`).join('')}</div>`;
+    }).join('');
+    return rows + `<div class="dg-key"><span><i style="border-color:#4f7fd9"></i>Client</span><span><i style="border-color:#2aa7a0"></i>Edge</span><span><i style="border-color:#7a6ad8"></i>Gateway / LB</span><span><i style="border-color:#d98a2b"></i>Cache / memory</span><span><i style="border-color:#c0508a"></i>Queue / stream</span><span><i style="border-color:#3f9a57"></i>Storage</span><span><i style="border-color:var(--border-strong)"></i>Service</span></div>`;
+  }
   function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
 
   function drawList() {
@@ -247,7 +293,15 @@
     $('dz').hidden = !design;
     if (design) $('dz').innerHTML = `<div><b>Requirements</b><ul>${li(it.reqs)}</ul></div><div><b>Scale estimates</b><p>${esc(it.scale)}</p></div>`
       + `<div><b>API</b><ul>${it.api.map((a) => `<li><code>${esc(a)}</code></li>`).join('')}</ul></div><div><b>Data model</b><p>${esc(it.data)}</p></div>`;
-    $('flow').hidden = $('flow-h').hidden = !it.flow; $('flow').textContent = it.flow || '';
+    $('flow').hidden = $('flow-h').hidden = !it.flow; $('flow').innerHTML = it.flow ? diagram(it.flow) : '';
+    $('script').hidden = $('script-h').hidden = !it.script;
+    $('script').innerHTML = (it.script || []).map(([t, h, x]) => `<div><small>${esc(t)}</small><b>${esc(h)}</b><p>${esc(x)}</p></div>`).join('');
+    $('table').hidden = !it.table;
+    $('table').innerHTML = it.table ? `<table class="tbl"><tr><th>You need</th><th>Reach for</th><th>Because</th></tr>${it.table.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    $('trade').hidden = $('trade-h').hidden = !it.tradeoffs;
+    $('trade').innerHTML = it.tradeoffs ? `<table class="tbl"><tr><th>Decision</th><th>We chose</th><th>Instead of</th><th>Why</th></tr>${it.tradeoffs.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : '';
+    $('lv').hidden = $('lv-h').hidden = !it.levels;
+    $('lv').innerHTML = it.levels ? ['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('') : '';
     $('flow-h').textContent = design ? 'High level design' : 'How it fits together';
     $('pts-h').textContent = design ? 'How it works' : 'Key ideas';
     $('pts').innerHTML = li(it.points);
@@ -298,6 +352,7 @@
     distributed: 'CAP, consistency, quorums, clocks, gossip, conflicts, IDs, idempotency, sagas, consensus and locks.',
     async: 'Queues, Kafka in depth, real-time delivery, scheduled jobs, webhooks, backpressure, batch vs stream.',
     architecture: 'Monolith vs microservices, service discovery, service mesh, events, CQRS, multi-tenancy and migrations.',
+    ai: 'Embeddings and vector search, RAG, serving LLMs, recommendation systems, feature stores and A/B tests.',
     reliability: 'SLOs, retries and circuit breakers, deployments, disaster recovery, capacity, rate limiting, monitoring and security.',
     designs: `${(getCh('designs') || { items: [] }).items.length} full designs from a URL shortener to a stock exchange, each worked step by step.`,
   };
@@ -311,14 +366,15 @@
     async: { title: 'Async and real-time', ch: 'async' },
     architecture: { title: 'Architecture patterns', ch: 'architecture' },
     reliability: { title: 'Reliability and security', ch: 'reliability' },
+    ai: { title: 'AI and ML systems', ch: 'ai' },
     starter: { title: 'Starter designs', ch: 'designs', lvl: 'Starter' },
     core: { title: 'Core designs', ch: 'designs', lvl: 'Core' },
     advanced: { title: 'Advanced designs', ch: 'designs', lvl: 'Advanced' },
     mocks: { title: 'Mock interviews', href: '../practice/?track=hld', sub: 'Practise with AI review' },
   };
-  const RM_ROWS = [['basics'], ['traffic', 'data'], ['distributed', 'async'], ['architecture', 'reliability'], ['starter'], ['core'], ['advanced'], ['mocks']];
+  const RM_ROWS = [['basics'], ['traffic', 'data'], ['distributed', 'async'], ['architecture', 'reliability', 'ai'], ['starter'], ['core'], ['advanced'], ['mocks']];
   const RM_EDGES = [['basics', 'traffic'], ['basics', 'data'], ['traffic', 'distributed'], ['data', 'distributed'], ['data', 'async'],
-    ['distributed', 'architecture'], ['async', 'reliability'], ['architecture', 'starter'], ['reliability', 'starter'], ['starter', 'core'], ['core', 'advanced'], ['advanced', 'mocks']];
+    ['distributed', 'architecture'], ['async', 'reliability'], ['async', 'ai'], ['architecture', 'starter'], ['reliability', 'starter'], ['ai', 'starter'], ['starter', 'core'], ['core', 'advanced'], ['advanced', 'mocks']];
   function roadmap() {
     const r = read();
     const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.lvl || it.level === n.lvl).map((it) => ({ c, it })) : []; };
