@@ -1704,7 +1704,7 @@ function cleanIntake(b, today) {
   const lv = (v) => (PLAN_LEVELS[v] ? Number(v) : 2);
   const off = [...new Set((Array.isArray(b.off) ? b.off : []).map(Number).filter((d) => d >= 0 && d <= 6))];
   const out = {
-    role: PLAN_ROLES[b.role] ? b.role : 'sde2', company: str(b.company, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''),
+    role: PLAN_ROLES[b.role] ? b.role : 'sde2', company: str(b.company, 40).toLowerCase().replace(/[^a-z0-9-]/g, ''), companyName: str(b.companyName, 60),
     start: today, end, interview: !!b.interview, rounds,
     weekday: n(b.weekday, 0.5, 10, 2), weekend: n(b.weekend, 0, 12, 4), off: off.length === 7 ? [] : off,
     levels: Object.fromEntries(PLAN_TRACKS.map((t) => [t, lv(b.levels?.[t])])),
@@ -1835,7 +1835,7 @@ async function makePlan(env, user, b) {
   const lv = (t) => `${t.toUpperCase()}: ${PLAN_LEVELS[intake.levels[t]]}`;
   const prompt = [
     `### Candidate`,
-    `Target: ${PLAN_ROLES[intake.role]}${intake.company ? ` at ${intake.company}` : ''}. Experience: ${intake.years} years. ${intake.background}`,
+    `Target: ${PLAN_ROLES[intake.role]}${intake.companyName || intake.company ? ` at ${intake.companyName || intake.company}` : ''}. Experience: ${intake.years} years. ${intake.background}`,
     `Rounds to prepare: ${intake.rounds.map((t) => (t === 'lp' ? 'behavioural' : t.toUpperCase())).join(', ')}`,
     `Self-rating: ${intake.rounds.map(lv).join('; ')}`,
     `What they say they lack: ${intake.gaps || '(not given)'}`,

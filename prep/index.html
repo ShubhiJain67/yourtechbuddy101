@@ -131,7 +131,7 @@
         <label><input type="radio" name="role" value="sde3"><span>SDE3 / senior</span></label>
         <label><input type="radio" name="role" value="other"><span>Other</span></label>
       </div>
-      <div class="row2"><label class="fld">Company<select id="company"><option value="">Any company / not decided</option></select></label></div>
+      <div class="row2"><label class="fld">Company (optional)<input type="text" id="company" maxlength="60" placeholder="e.g. Amazon, Flipkart, Atlassian. Leave empty if not decided" autocomplete="off"></label></div>
     </fieldset>
 
     <fieldset class="q"><legend>By when?</legend>
@@ -255,9 +255,7 @@
   }
   async function companies() {
     try { await load('companies'); } catch { return; }
-    const C = window.YTBCompanies, keep = $('company').value;
-    if (C && $('company').options.length < 2) $('company').insertAdjacentHTML('beforeend', C.list.map((c) => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join(''));
-    $('company').value = keep;
+    // no list to pick from: people type any company; the ones with a checklist on the site are matched by name
   }
   const rounds = () => [...$('rounds').querySelectorAll('input:checked')].map((i) => i.value);
   function drawLevels(prev = {}) {
@@ -271,7 +269,7 @@
   document.querySelectorAll('input[name=when]').forEach((r) => r.addEventListener('change', syncWhen));
   function setForm(i) {
     const pick = (name, v) => { const el = document.querySelector(`input[name=${name}][value="${v}"]`); if (el) el.checked = true; };
-    pick('role', i.role); $('company').value = i.company || '';
+    pick('role', i.role); $('company').value = i.companyName || (window.YTBCompanies?.get(i.company)?.name) || i.company || '';
     pick('when', i.interview ? 'date' : 'days'); syncWhen();
     if (i.interview && i.end > addD(today(), 2)) $('end').value = i.end;
     $('rounds').querySelectorAll('input').forEach((x) => { x.checked = (i.rounds || []).includes(x.value); });
@@ -283,7 +281,9 @@
   function readForm() {
     const when = document.querySelector('input[name=when]:checked').value, r = rounds();
     return {
-      role: document.querySelector('input[name=role]:checked').value, company: $('company').value,
+      role: document.querySelector('input[name=role]:checked').value, companyName: $('company').value.trim(),
+      // a company that has a checklist on the site (Amazon, Google, Adobe…) also pulls in that checklist
+      company: ((window.YTBCompanies?.list || []).find((c) => [c.key, c.name.toLowerCase()].includes($('company').value.trim().toLowerCase())) || {}).key || '',
       interview: when === 'date', end: when === 'date' ? $('end').value : '', days: Number($('days').value),
       rounds: r, levels: Object.fromEntries(r.map((t) => [t, Number((document.querySelector(`input[name=lv-${t}]:checked`) || {}).value || 2)])),
       weekday: Number($('weekday').value), weekend: Number($('weekend').value), off: [...$('off').querySelectorAll('input:checked')].map((x) => Number(x.value)),
