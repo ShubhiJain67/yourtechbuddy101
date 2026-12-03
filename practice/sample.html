@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample mock interview report — YourTechBuddy</title>
+<meta name="description" content="What the AI mock interview feedback looks like: a score for every step, what was good, what to fix and the follow-up an interviewer would ask.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .note{display:flex;gap:10px;align-items:center;padding:10px 14px;margin-bottom:16px;border:1px dashed var(--border-strong);border-radius:var(--r-sm);background:var(--panel2);font-size:14px;color:var(--muted);max-width:900px}
+  .rep{display:grid;gap:16px;max-width:900px}
+  .card{padding:20px 22px}
+  .card h2{margin:0 0 4px;font:700 20px var(--sans)} .card .hint{margin:0;color:var(--muted);font-size:14px}
+  .verdict{display:flex;align-items:baseline;gap:14px;margin:14px 0 6px} .verdict .sig{font:700 24px var(--sans);color:var(--ok)} .verdict .avg{font:600 14px var(--mono);color:var(--muted)}
+  .bars{display:grid;gap:8px;margin-top:10px}
+  .b{display:grid;grid-template-columns:150px minmax(0,1fr) 36px;align-items:center;gap:12px;font-size:14px}
+  .b .tr{height:10px;border-radius:9px;background:var(--panel2);overflow:hidden} .b .tr i{display:block;height:100%;border-radius:9px}
+  .b .s{font:600 14px var(--mono);text-align:right}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .box h3{margin:0 0 8px;font-size:15px} .box ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14.5px;line-height:1.5} .box small{color:var(--muted)}
+  .review{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden}
+  .review .hd{display:flex;gap:14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border)}
+  .review .score{flex:none;font:700 26px var(--mono);color:#b9772a} .review .score small{font-size:13px;color:var(--muted)}
+  .review .hd p{margin:0;font-size:14.5px;line-height:1.5}
+  .review .bd{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 18px}
+  .review .bd h3{margin:0 0 6px;font-size:14px} .review .bd ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:14px;line-height:1.5}
+  .review .fu{margin:0 18px 16px;padding:10px 14px;border-radius:var(--r-sm);background:var(--accent-soft);font-size:14.5px;line-height:1.5}
+  .step-h{display:flex;align-items:baseline;gap:10px;margin:4px 0 -6px} .step-h b{font-size:16px} .step-h span{color:var(--muted);font-size:13.5px}
+  .cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:18px 20px;border:1.5px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .cta span{flex:1 1 280px;line-height:1.5} .cta b{display:block;font-size:16px}
+  @media (max-width:640px){ .two,.review .bd{grid-template-columns:1fr} .b{grid-template-columns:110px minmax(0,1fr) 30px;font-size:13px} .card{padding:16px} }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page">
+  <div class="ph"><div><h1>What the mock interview feedback looks like</h1><p>Every step you answer is scored and reviewed by the AI interviewer, and you get a report at the end. Below is an example for a Parking Lot low level design round.</p></div></div>
+  <div class="note">📄 <span>This is a sample report, written to show the format. Your own report is built from your answers.</span></div>
+  <div class="rep">
+    <section class="panel card">
+      <h2>Interview report</h2>
+      <p class="hint">Parking Lot · low level design · all 5 steps</p>
+      <div class="verdict"><span class="sig">Hire</span><span class="avg">average 6.6/10</span></div>
+      <div class="bars" id="bars"></div>
+    </section>
+    <div class="two">
+      <div class="box"><h3>Strengths</h3><ul>
+        <li>Asked about multiple floors, vehicle sizes and payment before designing. <small>(Requirements)</small></li>
+        <li>Clean entity split: ParkingLot, Floor, Spot, Ticket, Vehicle, with spots owning their size. <small>(Entities)</small></li>
+        <li>Handled the "add electric charging spots" change without editing existing classes. <small>(The twist)</small></li>
+      </ul></div>
+      <div class="box"><h3>Top things to improve</h3><ul>
+        <li>Two cars can get the same spot: assigning a spot isn't thread-safe. <small>(Implementation)</small></li>
+        <li>Pricing is hard-coded in Ticket; a PricingStrategy would make rates swappable. <small>(UML + patterns)</small></li>
+        <li>No handling for a full lot or a lost ticket. <small>(Implementation)</small></li>
+      </ul></div>
+    </div>
+    <div class="step-h"><b>One step in detail</b><span>what you see right after submitting each step</span></div>
+    <section class="review">
+      <div class="hd"><span class="score">5<small>/10</small></span><p><b>Implementation.</b> The core flow works: park() finds a free spot and issues a ticket, unpark() frees it and charges. It breaks under concurrency and misses two edge cases an interviewer will test.</p></div>
+      <div class="bd">
+        <div><h3>What's good</h3><ul><li>findSpot() picks the smallest spot that fits the vehicle.</li><li>Ticket stores entry time, spot and vehicle, so the fee is easy to compute.</li></ul></div>
+        <div><h3>What to improve</h3><ul><li>Make spot assignment atomic (a lock per floor, or compare-and-set on the spot) so two cars can't take the same spot.</li><li>Return a clear result when the lot is full instead of null.</li><li>Move the fee rules out of Ticket into a PricingStrategy.</li></ul></div>
+      </div>
+      <div class="fu"><b>Interviewer asks:</b> Two entry gates call park() at the same moment and only one spot is left. Walk me through what happens in your code.</div>
+    </section>
+    <div class="cta"><span><b>Try it on your own answers</b>Your first low level design and system design mock interviews are free. Each takes about 45 minutes, and you can stop and come back.</span>
+      <a class="btn primary" href="./?track=lld">Start a free LLD mock</a><a class="btn" href="./?track=hld">System design mock</a></div>
+  </div>
+</main>
+<footer></footer>
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  const S = [['Requirements', 7], ['Entities', 8], ['UML + patterns', 6], ['Implementation', 5], ['The twist', 7]];
+  document.getElementById('bars').innerHTML = S.map(([n, s]) => `<div class="b"><span>${n}</span><span class="tr"><i style="width:${s * 10}%;background:${s >= 7 ? 'var(--ok)' : s >= 5 ? 'var(--warn,#d98a2b)' : 'var(--err,#d9534f)'}"></i></span><span class="s">${s}</span></div>`).join('');
+</script>
+</body>
+</html>

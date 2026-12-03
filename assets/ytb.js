@@ -435,7 +435,7 @@
     .pw .pw-cpn{display:flex;flex-direction:column;align-items:center;gap:6px}
     .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}
     .pw .pw-link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
-    .pw .fine{font-size:12.5px;color:var(--muted)} .pw .fine a{color:inherit}
+    .pw .fine{font-size:12.5px;color:var(--muted)} .pw .fine a{color:inherit} .pw .pw-try{font-size:13.5px;color:var(--text)} .pw .pw-try a{color:var(--accent);font-weight:600}
     .pw .pw-msg:empty{display:none}`;
   const style = document.createElement('style');
   style.textContent = css;
@@ -895,6 +895,7 @@
         <span class="fine pw-cmsg"></span></div>
       <button class="btn primary lg" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
       <span class="fine">${session ? '' : 'Signing in takes a few seconds with Google. '}Not a subscription: a full year, then it simply ends. Pay with UPI, cards or netbanking through Razorpay. <a href="${ROOT}refund.html">Refund policy</a></span>
+      <span class="fine pw-try">Not sure yet? <a href="${ROOT}practice/">Try a free AI mock interview</a> or <a href="${ROOT}practice/sample.html">see a sample report</a>.</span>
       <span class="fine pw-msg"></span></div>`;
   }
   async function applyPwCoupon(box, code) {
