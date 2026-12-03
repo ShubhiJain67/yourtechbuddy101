@@ -273,6 +273,7 @@
     history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
     drawList();
     $('vid').hidden = true; $('vid').innerHTML = '';
+    if (locked) return; // locked: only the title and the Premium box, so no video either
     const v = await lessonFor(it);
     if (sec.items[idx] !== it || !v) return;
     // the lesson's video plays here, above the notes
