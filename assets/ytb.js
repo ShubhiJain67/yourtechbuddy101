@@ -423,7 +423,7 @@
     .ov-card .ov-f{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px;font-size:12.5px;color:var(--muted)}
     .ov-card .ov-f .ov-bar{flex:1;margin:0;height:6px}
     .ov-card.extra{border-style:dashed;background:var(--panel2)}`;
-  // the ₹499 pass paywall, shared by courses, notes, company checklists and mock interviews
+  // the ₹299 pass paywall, shared by courses, notes, company checklists and mock interviews
   css += `
     .pw{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 22px;border:1.5px solid var(--accent);border-radius:var(--r,10px);background:var(--accent-soft)}
     .pw h3{margin:0;font-size:19px;line-height:1.35;max-width:36ch} .pw p{margin:0;max-width:52ch;line-height:1.55;color:var(--muted);font-size:14.5px}
@@ -782,7 +782,7 @@
     });
   }
   /* ---------------- Buying the pass (Razorpay Checkout) ----------------
-     One ₹499 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
+     One ₹299 pass unlocks everything for a year. Opens Razorpay's own payment window; the API creates the
      order and checks Razorpay's signature, so a purchase can't be faked from the browser. Resolves true once unlocked. */
   async function buyPass(coupon) {
     const slug = 'pass';
@@ -849,14 +849,14 @@
       }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
   }
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
-  function priceText() { return `₹${CFG.passPrice || 499}`; } // a function so it's ready before YTB is built
+  function priceText() { return `₹${CFG.passPrice || 299}`; } // a function so it's ready before YTB is built
 
   /* What this visitor can open: { unlocked, expires_at, admin, price, days, mocks }.
      The last answer is remembered in this browser, so pages can draw at once (accessNow) while access()
      re-checks with the server in the background. */
   let accessP = null;
   const ACC_KEY = 'ytb:access';
-  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 499, days: 365 });
+  const noAccess = () => ({ unlocked: false, admin: false, price: CFG.passPrice || 299, days: 365 });
   function accessNow() {
     if (!session || !apiOn) return noAccess();
     const c = LS.get(ACC_KEY, null);

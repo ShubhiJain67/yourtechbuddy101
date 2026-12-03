@@ -1134,7 +1134,7 @@ Rules:
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
 // One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
-const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 499;
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 299;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
