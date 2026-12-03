@@ -1224,7 +1224,7 @@
     const g = { nm, em, lab, adj, ds: null, tbl: null, N: (i) => nodes[i][0] };
     const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
     g.snap = (note, info = '') => ({
-      graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: opt.nodes, hide: g.hide || opt.hide, tree: opt.tree },
+      graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: g.nodes || opt.nodes, hide: g.hide || opt.hide, tree: opt.tree },
       nm: { ...nm }, em: { ...em }, lab: { ...lab }, note, info, ds: copy(g.ds), tbl: copy(g.tbl),
     });
     return g;
@@ -2379,7 +2379,7 @@
   /* draw a dp frame: input strips on top, then one or more tables */
   function drawDP(f) {
     const e = YTB.esc, { top, tables } = f.dp;
-    const strips = (top || []).map((s) => { const ptr = s.ptr || {}, has = s.items.some((_, i) => ptr[i]); return `<div class="dps${has ? ' hasptr' : ''}"><span>${e(s.label)}</span><div>${s.items.map((x, i) => `<i class="${s.hi[i] || ''}"><small>${i}</small>${e(x)}${ptr[i] ? `<b>${e(ptr[i])}</b>` : ''}</i>`).join('')}</div></div>`; }).join('');
+    const strips = (top || []).map((s) => { const ptr = s.ptr || {}, has = s.items.some((_, i) => ptr[i]); return `<div class="dps${has ? ' hasptr' : ''}${s.items.length > 9 ? ' many' : ''}"><span>${e(s.label)}</span><div>${s.items.map((x, i) => `<i class="${s.hi[i] || ''}"><small>${i}</small>${e(x)}${ptr[i] ? `<b>${e(ptr[i])}</b>` : ''}</i>`).join('')}</div></div>`; }).join('');
     const tbls = tables.map((t) => `<div class="dpt">${t.title ? `<p>${e(t.title)}</p>` : ''}<div class="dpw"><table class="${t.head.length > 10 ? 'wide' : ''}"><thead><tr>${t.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${t.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${t.c[`${r},${c}`] || ''}${x === '' ? ' em' : ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
     return `<div class="dpv">${strips}<div class="dpts">${tbls}</div></div>`;
   }
@@ -2699,6 +2699,440 @@
     },
   });
 
+  /* ---------------- two pointers, sliding window, linked lists, stacks ---------------- */
+  const span = (n, lo, hi, cls = 'lft') => { const c = {}; for (let i = Math.max(0, lo); i <= hi && i < n; i++) c[i] = cls; return c; };
+  const ptrs = (pairs) => { const p = {}; pairs.forEach(([i, l]) => { if (i == null || i < 0) return; p[i] = p[i] ? p[i] + ' ' + l : l; }); return p; };
+  const rowX = (n, x0 = 60, x1 = 585) => Array.from({ length: n }, (_, i) => (n === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (n - 1)));
+
+  /* linked lists are drawn with the graph drawer: fixed node spots, and arrows rebuilt from next[] every frame */
+  function listRec(labels, pos, opt = {}) {
+    const nodes = labels.map((l, i) => [String(l), pos[i][0], pos[i][1]]);
+    const g = rec([], true, null, { nodes, tree: true });
+    g.next = labels.map(() => null);
+    g.extra = [];
+    g.show = new Set(labels.map((_, i) => i));
+    g.frame = (note, info, ptr = {}, cls = {}, ecls = {}) => {
+      clr(g.nm); clr(g.lab); clr(g.em);
+      g.edges = [];
+      g.next.forEach((v, u) => { if (v != null && g.show.has(u) && g.show.has(v)) { const k = g.edges.push([u, v]) - 1; if (ecls[`${u},${v}`]) g.em[k] = ecls[`${u},${v}`]; } });
+      g.extra.forEach(([u, v, c]) => { if (g.show.has(u) && g.show.has(v)) { const k = g.edges.push([u, v]) - 1; g.em[k] = c; } });
+      Object.assign(g.nm, cls); Object.entries(ptr).forEach(([i, l]) => (g.lab[i] = l));
+      g.hide = labels.map((_, i) => i).filter((i) => !g.show.has(i));
+      return g.snap(note, info);
+    };
+    return g;
+  }
+  const lp = (obj) => { const o = {}; Object.entries(obj).forEach(([l, i]) => { if (i == null || i < 0) return; o[i] = o[i] ? o[i] + ' · ' + l : l; }); return o; };
+
+  Object.assign(V, {
+    /* ----- two pointers ----- */
+    *removeDups() {
+      const a = [1, 1, 2, 3, 3, 3, 4], g = dpRec();
+      let w = 1;
+      const draw = (r, c = {}) => { g.top = [strip('nums', a, { ...span(a.length, 0, w - 1, 'path'), ...c }, ptrs([[w, 'write'], [r, 'read']]))]; g.tables = []; };
+      draw(1);
+      yield g.snap('Remove duplicates from a sorted array in place. read scans every element; write is where the next new value goes. Green = the kept part.', 'O(n) time, O(1) space');
+      for (let r = 1; r < a.length; r++) {
+        if (a[r] !== a[w - 1]) { a[w] = a[r]; draw(r, { [r]: 'cur', [w]: 'src' }); yield g.snap(`a[read] = ${a[r]} is new (≠ ${a[w - 1]}): copy it to a[${w}], move write.`); w++; }
+        else { draw(r, { [r]: 'dim' }); yield g.snap(`a[read] = ${a[r]} equals the last kept value: skip it.`); }
+      }
+      draw(-1);
+      yield g.snap(`New length ${w}: ${a.slice(0, w).join(', ')}. Whatever is after index ${w - 1} does not matter.`);
+    },
+    *moveZeroes() {
+      const a = [0, 1, 0, 3, 12], g = dpRec();
+      let w = 0;
+      const draw = (r, c = {}) => { g.top = [strip('nums', a, { ...span(a.length, 0, w - 1, 'path'), ...c }, ptrs([[w, 'write'], [r, 'read']]))]; g.tables = []; };
+      draw(0);
+      yield g.snap('Move Zeroes: keep the order of the non-zeros. Every non-zero read is swapped into the write spot.', 'Same read/write pattern');
+      for (let r = 0; r < a.length; r++) {
+        if (a[r]) { [a[w], a[r]] = [a[r], a[w]]; draw(r, { [r]: 'src', [w]: 'cur' }); yield g.snap(`${a[w]} is non-zero: swap it into position ${w}, move write.`); w++; }
+        else { draw(r, { [r]: 'dim' }); yield g.snap('Zero: leave it, it will drift to the back.'); }
+      }
+      draw(-1);
+      yield g.snap(`Done: ${a.join(', ')}.`);
+    },
+    *threeSum() {
+      const a = [-1, 0, 1, 2, -1, -4].sort((x, y) => x - y), n = a.length, g = dpRec(), found = [];
+      const draw = (c, p) => { g.top = [strip('sorted', a, c, p)]; g.tables = []; g.ds = [{ t: 'triplets', v: found.map((t) => `[${t.join(',')}]`) }]; };
+      draw({}, {});
+      yield g.snap('3Sum = 0. Sort first. Fix a[i], then two pointers on the rest look for a pair summing to −a[i].', 'O(n²) instead of O(n³)');
+      for (let i = 0; i < n - 2; i++) {
+        if (i && a[i] === a[i - 1]) { draw({ [i]: 'dim' }, ptrs([[i, 'i']])); yield g.snap(`a[${i}] = ${a[i]} repeats the previous fixed value: skip it to avoid duplicate triplets.`); continue; }
+        let l = i + 1, r = n - 1;
+        while (l < r) {
+          const s = a[i] + a[l] + a[r], c = { [i]: 'cur', [l]: 'src', [r]: 'src' }, p = ptrs([[i, 'i'], [l, 'l'], [r, 'r']]);
+          if (s === 0) {
+            found.push([a[i], a[l], a[r]]); draw({ [i]: 'path', [l]: 'path', [r]: 'path' }, p);
+            yield g.snap(`${a[i]} + ${a[l]} + ${a[r]} = 0. Found one! Move both pointers and skip repeats.`);
+            l++; r--; while (l < r && a[l] === a[l - 1]) l++; while (l < r && a[r] === a[r + 1]) r--;
+          } else if (s < 0) { draw(c, p); yield g.snap(`${a[i]} + ${a[l]} + ${a[r]} = ${s} < 0: too small, move l right.`); l++; }
+          else { draw(c, p); yield g.snap(`${a[i]} + ${a[l]} + ${a[r]} = ${s} > 0: too big, move r left.`); r--; }
+        }
+      }
+      draw({}, {});
+      yield g.snap(`Triplets: ${found.map((t) => `[${t.join(', ')}]`).join(' ')}. 4Sum adds one more fixed loop.`);
+    },
+    *trapTwo() {
+      const h = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], g = dpRec(), water = h.map(() => '');
+      let l = 0, r = h.length - 1, lm = 0, rm = 0, total = 0;
+      const draw = (c = {}) => { g.top = [strip('height', h, c, ptrs([[l, 'l'], [r, 'r']])), strip('water', water)]; g.tables = []; g.ds = [{ t: 'leftMax / rightMax', v: [lm, rm] }, { t: 'total', v: [total] }]; };
+      draw();
+      yield g.snap('Trapping Rain Water with two pointers. Water at a bar = min(max left, max right) − height. Whichever side has the smaller max is already decided, so process that side.', 'O(n) time, O(1) space');
+      while (l <= r) {
+        if (h[l] <= h[r]) {
+          if (h[l] >= lm) { lm = h[l]; water[l] = 0; draw({ [l]: 'cur' }); yield g.snap(`Left side is lower. ${h[l]} is a new leftMax: no water on it.`); }
+          else { water[l] = lm - h[l]; total += water[l]; draw({ [l]: 'path' }); yield g.snap(`Left side is lower. leftMax ${lm} − ${h[l]} = ${water[l]} water at ${l}.`); }
+          l++;
+        } else {
+          if (h[r] >= rm) { rm = h[r]; water[r] = 0; draw({ [r]: 'cur' }); yield g.snap(`Right side is lower. ${h[r]} is a new rightMax: no water on it.`); }
+          else { water[r] = rm - h[r]; total += water[r]; draw({ [r]: 'path' }); yield g.snap(`Right side is lower. rightMax ${rm} − ${h[r]} = ${water[r]} water at ${r}.`); }
+          r--;
+        }
+      }
+      draw();
+      yield g.snap(`Total water: ${total}.`);
+    },
+
+    /* ----- sliding window ----- */
+    *shortestWin() {
+      const a = [2, 3, 1, 2, 4, 3], T = 7, g = dpRec();
+      let l = 0, sum = 0, best = Infinity, bl = -1;
+      const draw = (r, c = {}) => { g.top = [strip('nums', a, { ...span(a.length, l, r), ...c }, ptrs([[l, 'l'], [r, 'r']]))]; g.tables = []; g.ds = [{ t: 'window sum', v: [sum] }, { t: 'shortest so far', v: [best === Infinity ? '—' : best] }]; };
+      draw(-1);
+      yield g.snap(`Shortest subarray with sum ≥ ${T}. Grow with r until the window is valid, then shrink from l while it stays valid, recording the length.`, 'Each index enters and leaves once: O(n)');
+      for (let r = 0; r < a.length; r++) {
+        sum += a[r]; draw(r, { [r]: 'cur' });
+        yield g.snap(`Add ${a[r]}: sum = ${sum}${sum >= T ? `, valid (≥ ${T}).` : '.'}`);
+        while (sum >= T) {
+          if (r - l + 1 < best) { best = r - l + 1; bl = l; }
+          draw(r, { [l]: 'src' });
+          yield g.snap(`Valid, length ${r - l + 1}. Best = ${best}. Try shrinking: drop ${a[l]}.`);
+          sum -= a[l]; l++;
+        }
+      }
+      draw(-1, bl >= 0 ? span(a.length, bl, bl + best - 1, 'path') : {});
+      yield g.snap(best === Infinity ? 'No window reaches the target: 0.' : `Shortest length: ${best}.`);
+    },
+    *atMostK() {
+      const a = [1, 2, 1, 2, 3], K = 2, g = dpRec(), res = {};
+      function* atMost(k) {
+        const cnt = new Map(); let l = 0, total = 0;
+        const draw = (r, c = {}) => { g.top = [strip('nums', a, { ...span(a.length, l, r), ...c }, ptrs([[l, 'l'], [r, 'r']]))]; g.tables = []; g.ds = [{ t: `atMost(${k}) count`, v: [total] }, { t: 'counts in window', v: [...cnt].map(([x, v]) => `${x}:${v}`) }]; };
+        for (let r = 0; r < a.length; r++) {
+          cnt.set(a[r], (cnt.get(a[r]) || 0) + 1);
+          while (cnt.size > k) { const x = a[l]; cnt.set(x, cnt.get(x) - 1); if (!cnt.get(x)) cnt.delete(x); l++; draw(r, { [r]: 'cur' }); yield g.snap(`More than ${k} distinct: shrink, drop ${x}.`); }
+          total += r - l + 1; draw(r, { [r]: 'cur' });
+          yield g.snap(`Window ${l}..${r} has ≤ ${k} distinct. Every subarray ending at r and starting in it counts: +${r - l + 1}.`, `atMost(${k}) so far: ${total}`);
+        }
+        res[k] = total;
+      }
+      g.top = [strip('nums', a)]; g.tables = [];
+      yield g.snap(`Count subarrays with EXACTLY ${K} distinct numbers. "Exactly" is awkward to slide, "at most" is easy: exactly(${K}) = atMost(${K}) − atMost(${K - 1}).`, '');
+      yield* atMost(K);
+      yield g.snap(`atMost(${K}) = ${res[K]}. Now the same pass with k = ${K - 1}.`);
+      yield* atMost(K - 1);
+      g.ds = [{ t: 'answer', v: [`${res[K]} − ${res[K - 1]} = ${res[K] - res[K - 1]}`] }];
+      yield g.snap(`Exactly ${K} distinct: ${res[K]} − ${res[K - 1]} = ${res[K] - res[K - 1]}.`, 'Same trick: count nice subarrays, binary subarrays with sum');
+    },
+    *anagramWin() {
+      const s = 'cbaebabacd', p = 'abc', k = p.length, g = dpRec(), need = {}, win = {}, out = [];
+      for (const ch of p) need[ch] = (need[ch] || 0) + 1;
+      const fmt = (o) => Object.keys(o).filter((x) => o[x]).sort().map((x) => `${x}:${o[x]}`);
+      const draw = (l, r, c = {}) => { g.top = [strip('s', [...s], { ...span(s.length, l, r), ...c }, ptrs([[l, 'l'], [r, 'r']]))]; g.tables = []; g.ds = [{ t: `need ("${p}")`, v: fmt(need) }, { t: 'window counts', v: fmt(win) }, { t: 'starts found', v: out }]; };
+      draw(-1, -1);
+      yield g.snap(`Find All Anagrams of "${p}" in "${s}". Slide a window of length ${k}; compare letter counts (26 numbers) instead of sorting.`, 'O(n · 26)');
+      for (let r = 0; r < s.length; r++) {
+        win[s[r]] = (win[s[r]] || 0) + 1;
+        const l = r - k + 1;
+        if (l > 0) win[s[l - 1]]--;
+        if (l < 0) { draw(0, r, { [r]: 'cur' }); yield g.snap(`Add '${s[r]}'. Window not full yet.`); continue; }
+        const ok = Object.keys(need).every((x) => need[x] === (win[x] || 0)) && Object.keys(win).every((x) => !win[x] || need[x]);
+        if (ok) out.push(l);
+        draw(l, r, ok ? span(s.length, l, r, 'path') : { [r]: 'cur' });
+        yield g.snap(`${l > 0 ? `'${s[l - 1]}' leaves, ` : ''}'${s[r]}' enters. "${s.slice(l, r + 1)}": ${ok ? `counts match, anagram at ${l}!` : 'counts differ.'}`);
+      }
+      draw(-1, -1);
+      yield g.snap(`Anagrams start at ${out.join(', ')}.`);
+    },
+    *dequeMax() {
+      const a = [1, 3, -1, -3, 5, 3, 6, 7], k = 3, g = dpRec(), dq = [], out = [];
+      const draw = (i, c = {}) => { g.top = [strip('nums', a, { ...span(a.length, i - k + 1, i), ...c }, ptrs([[i, 'i']])), strip('max', out)]; g.tables = []; g.ds = [{ t: 'deque (front → back), values', v: dq.map((j) => `${a[j]} (i${j})`) }]; };
+      draw(-1);
+      yield g.snap(`Sliding Window Maximum, k = ${k}. The deque keeps indexes whose values go DOWN from front to back. The front is always the window's max.`, 'Each index is pushed and popped once: O(n)');
+      for (let i = 0; i < a.length; i++) {
+        const popped = [];
+        if (dq.length && dq[0] <= i - k) { const j = dq.shift(); draw(i, { [j]: 'dim' }); yield g.snap(`Index ${j} slid out of the window: drop it from the front.`); }
+        while (dq.length && a[dq[dq.length - 1]] <= a[i]) popped.push(a[dq.pop()]);
+        dq.push(i);
+        if (i >= k - 1) out.push(a[dq[0]]);
+        draw(i, { [i]: 'cur', [dq[0]]: 'path' });
+        yield g.snap(`${popped.length ? `${a[i]} beats ${popped.join(', ')} at the back: they can never be a max again, pop them. ` : ''}Push ${a[i]}.${i >= k - 1 ? ` Window max = front = ${a[dq[0]]}.` : ''}`);
+      }
+      yield g.snap(`Maximums: ${out.join(', ')}.`);
+    },
+
+    /* ----- linked lists ----- */
+    *llBasics() {
+      const lab = ['5', '3', '7', '9', '1', '∅'], X = rowX(6), g = listRec(lab, X.map((x) => [x, 150]));
+      g.show = new Set([1, 2, 4, 5]); g.next[1] = 2; g.next[2] = 4; g.next[4] = 5;
+      yield g.frame('A linked list: each node holds a value and a pointer to the next node. head points to the first node; the last points to null (∅).', 'No indexes: nodes can live anywhere in memory', lp({ head: 1 }));
+      for (const [i, msg] of [[1, 'cur = head.'], [2, 'cur = cur.next.'], [4, 'cur = cur.next.'], [5, 'cur is null: the end.']]) yield g.frame(`Traverse: ${msg}`, 'Reaching the i-th node takes i steps: O(n)', lp({ head: 1, cur: i }), { [i]: 'cur' });
+      g.show.add(0); g.next[0] = 1;
+      yield g.frame('Insert 5 at the head: new.next = head, head = new. O(1), nothing else moves.', '', lp({ head: 0 }), { 0: 'path' }, { '0,1': 'tree' });
+      g.show.add(3); g.next[3] = 4;
+      yield g.frame('Insert 9 after 7. Step 1: new.next = 7.next (set the new node first, or the rest of the list is lost).', '', lp({ head: 0, prev: 2 }), { 3: 'path', 2: 'cur' }, { '3,4': 'tree' });
+      g.next[2] = 3;
+      yield g.frame('Step 2: 7.next = new. Done in O(1) once you are at 7.', '', lp({ head: 0, prev: 2 }), { 3: 'path' }, { '2,3': 'tree' });
+      yield g.frame('Delete 3: stand on the node BEFORE it (5) and skip over it: 5.next = 5.next.next.', '', lp({ head: 0, prev: 0 }), { 1: 'bad' }, { '0,1': 'bad' });
+      g.next[0] = 2; g.show.delete(1);
+      yield g.frame('3 is unlinked (garbage collected). The list is 5 → 7 → 9 → 1.', 'Search O(n) · insert/delete at a known node O(1)', lp({ head: 0 }));
+    },
+    *dummyRemove() {
+      const vals = [6, 1, 6, 3, 6, 4], lab = ['D', ...vals, '∅'], X = rowX(lab.length), g = listRec(lab, X.map((x) => [x, 150]));
+      for (let i = 0; i < lab.length - 1; i++) g.next[i] = i + 1;
+      let prev = 0;
+      yield g.frame('Remove every 6. A dummy node D sits in front of the head, so removing the first node is no special case.', 'Answer = dummy.next', lp({ dummy: 0, prev: 0 }), { 0: 'path' });
+      while (g.next[prev] !== lab.length - 1) {
+        const nx = g.next[prev];
+        if (vals[nx - 1] === 6) {
+          yield g.frame(`prev.next is ${lab[nx]}: remove it by pointing prev past it.`, '', lp({ prev, dummy: 0 }), { [nx]: 'bad', [prev]: 'cur' }, { [`${prev},${nx}`]: 'bad' });
+          g.next[prev] = g.next[nx]; g.show.delete(nx);
+          yield g.frame(`prev.next = ${lab[g.next[prev]]}. prev stays: the new next might be a 6 too.`, '', lp({ prev, dummy: 0 }), { [prev]: 'cur' }, { [`${prev},${g.next[prev]}`]: 'tree' });
+        } else { prev = nx; yield g.frame(`prev.next is ${lab[nx]}: keep it, move prev forward.`, '', lp({ prev, dummy: 0 }), { [prev]: 'cur' }); }
+      }
+      g.show.delete(0);
+      yield g.frame(`Return dummy.next: ${vals.filter((v) => v !== 6).join(' → ')}.`, '', lp({ head: g.next[0] }), Object.fromEntries([...g.show].filter((i) => i < lab.length - 1).map((i) => [i, 'done'])));
+    },
+    *reverseLL() {
+      const lab = ['∅', '1', '2', '3', '4', '5', '∅'], X = rowX(7), g = listRec(lab, X.map((x) => [x, 150]));
+      for (let i = 1; i <= 5; i++) g.next[i] = i + 1;
+      let prev = 0, cur = 1;
+      yield g.frame('Reverse 1 → 2 → 3 → 4 → 5. Three pointers: prev (starts at null), cur, and next (saved before we break the link).', 'O(n) time, O(1) space', lp({ prev, cur }), { [cur]: 'cur' });
+      while (cur !== 6) {
+        const nx = g.next[cur];
+        yield g.frame(`Save next = ${lab[nx] === '∅' ? 'null' : lab[nx]}.`, '', lp({ prev, cur, next: nx }), { [cur]: 'cur' }, { [`${cur},${nx}`]: 'cmp' });
+        g.next[cur] = prev;
+        yield g.frame(`Point ${lab[cur]} back: ${lab[cur]}.next = prev (${lab[prev] === '∅' ? 'null' : lab[prev]}).`, '', lp({ prev, cur, next: nx }), { [cur]: 'cur' }, { [`${cur},${prev}`]: 'tree' });
+        prev = cur; cur = nx;
+        yield g.frame('Move on: prev = cur, cur = next.', '', lp({ prev, cur }), { [prev]: 'done', ...(cur !== 6 ? { [cur]: 'cur' } : {}) });
+      }
+      yield g.frame('cur is null. prev is the new head: 5 → 4 → 3 → 2 → 1.', 'Recursive version: reverse the rest, then head.next.next = head', lp({ head: prev }), Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, 'done'])));
+    },
+    *llMiddle() {
+      const lab = ['1', '2', '3', '4', '5', '∅'], g = listRec(lab, rowX(6).map((x) => [x, 150]));
+      for (let i = 0; i < 5; i++) g.next[i] = i + 1;
+      let s = 0, f = 0;
+      yield g.frame('Middle of a list in one pass: slow moves 1 step, fast moves 2. When fast reaches the end, slow has gone half as far.', '', lp({ slow: s, fast: f }), { 0: 'cur' });
+      while (f !== 5 && g.next[f] !== 5) { s = g.next[s]; f = g.next[g.next[f]]; yield g.frame('slow +1, fast +2.', '', lp({ slow: s, fast: f }), { [s]: 'cur', [f]: 'path' }); }
+      yield g.frame(`fast cannot take two more steps. slow is at the middle: ${lab[s]}.`, 'Even length: this gives the second middle', lp({ slow: s, fast: f }), { [s]: 'done' });
+    },
+    *llCycle() {
+      const lab = ['1', '2', '3', '4', '5'], pos = [[60, 150], [190, 150], [320, 150], [450, 70], [450, 230]], g = listRec(lab, pos);
+      g.next = [1, 2, 3, 4, 2];
+      let s = 0, f = 0;
+      yield g.frame('Does the list loop, and where does the loop start? Phase 1: slow +1, fast +2. If there is a loop, fast catches slow inside it.', 'Floyd\'s algorithm, O(1) space', lp({ slow: s, fast: f }));
+      do { s = g.next[s]; f = g.next[g.next[f]]; yield g.frame(s === f ? `They meet at ${lab[s]}: there is a cycle.` : 'slow +1, fast +2.', '', lp({ slow: s, fast: f }), s === f ? { [s]: 'bad' } : { [s]: 'cur', [f]: 'path' }); } while (s !== f);
+      let p = 0;
+      yield g.frame('Phase 2: put one pointer back at the head. Move both 1 step at a time; they meet exactly at the start of the loop.', 'Head-to-start distance = meeting-point-to-start distance (around the loop)', lp({ p, q: s }), { [p]: 'cur', [s]: 'path' });
+      while (p !== s) { p = g.next[p]; s = g.next[s]; yield g.frame(p === s ? `Both reach ${lab[p]}: the loop starts here.` : 'Both +1.', '', lp({ p, q: s }), p === s ? { [p]: 'done' } : { [p]: 'cur', [s]: 'path' }); }
+    },
+    *mergeLL() {
+      const lab = ['D', '1', '2', '4', '1', '3', '4'], pos = [[60, 150], [170, 70], [330, 70], [490, 70], [250, 230], [410, 230], [570, 230]], g = listRec(lab, pos);
+      g.next = [null, 2, 3, null, 5, 6, null];
+      let a = 1, b = 4, tail = 0;
+      yield g.frame('Merge two sorted lists (top: 1 → 2 → 4, bottom: 1 → 3 → 4). tail starts at a dummy node; always link the smaller head.', 'O(n + m), no new nodes', lp({ tail, a, b }), { 0: 'path' });
+      while (a != null && b != null) {
+        const pick = +lab[a] <= +lab[b] ? a : b;
+        g.next[tail] = pick;
+        yield g.frame(`${lab[a]} vs ${lab[b]}: take ${lab[pick]} from the ${pick === a ? 'top' : 'bottom'} list. tail.next = it.`, '', lp({ tail, a, b }), { [pick]: 'cur', [tail]: 'path' }, { [`${tail},${pick}`]: 'tree' });
+        tail = pick; if (pick === a) a = g.next[a]; else b = g.next[b];
+      }
+      const rest = a != null ? a : b; g.next[tail] = rest;
+      yield g.frame(`One list is empty: attach the rest (${lab[rest]} …) in one step.`, '', lp({ tail }), { [rest]: 'cur' }, { [`${tail},${rest}`]: 'tree' });
+      g.show.delete(0);
+      yield g.frame('Return dummy.next: 1 → 1 → 2 → 3 → 4 → 4.', 'Sort a list = split at the middle, sort both halves, merge: O(n log n)', lp({ head: 1 }), Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, 'done'])));
+    },
+    *kGroup() {
+      const lab = ['D', '1', '2', '3', '4', '5', '∅'], g = listRec(lab, rowX(7).map((x) => [x, 150])), k = 2;
+      for (let i = 0; i < 6; i++) g.next[i] = i + 1;
+      let gp = 0;
+      yield g.frame(`Reverse in groups of k = ${k} (Swap Pairs). groupPrev starts at a dummy. For each group: check ${k} nodes exist, reverse them, reconnect.`, '', lp({ groupPrev: gp }), { 0: 'path' });
+      for (;;) {
+        let kth = gp; for (let i = 0; i < k && kth !== 6; i++) kth = g.next[kth];
+        if (kth === 6 || kth === gp) { yield g.frame('Fewer than k nodes left: leave them as they are.', '', lp({ groupPrev: gp })); break; }
+        const first = g.next[gp], after = g.next[kth];
+        yield g.frame(`Group: ${lab[first]} … ${lab[kth]}. Remember what comes after (${lab[after] === '∅' ? 'null' : lab[after]}).`, '', lp({ groupPrev: gp, kth, after }), { [first]: 'cur', [kth]: 'cur' });
+        let prev = after, cur = first;
+        while (cur !== after) { const nx = g.next[cur]; g.next[cur] = prev; prev = cur; cur = nx; }
+        g.next[gp] = kth;
+        yield g.frame(`Reversed: ${lab[kth]} → ${lab[first]}, and the tail ${lab[first]} points on to ${lab[after] === '∅' ? 'null' : lab[after]}. groupPrev.next = ${lab[kth]}.`, '', lp({ groupPrev: gp }), { [first]: 'done', [kth]: 'done' }, { [`${gp},${kth}`]: 'tree', [`${kth},${first}`]: 'tree', [`${first},${after}`]: 'tree' });
+        gp = first;
+      }
+      g.show.delete(0);
+      yield g.frame('Result: 2 → 1 → 4 → 3 → 5.', 'O(n) time, O(1) space', lp({ head: g.next[0] }));
+    },
+    *reorderLL() {
+      const lab = ['1', '2', '3', '4', '5', '6'], pos = [[100, 70], [300, 70], [500, 70], [560, 230], [380, 230], [200, 230]], g = listRec(lab, pos);
+      g.next = [1, 2, 3, 4, 5, null];
+      yield g.frame('Reorder List: 1 → 2 → 3 → 4 → 5 → 6 becomes 1 → 6 → 2 → 5 → 3 → 4. Three moves you already know: find the middle, reverse the second half, weave.', '');
+      yield g.frame('Step 1: slow/fast pointers find the middle. Cut after 3.', '', lp({ slow: 2 }), { 2: 'cur' }, { '2,3': 'bad' });
+      g.next[2] = null;
+      yield g.frame('Step 2: reverse 4 → 5 → 6.', '', {}, { 3: 'path', 4: 'path', 5: 'path' });
+      g.next[3] = null; g.next[4] = 3; g.next[5] = 4;
+      yield g.frame('Now 6 → 5 → 4.', '', lp({ second: 5 }), { 3: 'path', 4: 'path', 5: 'path' });
+      const A = [0, 1, 2], B = [5, 4, 3];
+      for (let i = 0; i < 3; i++) {
+        g.next[A[i]] = B[i]; g.next[B[i]] = i < 2 ? A[i + 1] : null;
+        yield g.frame(`Weave: ${lab[A[i]]} → ${lab[B[i]]}${i < 2 ? ` → ${lab[A[i + 1]]}` : ''}.`, '', {}, { [A[i]]: 'done', [B[i]]: 'done' }, { [`${A[i]},${B[i]}`]: 'tree', ...(i < 2 ? { [`${B[i]},${A[i + 1]}`]: 'tree' } : {}) });
+      }
+      yield g.frame('Done: 1 → 6 → 2 → 5 → 3 → 4. Palindrome List uses the same first two steps, then compares instead of weaving.', 'O(n) time, O(1) space');
+    },
+    *copyRandom() {
+      const vals = ['7', '13', '11', '10', '1'], n = 5, rnd = [null, 0, 4, 2, 0], X = rowX(5, 60, 520);
+      const lab = [...vals, ...vals.map((v) => v + "'")], pos = [...X.map((x) => [x, 70]), ...X.map((x) => [x + 65, 230])];
+      const g = listRec(lab, pos);
+      for (let i = 0; i < n - 1; i++) g.next[i] = i + 1;
+      [...Array(n).keys()].forEach((i) => g.show.delete(n + i));
+      g.extra = rnd.map((r, i) => (r == null ? null : [i, r, 'rnd'])).filter(Boolean);
+      yield g.frame('Copy a list where each node also has a random pointer (dashed). Trick without a hash map: put each copy right after its original.', '');
+      for (let i = 0; i < n; i++) { g.show.add(n + i); g.next[n + i] = g.next[i]; g.next[i] = n + i; yield g.frame(`Insert ${lab[n + i]} after ${vals[i]}: ${vals[i]} → ${lab[n + i]} → ${g.next[n + i] == null ? 'null' : vals[g.next[n + i]]}.`, 'Pass 1: interleave', {}, { [n + i]: 'cur' }, { [`${i},${n + i}`]: 'tree' }); }
+      for (let i = 0; i < n; i++) {
+        if (rnd[i] != null) g.extra.push([n + i, n + rnd[i], 'rnd']);
+        yield g.frame(rnd[i] == null ? `${vals[i]}.random is null, so ${lab[n + i]}.random is null.` : `${lab[n + i]}.random = ${vals[i]}.random.next = ${lab[n + rnd[i]]} (the copy sits right after its original).`, 'Pass 2: random pointers', {}, { [n + i]: 'cur', ...(rnd[i] != null ? { [n + rnd[i]]: 'path' } : {}) });
+      }
+      for (let i = 0; i < n; i++) { g.next[i] = i < n - 1 ? i + 1 : null; g.next[n + i] = i < n - 1 ? n + i + 1 : null; }
+      yield g.frame('Pass 3: split them apart. The originals are restored and the copies form their own list.', 'O(n) time, O(1) extra space', {}, Object.fromEntries([...Array(n).keys()].map((i) => [n + i, 'done'])));
+    },
+    *lruCache() {
+      const cap = 2, order = [], map = new Map(), g = rec([], false, null, { nodes: [['H', 60, 150], ['T', 585, 150]], tree: true });
+      const ops = [['put', 1, 1], ['put', 2, 2], ['get', 1], ['put', 3, 3], ['get', 2], ['put', 4, 4], ['get', 1], ['get', 3], ['get', 4]];
+      const frame = (note, info, hi = null, bad = null) => {
+        const keys = ['H', ...order.map((k) => `${k}=${map.get(k)}`), 'T'], X = rowX(keys.length);
+        g.nodes = keys.map((l, i) => [l, X[i], 150]); g.edges = keys.slice(1).map((_, i) => [i, i + 1]);
+        clr(g.nm); clr(g.lab); clr(g.em);
+        g.lab[0] = 'newest'; g.lab[keys.length - 1] = 'oldest';
+        if (hi != null) g.nm[order.indexOf(hi) + 1] = 'cur';
+        if (bad != null) g.nm[bad] = 'bad';
+        g.ds = [{ t: 'HashMap key → node', v: [...map.keys()].map((k) => `${k}→node`) }];
+        return g.snap(note, info);
+      };
+      yield frame(`LRU cache, capacity ${cap}. HashMap: find a node in O(1). Doubly linked list: most recently used next to H, least recently used next to T.`, 'Every operation O(1)');
+      for (const [op, k, v] of ops) {
+        if (op === 'get') {
+          if (!map.has(k)) { yield frame(`get(${k}): not in the map → -1.`, ''); continue; }
+          order.splice(order.indexOf(k), 1); order.unshift(k);
+          yield frame(`get(${k}) = ${map.get(k)}. Used now, so unlink it and move it to the front.`, '', k);
+        } else {
+          if (map.has(k)) { map.set(k, v); order.splice(order.indexOf(k), 1); order.unshift(k); yield frame(`put(${k}, ${v}): update and move to front.`, '', k); continue; }
+          if (order.length === cap) {
+            const old = order[order.length - 1];
+            yield frame(`put(${k}, ${v}): full. Evict the least recently used node, ${old}, right before T.`, '', null, order.length);
+            order.pop(); map.delete(old);
+          }
+          map.set(k, v); order.unshift(k);
+          yield frame(`put(${k}, ${v}): add it at the front and store it in the map.`, '', k);
+        }
+      }
+    },
+
+    /* ----- stacks & queues ----- */
+    *stackBasics() {
+      const g = dpRec(), st = [];
+      const draw = (c = {}) => { g.top = [strip('stack (bottom → top)', st.length ? st : ['—'], c, st.length ? { [st.length - 1]: 'top' } : {})]; g.tables = []; };
+      draw();
+      yield g.snap('A stack is Last In, First Out: you only touch the top. push and pop are O(1).', 'Undo, the call stack, matching brackets');
+      for (const [op, v] of [['push', 1], ['push', 2], ['push', 3], ['pop'], ['push', 4], ['pop'], ['pop']]) {
+        if (op === 'push') { st.push(v); draw({ [st.length - 1]: 'cur' }); yield g.snap(`push(${v}): it goes on top.`); }
+        else { const x = st[st.length - 1]; draw({ [st.length - 1]: 'bad' }); yield g.snap(`pop() returns ${x}: the newest item leaves first.`); st.pop(); draw(); }
+      }
+      yield g.snap('A queue is the opposite: First In, First Out. The next tab builds a queue from two stacks.');
+    },
+    *queueTwoStacks() {
+      const g = dpRec(), inS = [], outS = [];
+      const draw = (ci = {}, co = {}) => { g.top = [strip('in stack', inS.length ? inS : ['—'], ci), strip('out stack', outS.length ? outS : ['—'], co)]; g.tables = []; };
+      draw();
+      yield g.snap('Queue with two stacks: push onto "in". To pop, take from "out"; if "out" is empty, pour all of "in" into it, which reverses the order.', 'Each item moves at most once: O(1) amortised');
+      for (const [op, v] of [['push', 1], ['push', 2], ['push', 3], ['pop'], ['push', 4], ['pop'], ['pop'], ['pop']]) {
+        if (op === 'push') { inS.push(v); draw({ [inS.length - 1]: 'cur' }); yield g.snap(`push(${v}) onto in.`); continue; }
+        if (!outS.length) { while (inS.length) outS.push(inS.pop()); draw({}, Object.fromEntries(outS.map((_, i) => [i, 'src']))); yield g.snap('out is empty: pour in → out. The oldest item is now on top of out.'); }
+        const x = outS[outS.length - 1]; draw({}, { [outS.length - 1]: 'bad' }); yield g.snap(`pop() returns ${x}, the oldest item.`); outS.pop(); draw();
+      }
+    },
+    *parenMatch() {
+      const s = '{[()()]}(]', g = dpRec(), st = [], pair = { ')': '(', ']': '[', '}': '{' };
+      const draw = (i, c = {}) => { g.top = [strip('s', [...s], { ...(i >= 0 ? { [i]: 'cur' } : {}), ...c })]; g.tables = []; g.ds = [{ t: 'stack (bottom → top)', v: st.map((j) => s[j]) }]; };
+      draw(-1);
+      yield g.snap('Valid brackets: push every opener. A closer must match the opener on top of the stack.', 'The last bracket opened must be the first closed');
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (!pair[ch]) { st.push(i); draw(i); yield g.snap(`'${ch}' opens: push.`); continue; }
+        const top = st.length ? s[st[st.length - 1]] : null;
+        if (top === pair[ch]) { const j = st.pop(); draw(i, { [j]: 'path', [i]: 'path' }); yield g.snap(`'${ch}' closes the '${top}' on top: pop.`); }
+        else { draw(i, { [i]: 'bad', ...(st.length ? { [st[st.length - 1]]: 'bad' } : {}) }); yield g.snap(`'${ch}' does not match '${top ?? 'nothing'}' on top: invalid from here.`, `"${s.slice(0, 8)}" alone would be valid`); return; }
+      }
+    },
+    *rpnEval() {
+      const tok = ['2', '1', '+', '3', '*'], g = dpRec(), st = [];
+      const draw = (i) => { g.top = [strip('tokens', tok, i == null ? {} : { [i]: 'cur' })]; g.tables = []; g.ds = [{ t: 'stack', v: st }]; };
+      draw();
+      yield g.snap('Evaluate postfix "2 1 + 3 *". Numbers are pushed; an operator pops two, applies itself and pushes the result.', 'Careful with order: b = pop(), a = pop(), push(a op b)');
+      for (let i = 0; i < tok.length; i++) {
+        const t = tok[i];
+        if (/\d/.test(t)) { st.push(+t); draw(i); yield g.snap(`${t}: push.`); continue; }
+        const b = st.pop(), a = st.pop(), r = t === '+' ? a + b : t === '-' ? a - b : t === '*' ? a * b : Math.trunc(a / b);
+        st.push(r); draw(i); yield g.snap(`'${t}': pop ${b} and ${a}, push ${a} ${t} ${b} = ${r}.`);
+      }
+      yield g.snap(`Result: ${st[0]}.`);
+    },
+    *minStack() {
+      const g = dpRec(), st = [];
+      const draw = (c = {}) => { g.top = [strip('stack of (value, min so far)', st.length ? st.map(([v, m]) => `${v}, min ${m}`) : ['—'], c)]; g.tables = []; g.ds = [{ t: 'getMin()', v: [st.length ? st[st.length - 1][1] : '—'] }]; };
+      draw();
+      yield g.snap('Min Stack: store the minimum next to every value. The top pair always knows the minimum of everything below it.', 'getMin is O(1), and pop restores the old min for free');
+      for (const [op, v] of [['push', 5], ['push', 1], ['push', 7], ['pop'], ['push', 3], ['pop'], ['pop']]) {
+        if (op === 'push') { const m = st.length ? Math.min(v, st[st.length - 1][1]) : v; st.push([v, m]); draw({ [st.length - 1]: 'cur' }); yield g.snap(`push(${v}): min so far = min(${v}, previous min) = ${m}.`); }
+        else { const [x] = st[st.length - 1]; draw({ [st.length - 1]: 'bad' }); yield g.snap(`pop() removes ${x}.`); st.pop(); draw(); yield g.snap(`getMin() is now ${st.length ? st[st.length - 1][1] : '—'}, straight from the new top.`); }
+      }
+    },
+    *histogram() {
+      const h = [2, 1, 5, 6, 2, 3], g = dpRec(), st = [];
+      let best = 0, bl = -1, br = -1;
+      const draw = (i, c = {}) => { g.top = [strip('heights', [...h, '0'], { ...(i >= 0 ? { [i]: 'cur' } : {}), ...c }, i >= 0 ? { [i]: 'i' } : {})]; g.tables = []; g.ds = [{ t: 'stack (indexes, heights rise)', v: st.map((j) => `${h[j]} (i${j})`) }, { t: 'largest area', v: [best] }]; };
+      draw(-1);
+      yield g.snap('Largest Rectangle in a Histogram. Keep a stack of bars with rising heights. When a lower bar arrives, each taller bar popped knows how far it can stretch: from just after the bar below it to just before i.', 'A 0 at the end flushes the stack');
+      for (let i = 0; i <= h.length; i++) {
+        const cur = i < h.length ? h[i] : 0;
+        while (st.length && h[st[st.length - 1]] >= cur) {
+          const j = st.pop(), left = st.length ? st[st.length - 1] + 1 : 0, w = i - left, area = h[j] * w;
+          if (area > best) { best = area; bl = left; br = i - 1; }
+          draw(i, { ...span(h.length, left, i - 1), [j]: 'src' });
+          yield g.snap(`${cur} < ${h[j]}: pop bar ${h[j]}. It spans ${left}..${i - 1} (width ${w}): area ${h[j]} × ${w} = ${area}.`);
+        }
+        if (i < h.length) { st.push(i); draw(i); yield g.snap(`Push ${h[i]}.`); }
+      }
+      draw(-1, span(h.length, bl, br, 'path'));
+      yield g.snap(`Largest rectangle: ${best}. Every bar is pushed and popped once: O(n).`, 'Maximal Rectangle in a 0/1 matrix runs this once per row');
+    },
+    *asteroids() {
+      const a = [10, 2, -5, 8, -9], g = dpRec(), st = [];
+      const draw = (i, c = {}) => { g.top = [strip('asteroids (sign = direction)', a, { ...(i >= 0 ? { [i]: 'cur' } : {}), ...c })]; g.tables = []; g.ds = [{ t: 'stack (survivors)', v: st }]; };
+      draw(-1);
+      yield g.snap('Asteroid Collision: positive flies right, negative flies left. Only a left-mover hitting a right-mover on top of the stack can collide; the smaller one explodes.', 'Each asteroid is pushed and popped at most once');
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i]; let alive = true;
+        while (alive && x < 0 && st.length && st[st.length - 1] > 0) {
+          const top = st[st.length - 1];
+          if (top < -x) { st.pop(); draw(i); yield g.snap(`${x} meets ${top}: ${top} is smaller and explodes. Keep checking.`); }
+          else if (top === -x) { st.pop(); alive = false; draw(i); yield g.snap(`${x} meets ${top}: same size, both explode.`); }
+          else { alive = false; draw(i, { [i]: 'bad' }); yield g.snap(`${x} meets ${top}: ${x} is smaller and explodes.`); }
+        }
+        if (alive) { st.push(x); draw(i); yield g.snap(`${x} survives: push.`); }
+      }
+      yield g.snap(`Survivors: [${st.join(', ')}].`, 'Same idea: Simplify Path, Remove Adjacent Duplicates, Car Fleet');
+    },
+  });
+
   /* draw one graph frame as SVG */
   function drawGraph(f) {
     const { edges, directed, w, nodes, hide, tree } = f.graph, narrow = window.innerWidth < 640, R = tree && narrow ? 16 : 21;
@@ -2708,18 +3142,28 @@
     };
     const upright = (pts) => {
       const xs = pts.map((p) => p[1]), ys = pts.map((p) => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      return pts.map(([n, x, y]) => [n, 26 + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * 288, 40 + (y1 > y0 ? (y - y0) / (y1 - y0) : 0) * 330, 0, 27]);
+      const sy = y1 > y0 ? Math.min(330 / (y1 - y0), 1.25) : 0;
+      return pts.map(([n, x, y]) => [n, 26 + (x1 > x0 ? (x - x0) / (x1 - x0) : 0.5) * 288, 40 + (y - y0) * sy, 0, 27]);
     };
     const P = nodes ? (narrow ? (tree ? upright(nodes) : side(nodes)) : nodes) : narrow ? GN_M : GN;
+    const midY = P.reduce((s, p) => s + p[2], 0) / P.length, off = (i) => hide && hide.includes(i);
     const line = ([u, v], k) => {
       const [, x1, y1] = P[u], [, x2, y2] = P[v], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const cls0 = f.em[k] || '';
+      const blocked = tree && Math.abs(dy) < 4 && P.some((p, i) => i !== u && i !== v && !off(i) && Math.abs(p[2] - y1) < 4 && p[1] > Math.min(x1, x2) + 2 && p[1] < Math.max(x1, x2) - 2);
+      if (cls0 === 'rnd' || blocked) {
+        const bend = (cls0 === 'rnd' && y1 > midY + 1 ? 1 : -1) * Math.min(75, 28 + L * 0.2), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 + bend;
+        const toC = (x, y, r) => { const ddx = cx - x, ddy = cy - y, d = Math.hypot(ddx, ddy) || 1; return [x + (ddx / d) * r, y + (ddy / d) * r]; };
+        const [sx, sy] = toC(x1, y1, R), [ex, ey] = toC(x2, y2, R + (directed ? 6 : 0));
+        return `<g class="ge ${cls0}"><path d="M${sx} ${sy} Q${cx} ${cy} ${ex} ${ey}" ${directed && cls0 !== 'hid' ? `marker-end="url(#ga-${['cmp', 'tree', 'bad'].includes(cls0) ? cls0 : 'n'})"` : ''}/></g>`;
+      }
       const sx = x1 + ux * R, sy = y1 + uy * R, ex = x2 - ux * (R + (directed ? 6 : 0)), ey = y2 - uy * (R + (directed ? 6 : 0));
       const cls = f.em[k] || '', mx = (x1 + x2) / 2 - uy * 13, my = (y1 + y2) / 2 + ux * 13;
       return `<g class="ge ${cls}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" ${directed && cls !== 'hid' ? `marker-end="url(#ga-${['cmp', 'tree', 'bad'].includes(cls) ? cls : 'n'})"` : ''}/>${w && w[k] != null ? `<text x="${mx}" y="${my}">${w[k]}</text>` : ''}</g>`;
     };
     const marker = (c) => `<marker id="ga-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="gm ${c}"/></marker>`;
     const labAt = (i, x, y) => (narrow ? [x + P[i][3], y + P[i][4]] : [x, y < 120 ? y - 36 : y + 37]);
-    return `<svg class="gsvg" viewBox="${narrow ? (tree ? '0 0 340 420' : '0 0 340 505') : '0 0 640 300'}" role="img" aria-label="Graph"><defs>${['n', 'cmp', 'tree', 'bad'].map(marker).join('')}</defs>
+    return `<svg class="gsvg" viewBox="${narrow ? (tree ? `0 0 340 ${Math.round(Math.max(...P.map((p) => p[2])) + 62)}` : '0 0 340 505') : '0 0 640 300'}" role="img" aria-label="Graph"><defs>${['n', 'cmp', 'tree', 'bad'].map(marker).join('')}</defs>
       ${edges.map(line).join('')}
       ${P.map(([n, x, y], i) => { if (hide && hide.includes(i)) return ''; const [lx, ly] = labAt(i, x, y); return `<g class="gn ${f.nm[i] || ''}"><circle cx="${x}" cy="${y}" r="${R}"/><text class="n${n.length > 2 || R < 20 ? ' sm' : ''}" x="${x}" y="${y}">${n}</text>${f.lab[i] != null ? `<text class="lab" x="${lx}" y="${ly}">${f.lab[i]}</text>` : ''}</g>`; }).join('')}</svg>`;
   }
@@ -2948,9 +3392,30 @@
     'binary-search-answer': [['bsAnswer', 'Ship within D days']],
     'sorted-matrix-search': [['matrixStair', 'Search the matrix'], ['countNeg', 'Count negatives']],
     'median-two-sorted': [['medianTwo', 'Partition search']],
+    'two-pointers-same-direction': [['removeDups', 'Remove duplicates'], ['moveZeroes', 'Move zeroes']],
+    'k-sum': [['threeSum', '3Sum']],
+    'trapping-rain-water': [['trapTwo', 'Two pointers']],
+    'sliding-window-shortest': [['shortestWin', 'Minimum size subarray']],
+    'sliding-window-at-most-k': [['atMostK', 'Exactly K = atMost(K) − atMost(K − 1)']],
+    'anagram-window': [['anagramWin', 'Find all anagrams']],
+    'monotonic-deque': [['dequeMax', 'Sliding window maximum']],
+    'll-basics': [['llBasics', 'Traverse, insert, delete']],
+    'dummy-node': [['dummyRemove', 'Remove elements']],
+    'reverse-linked-list': [['reverseLL', 'Reverse']],
+    'fast-slow-pointers': [['llMiddle', 'Middle'], ['llCycle', 'Cycle start']],
+    'll-merge-sort': [['mergeLL', 'Merge two sorted lists']],
+    'reverse-k-group': [['kGroup', 'Groups of 2']],
+    'll-combine': [['reorderLL', 'Reorder list']],
+    'll-random-pointer': [['copyRandom', 'Interleave copies']],
+    'lru-cache': [['lruCache', 'get / put']],
+    'stack-queue-basics': [['stackBasics', 'Stack'], ['queueTwoStacks', 'Queue from two stacks']],
+    'stack-matching': [['parenMatch', 'Valid brackets'], ['rpnEval', 'Postfix evaluation']],
+    'min-stack': [['minStack', 'Min stack']],
+    'largest-rectangle': [['histogram', 'Largest rectangle']],
+    'stack-simulation': [['asteroids', 'Asteroid collision']],
   };
   const WEIGHTED = ['kruskal', 'prim', 'dijkstra', 'bellman'];
-  const ARR2_VIZ = ['freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
+  const ARR2_VIZ = ['removeDups', 'moveZeroes', 'threeSum', 'trapTwo', 'shortestWin', 'atMostK', 'anagramWin', 'dequeMax', 'stackBasics', 'queueTwoStacks', 'parenMatch', 'rpnEval', 'minStack', 'histogram', 'asteroids', 'freqMap', 'twoSum', 'cyclicSort', 'indexMark', 'boyerMoore', 'boyerMoore3', 'rotMin', 'searchRot', 'peakBs', 'singleBs', 'matrixStair', 'countNeg', 'medianTwo'];
   const DP_VIZ = ['prefixK', 'productExcept', 'rainWater', 'diffArray', 'bsAnswer', 'tabRob', 'tabRobO1', 'minCostStairs', 'gridDp', 'knap01', 'coinWays', 'lcsDp', 'editDp', 'lpsDp', 'lisN2', 'lisTails', 'wordBreak', 'stockCool', 'mcm', 'bitAssign'];
   const GRID_VIZ = ['gridIslands', 'gridIslandsBfs', 'gridBoundary', 'gridMulti', 'gridPath', 'zeroOne'];
   // the original bar-chart animations take a random array; everything else draws its own fixed example
