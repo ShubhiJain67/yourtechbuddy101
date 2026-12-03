@@ -333,7 +333,7 @@
     $('runrow').hidden = !t.java;
     if (t.java) {
       $('run').href = `../playground/#lang=java&code=${YTB.b64url(t.java)}`;
-      $('codebox').hidden = false; $('codebox').open = !t.viz; $('code-h').textContent = 'Code (Java)';
+      $('codebox').hidden = false; $('codebox').open = true; $('code-h').textContent = 'Code (Java)';
       LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: 'Main.java', readme: null, variants: [{ key: 'code', title: 'Main.java', path: 'Main.java', github: false, files: [{ path: 'Main.java', content: t.java }], readme: null, run: null }] } });
       return;
     }
