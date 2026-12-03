@@ -7,9 +7,9 @@
 <script src="assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YourTechBuddy — Level up your tech skills</title>
-<meta name="description" content="DSA, low level design and system design: videos, interactive notes and AI mock interviews. Start free, then get the full website with the Premium package.">
+<meta name="description" content="DSA, low level design and system design: clear notes, visuals you can play with and AI mock interviews, with new videos every week. Free learning paths from intern to SDE1 and SDE1 to SDE2.">
 <meta property="og:title" content="YourTechBuddy — Level up your tech skills">
-<meta property="og:description" content="DSA, low level design and system design: videos, interactive notes and AI mock interviews. Start free.">
+<meta property="og:description" content="DSA, low level design and system design: clear notes, visuals you can play with and AI mock interviews. Start free.">
 <meta property="og:url" content="https://yourtechbuddy101.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -147,6 +147,10 @@
     .explorer .tabs button{font-size:12.5px;padding:6px 4px}
     .resume{grid-template-columns:minmax(0,1fr)}
   }
+  .who{display:flex;gap:16px;align-items:flex-start;padding:16px 20px;margin:-4px 0 22px}
+  .who img{border-radius:50%;flex:none;background:var(--panel2)} .who div{flex:1;min-width:0} .who b{display:block;font-size:15.5px} .who small{color:var(--muted);font-size:13px} .who p{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--text)}
+  .banner-a{display:flex;gap:10px;flex-wrap:wrap}
+  @media (max-width:640px){ .who{padding:14px;gap:12px} .who img{width:40px;height:40px} .who .btn{display:none} .who p{font-size:13.5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden} .hide-sm{display:none} }
 </style>
 </head>
 <body>
@@ -160,10 +164,12 @@
   <section class="banner">
     <div class="banner-t">
       <h1 id="hero-h">Crack your tech interviews.</h1>
-      <p id="hero-p">DSA, low level design and system design: short videos, visuals you can play with, and practice that checks your work.</p>
+      <p id="hero-p">DSA, low level design and system design: clear notes, visuals you can play with, and AI mock interviews that review your answers. New videos every week.</p>
     </div>
-    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a></div>
+    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="paths/">Pick your path<span class="hide-sm">: Intern → SDE1 · SDE1 → SDE2</span></a></div>
   </section>
+
+  <section class="panel who" id="who" hidden></section>
 
   <div class="sec-h"><h2 id="tracks-h">What you'll learn</h2></div>
   <div class="tracks">
@@ -186,6 +192,8 @@
       <h3>Free</h3><p class="pp"><b>₹0</b> · no card needed</p>
       <ul>
         <li>The first topic of every DSA and LLD chapter</li>
+        <li>Learning paths: Intern → SDE1 and SDE1 → SDE2</li>
+        <li>The first topic of every system design chapter</li>
         <li>The first module of every video course</li>
         <li>Your first LLD and system design mock interview</li>
         <li>The code playground</li>
@@ -252,11 +260,11 @@
 
 <script src="assets/config.js"></script>
 <script src="assets/ytb.js"></script>
-<script src="assets/patterns.js"></script>
-<script src="assets/dsa.js"></script>
 <script>
   const esc = YTB.esc;
   /* ================= Pattern explorer (engine + all 23 patterns in assets/patterns.js) ================= */
+  // the live demos need patterns.js and dsa.js (~500 KB): loaded after the page is up, so phones on slow networks see the page first
+  function initLive() {
   const PX = YTBPatterns;
   const explorer = PX.mount({ svg: document.getElementById('dg'), info: document.getElementById('dg-info'), onShow: async (p) => {
     document.querySelectorAll('.ptabs [data-pat]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pat === p.key)));
@@ -287,11 +295,14 @@
     SX.load(t);
   }
   document.querySelector('.sxtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sx]'); if (b) showSort(b.dataset.sx); });
-  document.querySelectorAll('.ai[data-ic]').forEach((el) => (el.innerHTML = YTB.icon(el.dataset.ic)));
   showSort('bubble-sort');
+  }
+  document.querySelectorAll('.ai[data-ic]').forEach((el) => (el.innerHTML = YTB.icon(el.dataset.ic)));
 
   /* ================= 1:1 sessions: one quiet strip at the end ================= */
   document.getElementById('about').innerHTML = YTB.aboutBlock();
+  // who teaches this, right under the hero
+  (() => { const a = YTB.config.about || {}; if (!a.teaches) return; document.getElementById('who').innerHTML = `<img src="${a.photo ? a.photo : 'assets/logo.png'}" alt="" width="52" height="52"><div><b>Taught by ${YTB.esc(a.name)}</b><small>${YTB.esc(a.role || '')}</small><p>${YTB.esc(a.teaches)}</p></div><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube ↗</a>`; document.getElementById('who').hidden = false; })();
 
   /* ================= Free vs Premium: hidden once you have Premium ================= */
   document.getElementById('pl-price').textContent = YTB.priceText();
@@ -332,7 +343,9 @@
   const $ = (id) => document.getElementById(id);
   const firstName = (YTB.user?.name || '').split(' ')[0];
   $('live').hidden = !!YTB.user; // the live demos are for first-time visitors
-  YTB.learnState().then((st) => {
+  const ready = new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r))).then(() => YTB.learnState());
+  ready.then(() => { if (!$('live').hidden) initLive(); });
+  ready.then((st) => {
     document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join(''); // now with topic counts
     const bar = (d, t) => `<span class="progress"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></span>`;
     if (st.dsa) $('tp-dsa').innerHTML = st.dsa.done ? `${bar(st.dsa.done, st.dsa.total)}${st.dsa.done} of ${st.dsa.total} read` : `${st.dsa.total} topics`;
@@ -351,7 +364,7 @@
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA: each topic has a short video, a visual you can play and practice questions.';
+      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Pick a learning path, or start with DSA: each topic has notes, a visual you can play and practice questions.';
       $('tracks-h').textContent = 'Your tracks';
     }
   });

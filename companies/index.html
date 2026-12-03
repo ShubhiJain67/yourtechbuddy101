@@ -342,6 +342,7 @@
     if (co) { track = C.tracks.some(([t]) => t === q.get('t')) ? q.get('t') : 'dsa'; unlocked ? drawCompany() : drawLocked(); } else { document.title = 'Prepare by company — YourTechBuddy'; drawList(); }
   }
   YTB.inPage(route);
+  window.addEventListener('ytb:synced', () => route()); // progress arrived from another device
   // draw at once from the remembered access; re-check in the background and redraw only if it changed
   const known = YTB.accessNow();
   if (known) { unlocked = !!known.unlocked; route(); }

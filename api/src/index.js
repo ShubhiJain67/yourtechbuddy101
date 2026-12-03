@@ -88,6 +88,22 @@ async function route(req, env) {
     if (m === 'GET') return getProgress(env, user);
     if (m === 'POST') return setProgress(env, user, await readJSON(req));
   }
+  // everything the learner ticks or reads, saved to their account (see user_state)
+  if (path === '/api/me/state') {
+    const user = await requireUser(req, env);
+    if (m === 'GET') {
+      const r = await env.DB.prepare('SELECT data, updated_at FROM user_state WHERE user_id = ?').bind(user.id).first();
+      return json({ state: r ? parseJSON(r.data, {}) : {}, updated_at: r ? r.updated_at : 0 });
+    }
+    if (m === 'PUT') {
+      const b = await readJSON(req), st = b && typeof b.state === 'object' && b.state ? b.state : null;
+      if (!st) throw httpError(400, 'state is required');
+      const data = JSON.stringify(Object.fromEntries(Object.entries(st).filter(([k, v]) => /^ytb:[a-z0-9:_-]{1,60}$/.test(k) && v && typeof v === 'object')));
+      if (data.length > 400000) throw httpError(413, 'Too much saved progress');
+      await env.DB.prepare('INSERT INTO user_state (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, data, now()).run();
+      return json({ ok: true });
+    }
+  }
   if (path === '/api/progress/merge' && m === 'POST') {
     const user = await requireUser(req, env);
     return mergeProgress(env, user, await readJSON(req));
@@ -750,7 +766,7 @@ async function practiceRoutes(req, env, path, m, url) {
   if (path === '/api/practice/usage' && m === 'GET') {
     const user = await requireUser(req, env);
     const row = await env.DB.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(user.id, dayKey()).first();
-    return json({ used: row ? row.count : 0, limit: dailyLimit(env, user), startedToday: await startedToday(env, user), unlimited: !!user.isAdmin });
+    return json({ used: row ? row.count : 0, limit: dailyLimit(env, user), startedToday: await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: !!user.isAdmin });
   }
   if (path === '/api/practice/attempts') {
     const user = await requireUser(req, env);
@@ -779,11 +795,11 @@ async function practiceRoutes(req, env, path, m, url) {
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
         const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${coursePrice(env)} for a year, access to the full website`;
-        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (one a day) unlocks with ${pass}.`);
+        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (${mocksPerDay(env)} a day) unlocks with ${pass}.`);
         if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
       if (!user.isAdmin && (await startedToday(env, user))[tr]) {
-        throw httpError(429, `You've already started today's ${SharedTracks.get(tr).label} interview. You get one interview of each type a day; a new one unlocks at 5:30 AM IST. You can keep working on the one you started.`);
+        throw httpError(429, `You've started ${mocksPerDay(env)} ${SharedTracks.get(tr).label} interviews today, the daily limit. More unlock at 5:30 AM IST. You can keep working on the ones you started.`);
       }
       const t = now();
       const row = await env.DB.prepare("INSERT INTO attempts (user_id, problem_id, data, step, status, created_at, updated_at) VALUES (?, ?, '{}', 1, 'active', ?, ?) RETURNING *")
@@ -929,19 +945,26 @@ async function saveAttempt(env, id, data, step, status) {
 }
 
 // One new LLD and one new HLD interview per person per day (the day resets at 00:00 UTC = 5:30 AM IST).
-async function startedToday(env, user) {
+const mocksPerDay = (env) => Math.max(1, Number(env.MOCKS_PER_DAY) || 3);
+// how many interviews of each type were started today (removing one later doesn't give it back)
+async function startsToday(env, user) {
   const start = Math.floor(Date.parse(dayKey() + 'T00:00:00Z') / 1000);
   const rows = (await env.DB.prepare(
     "SELECT COALESCE(p.track, 'lld') AS track, COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND a.created_at >= ? GROUP BY 1"
   ).bind(user.id, start).all()).results;
-  const out = Object.fromEntries(Object.keys(TRACKS).map((k) => [k, false]));
-  rows.forEach((r) => { if (r.track in out && r.n > 0) out[r.track] = true; });
-  const starts = (await env.DB.prepare("SELECT day FROM ai_usage WHERE user_id = ? AND day LIKE ? AND count > 0").bind(user.id, `start:%:${dayKey()}`).all()).results;
-  starts.forEach((r) => { const k = r.day.split(':')[1]; if (k in out) out[k] = true; });
+  const out = Object.fromEntries(Object.keys(TRACKS).map((k) => [k, 0]));
+  rows.forEach((r) => { if (r.track in out) out[r.track] = Math.max(out[r.track], r.n); });
+  const starts = (await env.DB.prepare("SELECT day, count FROM ai_usage WHERE user_id = ? AND day LIKE ? AND count > 0").bind(user.id, `start:%:${dayKey()}`).all()).results;
+  starts.forEach((r) => { const k = r.day.split(':')[1]; if (k in out) out[k] = Math.max(out[k], r.count); });
   return out;
 }
+// per type: true when today's interviews are used up
+async function startedToday(env, user) {
+  const n = await startsToday(env, user), lim = mocksPerDay(env);
+  return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v >= lim]));
+}
 function dailyLimit(env, user) {
-  const base = Number(env.PRACTICE_DAILY_LIMIT) || 16;
+  const base = Number(env.PRACTICE_DAILY_LIMIT) || 40; // ~6 steps × 3 interviews × 2 types, plus retries
   return user.isAdmin ? Math.max(base, 50) : base;
 }
 async function spendQuota(env, user) {

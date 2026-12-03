@@ -39,6 +39,11 @@
   .markrow .ok{color:var(--ok);font-weight:600}
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
   .tbody{display:flex;flex-direction:column;gap:14px}
+  /* locked topic: a faded taste of the notes, then what's inside, then the Premium box */
+  .pv{position:relative;display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+  .pv .pv-body{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent);max-height:230px;overflow:hidden;pointer-events:none;user-select:none}
+  .pv .pv-body h3{margin:0 0 8px;font:600 15px var(--sans)} .pv .pv-body ol,.pv .pv-body ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
+  .pv-inside{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--muted)} .pv-inside span{padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--border);color:var(--text)}
   .tbody[hidden],.lockbox[hidden]{display:none}
   /* written notes: every topic teaches on its own, video or not */
   .notes{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
@@ -65,6 +70,7 @@
   .kbdhint{font-size:12.5px;color:var(--faint)}
   .vid{display:flex;flex-direction:column;gap:10px}
   .vid b{font-weight:600}
+  @media (max-width:640px){ .vid-h:has(+ .yt[hidden]) {display:none} }
   .yt{position:relative;display:block;width:100%;max-width:720px;aspect-ratio:16/9;padding:0;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:#000;cursor:pointer}
   .yt img{width:100%;height:100%;object-fit:cover;display:block;opacity:.85;transition:opacity .15s}
   .yt:hover img{opacity:1}
@@ -326,8 +332,8 @@
     $('title').textContent = ch.title;
     YTB.markNav(`dsa/?c=${ch.key}`);
     // locked: only the title and the Premium box, nothing of the topic itself
-    $('lockbox').hidden = !locked; $('tbody').hidden = locked; $('intent').hidden = locked;
-    $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = locked ? '' : t.intent; $('when').textContent = locked ? '' : t.when;
+    $('lockbox').hidden = !locked; $('tbody').hidden = locked; $('intent').hidden = false;
+    $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
     document.title = `${t.name} — DSA — YourTechBuddy`;
     $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
     if (t.viz && !locked) viz.load(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }
@@ -340,7 +346,7 @@
     if (locked) {
       $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = ''; $('yt').innerHTML = '';
       const extra = ['the notes, video and code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
-      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `This topic is part of Premium. Only the first topic of every chapter is free.` });
+      $('lockbox').innerHTML = preview('How it works', (t.notes ? t.notes.how : []).slice(0, 3), [t.notes && `${t.notes.how.length} steps explained`, t.notes && `${t.notes.watch.length} mistakes to avoid`, t.viz && 'Step-by-step visual', 'Code you can run', t.videos && Object.keys(t.videos).length && 'Video', t.links && t.links.length && `${t.links.length} practice questions`]) + YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `This topic is part of Premium. Only the first topic of every chapter is free.` });
       drawList(); return;
     }
     drawMark(); drawVideo(t); drawNotes(t);
@@ -348,6 +354,11 @@
     drawLc(t);
     drawList(); drawCode(t);
     window.YTB_markDsa && window.YTB_markDsa(t.key);
+  }
+  // what a locked topic shows: the first lines of its notes, faded, and a list of what Premium adds for it
+  function preview(title, lines, inside) {
+    return `<div class="pv"><div class="pv-body"><h3>${YTB.esc(title)}</h3><ul>${lines.map((x) => `<li>${YTB.esc(x)}</li>`).join('')}</ul></div>`
+      + `<div class="pv-inside"><b style="color:var(--text)">Inside this topic:</b>${inside.filter(Boolean).map((x) => `<span>${YTB.esc(x)}</span>`).join('')}</div></div>`;
   }
   function drawNotes(t) {
     const n = t.notes; $('notes').hidden = !n; if (!n) { $('notes').innerHTML = ''; return; }
@@ -510,6 +521,7 @@
     go(D.get(q.get('t')) ? q.get('t') : (CH.find((c) => c.key === q.get('c')) || CH[0]).items[0].key);
   }
   YTB.inPage(route);
+  window.addEventListener('ytb:synced', () => route()); // progress arrived from another device
   // draw straight away from what we remember about this visitor's access; check with the server in the
   // background and redraw only if it changed (first visit on a device shows a loading skeleton instead)
   const known = YTB.accessNow();

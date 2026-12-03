@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning paths: Intern → SDE1 and SDE1 → SDE2 — YourTechBuddy</title>
+<meta name="description" content="Week-by-week plans from intern to SDE1 and from SDE1 to SDE2: the DSA, low level design and system design topics to learn, in order, with practice and mock interviews.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .ptabs{display:flex;gap:6px;padding:4px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel2);max-width:640px;margin-bottom:18px}
+  .ptabs button{flex:1;padding:10px 12px;border:0;border-radius:var(--r-sm);background:none;font:600 14.5px var(--sans);color:var(--muted);cursor:pointer}
+  .ptabs button[aria-selected="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .phero{display:flex;gap:18px;align-items:center;padding:20px 22px;margin-bottom:18px}
+  .phero .ptxt{flex:1 1 320px} .phero h2{margin:0 0 6px;font:700 20px var(--sans)} .phero p{margin:0;color:var(--muted);line-height:1.55}
+  .pring{position:relative;width:86px;height:86px;flex:none} .pring svg{transform:rotate(-90deg)} .pring b{position:absolute;inset:0;display:grid;place-items:center;font:700 18px var(--mono)}
+  .pring circle{fill:none;stroke-width:9} .pring .r-bg{stroke:var(--panel3,var(--border))} .pring .r-fg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .3s}
+  .next{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px;margin-bottom:18px;border:1.5px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .next span{flex:1 1 260px} .next small{display:block;font:600 11.5px var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+  .weeks{display:flex;flex-direction:column;gap:12px;max-width:900px}
+  .wk{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);overflow:hidden}
+  .wk > summary{display:flex;align-items:center;gap:14px;padding:14px 18px;cursor:pointer;list-style:none}
+  .wk > summary::-webkit-details-marker{display:none}
+  .wk .wn{flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font:700 14px var(--mono);background:var(--panel2);color:var(--muted)}
+  .wk.done .wn{background:var(--ok);color:var(--on-accent)} .wk.cur .wn{background:var(--accent);color:var(--on-accent)}
+  .wk .wt{flex:1;min-width:0} .wk .wt b{display:block;font-size:15.5px} .wk .wt span{font-size:13px;color:var(--muted)}
+  .wk .wbar{flex:none;width:110px;height:6px;border-radius:9px;background:var(--panel2);overflow:hidden} .wk .wbar i{display:block;height:100%;background:var(--ok)}
+  .wk .wc{flex:none;font:600 12.5px var(--mono);color:var(--muted);width:44px;text-align:right}
+  .items{border-top:1px solid var(--border);padding:6px 0}
+  .it{display:flex;align-items:center;gap:12px;padding:9px 18px}
+  .it:hover{background:var(--panel2)}
+  .it input{width:18px;height:18px;margin:0;accent-color:var(--ok);flex:none;cursor:pointer}
+  .it a{flex:1;color:var(--text);text-decoration:none;font-size:14.5px;line-height:1.4} .it a:hover{color:var(--accent)}
+  .it.ok a{color:var(--muted);text-decoration:line-through}
+  .tag{flex:none;font:600 11px var(--mono);padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+  .tag.dsa{color:#3a6fd8} .tag.lld{color:#7a5ad8} .tag.hld{color:#2a8f88} .tag.mock{color:#c0508a} .tag.do{color:#b9772a}
+  .wgoal{padding:10px 18px 4px;font-size:13.5px;color:var(--muted)}
+  @media (max-width:640px){ .wk .wbar{display:none} .it{padding:9px 14px} }
+  @media (max-width:640px){ .phero{padding:14px;gap:14px;align-items:flex-start} .phero p{font-size:14px} .pring{width:64px;height:64px} .pring svg{width:64px;height:64px} .pring b{font-size:14px} .ptabs{margin-bottom:12px} }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page">
+  <div class="ph"><div><h1>Learning paths</h1><p>Not sure what to study next? Pick where you are and follow the weeks in order. Tick things off as you go; signed in, your ticks follow you to every device.</p></div></div>
+  <div class="ptabs" role="tablist" id="ptabs"></div>
+  <div id="pbody"></div>
+</main>
+<footer></footer>
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  /* Each step: [kind, where, label]. kind: dsa (dsa/?t=), lld (lld/?t=section&p=), pat (design pattern), hld (hld/?t=chapter&p=),
+     mock (practice/?track=), go (any page on the site), do (something to do off the site). */
+  const PATHS = [
+    {
+      key: 'sde1', tab: 'SDE1 → SDE2', title: 'From SDE1 to SDE2 in 8 weeks',
+      intro: 'SDE2 loops add real low level design and system design rounds on top of harder DSA. This path sharpens DSA first, then builds LLD and HLD, then puts it all together in mock interviews. About 1.5 to 2 hours a day.',
+      weeks: [
+        { t: 'DSA patterns refresh', g: 'Get fast again at the patterns that show up in most SDE2 coding rounds.', s: [
+          ['dsa', 'two-pointers-interview', 'Two pointers: interview set'], ['dsa', 'sliding-window-interview', 'Sliding window: interview set'], ['dsa', 'binary-search-answer', 'Binary search on the answer'],
+          ['dsa', 'monotonic-stack', 'Monotonic stack'], ['dsa', 'merge-intervals', 'Merge intervals'], ['dsa', 'top-k', 'Top K with heaps'], ['dsa', 'prefix-sum', 'Prefix sums and hashing']] },
+        { t: 'DSA: trees, graphs and DP', g: 'The harder half of DSA rounds. Aim to recognise the pattern in under 5 minutes.', s: [
+          ['dsa', 'tree-interview', 'Trees: interview set'], ['dsa', 'topological-sort', 'Topological sort'], ['dsa', 'union-find', 'Union find'], ['dsa', 'dijkstra', 'Dijkstra'],
+          ['dsa', 'graph-top-problems', 'Graphs: top problems'], ['dsa', 'dp-interview', 'Dynamic programming: interview set'], ['dsa', 'lru-cache', 'LRU cache (asked everywhere)']] },
+        { t: 'LLD foundations', g: 'Write classes an interviewer would happily merge: clear responsibilities, easy to extend.', s: [
+          ['lld', 'principles:srp', 'Single responsibility'], ['lld', 'principles:ocp', 'Open/closed'], ['lld', 'principles:dip', 'Dependency inversion'], ['lld', 'oop:composition', 'Composition over inheritance'],
+          ['lld', 'oop:uml', 'UML class diagrams'], ['pat', 'strategy', 'Strategy'], ['pat', 'observer', 'Observer'], ['pat', 'factory', 'Factory'], ['pat', 'decorator', 'Decorator'], ['pat', 'state', 'State']] },
+        { t: 'LLD in practice and concurrency', g: 'SDE2 LLD rounds expect working code and a thread-safety follow-up.', s: [
+          ['lld', 'concurrency:threads', 'Threads'], ['lld', 'concurrency:race-condition', 'Race conditions'], ['lld', 'concurrency:deadlock', 'Deadlocks'], ['lld', 'concurrency:producer-consumer', 'Producer-consumer'],
+          ['lld', 'concurrency:read-write-lock', 'Read-write locks'], ['mock', 'lld', 'LLD mock interview: Parking Lot or LRU Cache'], ['mock', 'lld', 'LLD mock interview: Splitwise or Elevator']] },
+        { t: 'System design foundations', g: 'Learn how a system design round is run and the first building blocks.', s: [
+          ['hld', 'basics:approach', 'How to approach a system design round'], ['hld', 'basics:levels', 'What SDE2 is expected to show'], ['hld', 'basics:estimation', 'Back-of-the-envelope estimation'],
+          ['hld', 'traffic:load-balancer', 'Load balancers'], ['hld', 'data:caching', 'Caching'], ['hld', 'data:databases', 'Types of databases'], ['hld', 'data:sql-nosql', 'SQL vs NoSQL'], ['hld', 'basics:decision-guide', 'When to use what']] },
+        { t: 'Scaling data and async work', g: 'The topics that turn a toy design into one that handles millions of users.', s: [
+          ['hld', 'data:replication', 'Replication'], ['hld', 'data:sharding', 'Sharding'], ['hld', 'data:consistent-hashing', 'Consistent hashing'], ['hld', 'data:cache-problems', 'Cache invalidation'],
+          ['hld', 'async:queues', 'Message queues'], ['hld', 'async:pubsub-kafka', 'Kafka and pub/sub'], ['hld', 'distributed:cap-pacelc', 'CAP and PACELC'], ['hld', 'distributed:idempotency', 'Idempotency']] },
+        { t: 'Real designs', g: 'Work each design with the steps on its page, then try one as a mock interview.', s: [
+          ['hld', 'designs:url-shortener', 'URL shortener'], ['hld', 'designs:rate-limiter', 'Rate limiter'], ['hld', 'designs:notifications', 'Notification system'], ['hld', 'designs:chat', 'Chat app (WhatsApp)'],
+          ['hld', 'designs:news-feed', 'News feed'], ['hld', 'designs:ticket-booking', 'Ticket booking'], ['mock', 'hld', 'System design mock interview']] },
+        { t: 'Interview week', g: 'Full rounds under time pressure, your company list, and your stories ready.', s: [
+          ['hld', 'basics:worked-example', 'Watch a full 45-minute interview'], ['hld', 'designs:payments', 'Payment system'], ['hld', 'designs:uber', 'Ride hailing (Uber)'],
+          ['mock', 'lld', 'LLD mock interview, timed'], ['mock', 'hld', 'System design mock interview, timed'], ['go', 'companies/', 'Your target company\'s checklist'], ['go', 'resume/', 'Get your resume reviewed'],
+          ['do', '', 'Write 5 project stories in STAR form (impact, your decisions, numbers)']] },
+      ],
+    },
+    {
+      key: 'intern', tab: 'Intern → SDE1', title: 'From intern to SDE1 in 8 weeks',
+      intro: 'SDE1 interviews are mostly DSA: clean code for medium problems, explained well, plus basic OOP. This path covers the patterns in the order they build on each other, and ends with OOP and your first mock interview. About 1.5 hours a day.',
+      weeks: [
+        { t: 'Complexity and arrays', g: 'Know the cost of what you write, and the first array patterns.', s: [
+          ['dsa', 'big-o', 'Big-O: time and space'], ['dsa', 'python-dsa', 'Python for DSA'], ['dsa', 'hashing', 'Hashing'], ['dsa', 'prefix-sum', 'Prefix sums'], ['dsa', 'kadane', 'Kadane\'s algorithm'], ['dsa', 'two-pointers', 'Two pointers']] },
+        { t: 'Windows and searching', g: 'Two patterns that solve a huge share of easy and medium problems.', s: [
+          ['dsa', 'sliding-window-fixed', 'Sliding window: fixed size'], ['dsa', 'sliding-window-variable', 'Sliding window: variable size'], ['dsa', 'binary-search', 'Binary search'],
+          ['dsa', 'lower-upper-bound', 'Lower and upper bound'], ['dsa', 'sorting-compared', 'Sorting algorithms compared'], ['dsa', 'merge-sort', 'Merge sort']] },
+        { t: 'Stacks, queues and linked lists', g: 'Pointer handling and the stack tricks interviewers love.', s: [
+          ['dsa', 'stack-queue-basics', 'Stacks and queues'], ['dsa', 'stack-matching', 'Matching brackets'], ['dsa', 'monotonic-stack', 'Monotonic stack'],
+          ['dsa', 'll-basics', 'Linked list basics'], ['dsa', 'reverse-linked-list', 'Reverse a linked list'], ['dsa', 'fast-slow-pointers', 'Fast and slow pointers']] },
+        { t: 'Recursion and backtracking', g: 'Think in smaller subproblems; this unlocks trees and DP later.', s: [
+          ['dsa', 'recursion-basics', 'Recursion basics'], ['dsa', 'subsets', 'Subsets'], ['dsa', 'permutations', 'Permutations'], ['dsa', 'combinations', 'Combinations'], ['dsa', 'backtracking', 'Backtracking']] },
+        { t: 'Trees and heaps', g: 'The most common data structure in SDE1 rounds.', s: [
+          ['dsa', 'tree-basics', 'Tree basics'], ['dsa', 'tree-traversals', 'Traversals'], ['dsa', 'level-order', 'Level order (BFS)'], ['dsa', 'tree-dfs-values', 'DFS on trees'],
+          ['dsa', 'bst-operations', 'Binary search trees'], ['dsa', 'heap-operations', 'Heaps'], ['dsa', 'top-k', 'Top K']] },
+        { t: 'Graphs', g: 'Grids and dependencies: BFS, DFS and topological order.', s: [
+          ['dsa', 'graph-basics', 'Graph basics'], ['dsa', 'bfs', 'BFS'], ['dsa', 'dfs', 'DFS'], ['dsa', 'flood-fill', 'Flood fill'], ['dsa', 'grid-bfs', 'BFS on grids'], ['dsa', 'topological-sort', 'Topological sort']] },
+        { t: 'Dynamic programming', g: 'Start from recursion, add memory, then tables.', s: [
+          ['dsa', 'memoization', 'Memoization'], ['dsa', 'tabulation', 'Tabulation'], ['dsa', 'dp-1d', '1D DP'], ['dsa', 'grid-dp', 'Grid DP'], ['dsa', 'knapsack-01', '0/1 knapsack'], ['dsa', 'lcs', 'Longest common subsequence']] },
+        { t: 'OOP and your first mock interview', g: 'Many SDE1 loops include one OOP or machine-coding round.', s: [
+          ['lld', 'oop:classes-objects', 'Classes and objects'], ['lld', 'oop:encapsulation', 'Encapsulation'], ['lld', 'oop:inheritance', 'Inheritance'], ['lld', 'oop:polymorphism', 'Polymorphism'],
+          ['lld', 'principles:srp', 'Single responsibility'], ['pat', 'singleton', 'Singleton'], ['pat', 'strategy', 'Strategy'], ['mock', 'lld', 'LLD mock interview: Parking Lot (free)'],
+          ['hld', 'basics:approach', 'Bonus: how system design rounds work'], ['do', '', 'Solve 2 LeetCode mediums a day from the topics above, timed at 25 minutes']] },
+      ],
+    },
+  ];
+  const $ = (id) => document.getElementById(id), esc = YTB.esc;
+  const KEY = 'ytb:path-done', done = () => YTB.LS.get(KEY, {});
+  const href = ([k, w]) => {
+    if (k === 'dsa') return `../dsa/?t=${w}`;
+    if (k === 'lld') { const [s, p] = w.split(':'); return `../lld/?t=${s}&p=${p}`; }
+    if (k === 'pat') return `../lld/?t=patterns&p=${w}`;
+    if (k === 'hld') { const [s, p] = w.split(':'); return `../hld/?t=${s}&p=${p}`; }
+    if (k === 'mock') return `../practice/?track=${w}`;
+    if (k === 'go') return '../' + w;
+    return '';
+  };
+  const TAG = { dsa: 'DSA', lld: 'LLD', pat: 'Pattern', hld: 'HLD', mock: 'Mock', go: 'Do', do: 'Do' };
+  const id = (path, wi, si) => `${path.key}:${wi}:${si}`;
+  let cur = PATHS.find((p) => p.key === new URLSearchParams(location.search).get('p')) || PATHS.find((p) => p.key === YTB.LS.get('ytb:path', 'sde1')) || PATHS[0];
+  function draw() {
+    const d = done(), P = cur;
+    $('ptabs').innerHTML = PATHS.map((p) => `<button role="tab" data-p="${p.key}" aria-selected="${p === P}">${esc(p.tab)}</button>`).join('');
+    const all = P.weeks.flatMap((w, wi) => w.s.map((s, si) => ({ s, wi, si, k: id(P, wi, si) })));
+    const n = all.filter((x) => d[x.k]).length, pct = Math.round(n / all.length * 100);
+    const next = all.find((x) => !d[x.k]);
+    const curWeek = next ? next.wi : -1;
+    $('pbody').innerHTML = `<section class="panel phero"><div class="pring"><svg viewBox="0 0 86 86" width="86" height="86"><circle class="r-bg" cx="43" cy="43" r="36"/><circle class="r-fg" cx="43" cy="43" r="36" stroke-dasharray="${(pct / 100 * 226.2).toFixed(1)} 226.2"/></svg><b>${pct}%</b></div>
+        <div class="ptxt"><h2>${esc(P.title)}</h2><p>${esc(P.intro)}</p></div></section>
+      ${next ? `<div class="next"><span><small>Up next · week ${next.wi + 1}</small><b>${esc(next.s[2])}</b></span>${next.s[0] === 'do' ? `<button class="btn primary" data-tick="${next.k}">Mark done</button>` : `<a class="btn primary" href="${href(next.s)}">Start →</a>`}</div>` : `<div class="next"><span><small>Done</small><b>You finished the whole path. Book a mock with a real engineer to check you're ready.</b></span><a class="btn primary" href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a></div>`}
+      <div class="weeks">${P.weeks.map((w, wi) => {
+        const k = w.s.map((_, si) => id(P, wi, si)), c = k.filter((x) => d[x]).length;
+        return `<details class="wk ${c === k.length ? 'done' : wi === curWeek ? 'cur' : ''}" ${wi === curWeek ? 'open' : ''}><summary><span class="wn">${c === k.length ? '✓' : wi + 1}</span><span class="wt"><b>Week ${wi + 1}: ${esc(w.t)}</b><span>${c} of ${k.length} done</span></span><span class="wbar"><i style="width:${Math.round(c / k.length * 100)}%"></i></span><span class="wc">${c}/${k.length}</span></summary>
+          <div class="wgoal">${esc(w.g)}</div><div class="items">${w.s.map((s, si) => { const kk = id(P, wi, si), h = href(s);
+            return `<label class="it ${d[kk] ? 'ok' : ''}"><input type="checkbox" data-tick="${kk}" ${d[kk] ? 'checked' : ''}><span class="tag ${s[0] === 'pat' ? 'lld' : s[0] === 'go' ? 'do' : s[0]}">${TAG[s[0]]}</span>${h ? `<a href="${h}">${esc(s[2])}</a>` : `<a>${esc(s[2])}</a>`}</label>`; }).join('')}</div></details>`;
+      }).join('')}</div>`;
+  }
+  $('ptabs').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; cur = PATHS.find((p) => p.key === b.dataset.p); YTB.LS.set('ytb:path', cur.key); history.replaceState(null, '', '?p=' + cur.key); draw(); });
+  $('pbody').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tick]'); if (!t || t.tagName === 'A') return;
+    if (t.tagName === 'BUTTON' || t.tagName === 'INPUT') {
+      const d = done(), k = t.dataset.tick, on = t.tagName === 'BUTTON' ? true : t.checked;
+      if (on) d[k] = Date.now(); else delete d[k];
+      YTB.LS.set(KEY, d); if (on) YTB.nudgeSignIn();
+      // keep the week the learner is working in open
+      const open = [...document.querySelectorAll('.wk[open]')].map((x) => [...x.parentNode.children].indexOf(x));
+      draw(); open.forEach((i) => document.querySelectorAll('.wk')[i]?.setAttribute('open', ''));
+    }
+  });
+  window.addEventListener('ytb:synced', draw);
+  draw();
+</script>
+</body>
+</html>

@@ -22,6 +22,8 @@ window.YTB_CONFIG = {
     name: 'Shubhi Jain',
     role: 'Senior SDE · 5+ years · Zomato / Blinkit',
     line: 'I run YourTechBuddy and take 1:1 mock interviews and resume reviews myself.',
+    // shown near the top of the home page so learners know who is teaching them
+    teaches: 'Backend engineer for 5+ years. At Blinkit I built the Ratings & Reviews system from scratch and worked on search, catalogue and post-checkout systems at scale. What you learn here is what I used at work and what interviewers asked me.',
     photo: '',
   },
   // Real quotes from people you've helped, e.g. { text: '…', name: 'Aman', role: 'SDE 2 at …' }. Shown only when present.

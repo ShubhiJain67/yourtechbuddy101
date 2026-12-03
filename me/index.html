@@ -85,6 +85,7 @@
     }
 
     content.innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+    await YTB.syncState(); // pull progress from other devices first
     const st = await YTB.learnState();
     const c = st.continue;
     const track = (key, label, t, extra) => t ? `<a class="row" href="${t.next ? t.next.href : `../${key}/`}"><b>${label}</b><div class="bar"><i style="width:${Math.round(t.done / t.total * 100)}%"></i></div><span class="m">${t.done} / ${t.total} read${extra || ''}</span></a>` : '';

@@ -137,7 +137,7 @@
       <div id="rows"><div class="trow"><span class="stat"></span><span><b class="skel" style="height:16px;width:40%"></b></span></div></div>
     </div>
   </section>
-  <p class="note" style="margin-top:16px">Your first interview of each type is free; with the Premium package you get one of each type a day. Your answers are saved, so you can come back any time.</p>
+  <p class="note" style="margin-top:16px">Your first interview of each type is free; with the Premium package you get 3 of each type a day. Your answers are saved, so you can come back any time.</p>
 </main>
 
 <footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="../privacy.html">Privacy</a></footer>
@@ -207,7 +207,7 @@
         <div class="meta"><span class="chip">${n == null ? '…' : n} problems</span><span class="chip">${T.steps.length} steps</span><span class="chip">${M.time}</span>${YTB.user && mine.length ? `<span class="chip">${done} completed</span>` : ''}</div>
         <div class="ft">
           ${(() => {
-            // free users get one interview of each type, ever; Premium gets one a day
+            // free users get one interview of each type, ever; Premium gets 3 a day
             const ac = access && access.mocks && access.mocks[t];
             if (YTB.user && usage && usage.unlimited) return '<span class="today"><i></i>No daily limit (admin)</span>';
             if (YTB.user && ac && !ac.unlocked) return ac.left === 0 ? '<span class="today used"><i></i>Free interview used · Premium for more</span>' : '<span class="today"><i></i>Your free interview is ready</span>';
@@ -263,10 +263,10 @@
     const passLocked = (p) => paidOnly && (freeUsed || !freeSet.has(p.slug));
     $('quota').innerHTML = !YTB.user ? `<div class="panel quota"><i class="dot"></i><span><b>One free ${TR} interview.</b> Sign in to start.</span></div>`
       : !usage ? '' : usage.unlimited ? `<div class="panel quota"><i class="dot"></i><span><b>Admin:</b> no daily interview limit for you.</span></div>`
-      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (one a day) unlocks with the Premium package (${access && access.price ? '₹' + access.price : YTB.priceText()} for a year, access to the full website). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
+      : freeUsed ? `<div class="panel quota used"><i class="dot"></i><span><b>You've used your free ${TR} interview.</b> Every ${TR} interview (3 a day) unlocks with the Premium package (${access && access.price ? '₹' + access.price : YTB.priceText()} for a year, access to the full website). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
       : paidOnly && !locked ? `<div class="panel quota"><i class="dot"></i><span><b>You get one free ${TR} interview</b>, on either of the first ${freeSet.size} problems. Everything else 🔒 unlocks with the Premium package (${access && access.price ? '₹' + access.price : YTB.priceText()} for a year). <button class="btn primary sm" data-pw-buy>Buy premium package</button></span></div>`
-      : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${TR} interview.</b> A new one unlocks at 5:30 AM IST. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Can't wait? Book a live mock ↗</a></span></div>`
-      : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interview is ready.</b> You get one of each type a day.</span></div>`;
+      : locked ? `<div class="panel quota used"><i class="dot"></i><span><b>You've started today's ${usage.perDay || 3} ${TR} interviews.</b> More unlock at 5:30 AM IST. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Can't wait? Book a live mock ↗</a></span></div>`
+      : `<div class="panel quota"><i class="dot"></i><span><b>Today's ${TR} interviews are ready.</b> You get 3 of each type a day.</span></div>`;
     const list = problems.filter((p) => (p.track || 'lld') === track && (!diff || p.difficulty === diff) && (!q || (p.title + ' ' + p.summary).toLowerCase().includes(q)));
     $('count').textContent = `${list.length} problem${list.length === 1 ? '' : 's'}`;
     const SHOW = 8, cut = !showAll && !diff && !q && list.length > SHOW;
@@ -277,7 +277,7 @@
       const needsPass = passLocked(p) && !canResume;
       const isLocked = locked && !canResume && !needsPass;
       const label = needsPass ? '🔒 Unlock' : isLocked ? 'Tomorrow' : !m ? 'Start' : m.status === 'active' ? 'Resume' : 'Retry';
-      return `<a class="trow ${isLocked ? 'locked' : ''}" ${isLocked ? 'aria-disabled="true" title="One ' + TR + ' interview a day. Unlocks at 5:30 AM IST."' : `href="${href}"`}>
+      return `<a class="trow ${isLocked ? 'locked' : ''}" ${isLocked ? 'aria-disabled="true" title="3 ' + TR + ' interviews a day. More unlock at 5:30 AM IST."' : `href="${href}"`}>
         <span class="stat ${m ? m.status : ''}" title="${m ? (m.status === 'done' ? 'Completed' : 'In progress') : 'Not started'}">${m && m.status === 'done' ? '✓' : ''}</span>
         <span><b>${esc(p.title)}</b><small>${esc(p.summary)}</small></span>
         <span><span class="chip diff ${esc(p.difficulty)}">${esc(p.difficulty)}</span></span>

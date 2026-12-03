@@ -151,6 +151,7 @@
   .sub-h{font:600 15px var(--sans);margin:0 0 -6px}
   .vsoon{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--border-strong);border-radius:var(--r);background:var(--panel2)}
   .vsoon span{flex:1;min-width:200px;line-height:1.5;color:var(--muted)} .vsoon b{display:block;color:var(--text)}
+  @media (max-width:640px){ .vsoon .vs-more{display:none} .vsoon b{font-size:14px} }
   .asks{display:flex;flex-direction:column;gap:8px}
   .asks details{border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel)}
   .asks summary{padding:11px 14px;font-weight:500;font-size:14.5px;cursor:pointer;list-style:none;display:flex;gap:10px;line-height:1.45}
@@ -215,6 +216,11 @@
   .dg-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .dg-pop{padding:12px 14px;border-radius:var(--r-sm);border:1px solid var(--accent);background:var(--accent-soft);font-size:14.5px;line-height:1.5}
   .dg-pop[hidden]{display:none} .dg-pop b{display:block;margin-bottom:3px}
+  /* locked topic: a faded taste of the notes, then what's inside, then the Premium box */
+  .pv{position:relative;display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+  .pv .pv-body{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent);max-height:230px;overflow:hidden;pointer-events:none;user-select:none}
+  .pv .pv-body h3{margin:0 0 8px;font:600 15px var(--sans)} .pv .pv-body ol,.pv .pv-body ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
+  .pv-inside{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--muted)} .pv-inside span{padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--border);color:var(--text)}
   .lvl{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font:600 10.5px var(--mono);color:var(--muted);border:1px solid var(--border)}
 </style>
 </head>
@@ -286,6 +292,11 @@
     }).join('');
     return rows + `<div class="dg-key"><span><i style="border-color:#4f7fd9"></i>Client</span><span><i style="border-color:#2aa7a0"></i>Edge</span><span><i style="border-color:#7a6ad8"></i>Gateway / LB</span><span><i style="border-color:#d98a2b"></i>Cache / memory</span><span><i style="border-color:#c0508a"></i>Queue / stream</span><span><i style="border-color:#3f9a57"></i>Storage</span><span><i style="border-color:var(--border-strong)"></i>Service</span></div>`;
   }
+  // what a locked topic shows: the first lines of its notes, faded, and a list of what Premium adds for it
+  function preview(title, lines, inside) {
+    return `<div class="pv"><div class="pv-body"><h3>${YTB.esc(title)}</h3><ul>${lines.map((x) => `<li>${YTB.esc(x)}</li>`).join('')}</ul></div>`
+      + `<div class="pv-inside"><b style="color:var(--text)">Inside this topic:</b>${inside.filter(Boolean).map((x) => `<span>${YTB.esc(x)}</span>`).join('')}</div></div>`;
+  }
   function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
 
   function drawList() {
@@ -309,8 +320,9 @@
     YTB.markNav(`hld/?t=${sec.key}`);
     const it = sec.items[idx], locked = isLocked(idx), design = !!it.level;
     // locked: only the title and the Premium box, nothing of the topic itself
-    $('tbody').hidden = locked; $('line').hidden = locked; $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = (design ? preview('Requirements', it.reqs, ['Scale calculator', 'API and data model', 'Clickable architecture diagram', `${it.deep.length} deep dives`, `${it.tradeoffs.length} trade-off decisions`, `${it.asks.length} interview questions with answers`, 'SDE2 / SDE3 / Staff expectations'])
+      : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     $('name').textContent = it.name; $('line').textContent = it.line;
     $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
     steps = buildSteps(it, design); step = 0; drawStep();
@@ -320,7 +332,7 @@
     drawList();
     // videos are being recorded: say so (locked topics show only the Premium box)
     $('vid').hidden = locked;
-    $('vid').innerHTML = locked ? '' : `<div class="vsoon"><span><b>🎬 Video coming soon</b>The video for this topic is being recorded. Read the notes below for now.</span><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe for it ↗</a></div>`;
+    $('vid').innerHTML = locked ? '' : `<div class="vsoon"><span><b>🎬 Video coming soon</b><span class="vs-more">The video for this topic is being recorded. Read the notes below for now.</span></span><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe for it ↗</a></div>`;
   }
   /* ---------- steps: each topic is worked through one part at a time ---------- */
   let steps = [], step = 0;
@@ -547,6 +559,7 @@
     if (u.get('s') === 'quiz' && steps.length) { step = steps.findIndex(([n]) => n === 'Quiz'); drawStep(); }
   }
   YTB.inPage(route);
+  window.addEventListener('ytb:synced', () => { if (overviewOn) route(); else { drawList(); drawMark(); } }); // progress arrived from another device
   const known = YTB.accessNow();
   if (known) { acc = known; route(); } else $('pl').classList.add('loading');
   YTB.access().then((a) => {

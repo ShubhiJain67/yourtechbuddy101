@@ -38,6 +38,11 @@
   .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
   /* the lesson video plays right in the topic */
   .vid{display:flex;flex-direction:column;gap:8px}
+  /* locked topic: a faded taste of the notes, then what's inside, then the Premium box */
+  .pv{position:relative;display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+  .pv .pv-body{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent);max-height:230px;overflow:hidden;pointer-events:none;user-select:none}
+  .pv .pv-body h3{margin:0 0 8px;font:600 15px var(--sans)} .pv .pv-body ol,.pv .pv-body ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
+  .pv-inside{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--muted)} .pv-inside span{padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--border);color:var(--text)}
   .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
   .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
   .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -210,6 +215,11 @@
   const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
   const openCh = new Set([sec.key]);
   const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // what a locked topic shows: the first lines of its notes, faded, and a list of what Premium adds for it
+  function preview(title, lines, inside) {
+    return `<div class="pv"><div class="pv-body"><h3>${YTB.esc(title)}</h3><ul>${lines.map((x) => `<li>${YTB.esc(x)}</li>`).join('')}</ul></div>`
+      + `<div class="pv-inside"><b style="color:var(--text)">Inside this topic:</b>${inside.filter(Boolean).map((x) => `<span>${YTB.esc(x)}</span>`).join('')}</div></div>`;
+  }
   function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
 
   // matching course lesson: first by the topic's own name, then by the section (e.g. any "SOLID" lesson)
@@ -255,8 +265,9 @@
     const it = sec.items[idx];
     const locked = isLocked(idx);
     // locked: only the title and the Premium box, nothing of the topic itself
-    $('tbody').hidden = locked; $('line').hidden = locked; $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = (it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
+      : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;
@@ -416,6 +427,7 @@
     return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
   }
   YTB.inPage(route);
+  window.addEventListener('ytb:synced', () => route()); // progress arrived from another device
   // draw straight away from what we remember about this visitor's access; check with the server in the
   // background and redraw only if it changed (first visit on a device shows a loading skeleton instead)
   const known = YTB.accessNow();

@@ -10,9 +10,13 @@
   const authOn = apiOn && !!CFG.googleClientId;
   const ROOT = new URL('../', document.currentScript.src).pathname; // site root, e.g. "/"
 
+  // learner progress that follows the account: topics read, solved problems, quiz ratings, company ticks, learning paths
+  const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz', 'ytb:path-done'];
+  const isSynced = (k) => SYNCED.includes(k) || k.startsWith('ytb:co:');
+  let onSyncedSet = () => {};
   const LS = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (isSynced(k)) onSyncedSet(); },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -153,6 +157,36 @@
     if (items.length) { try { await api('/api/progress/merge', { method: 'POST', body: { items } }); } catch (e) { console.warn(e); } }
   }
 
+  /* ---------------- Progress on every device ----------------
+     Signed in: what's saved in this browser is merged with the account (union; this browser wins on a clash),
+     then every later change is sent up a moment after it happens. */
+  const localState = () => Object.fromEntries(Object.keys(localStorage).filter(isSynced).map((k) => [k, LS.get(k, {})]));
+  let pushTimer = null, syncing = null;
+  function pushState() {
+    if (!session || !apiOn) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => api('/api/me/state', { method: 'PUT', body: { state: localState() } }).catch((e) => console.warn('[YTB] save progress', e)), 1200);
+  }
+  onSyncedSet = () => { if (!syncing) pushState(); };
+  function syncState() {
+    if (!session || !apiOn) return Promise.resolve();
+    return (syncing ||= (async () => {
+      try {
+        const { state } = await api('/api/me/state');
+        const local = localState(); let changedHere = false, changedThere = false;
+        for (const k of new Set([...Object.keys(state || {}), ...Object.keys(local)])) {
+          if (!isSynced(k)) continue;
+          const a = (state || {})[k] || {}, b = local[k] || {}, merged = { ...a, ...b };
+          if (JSON.stringify(merged) !== JSON.stringify(b)) { try { localStorage.setItem(k, JSON.stringify(merged)); } catch {} changedHere = true; }
+          if (JSON.stringify(merged) !== JSON.stringify(a)) changedThere = true;
+        }
+        if (changedThere) await api('/api/me/state', { method: 'PUT', body: { state: localState() } });
+        if (changedHere) window.dispatchEvent(new CustomEvent('ytb:synced')); // pages redraw with progress from other devices
+      } catch (e) { console.warn('[YTB] sync progress', e); }
+      finally { syncing = null; }
+    })());
+  }
+
   /* ---------------- Auth ---------------- */
   function clearSession() {
     session = null;
@@ -181,6 +215,7 @@
       session = r;
       LS.set('ytb:session', r);
       await mergeLocalProgress();
+      await syncState(); // this browser's ticks and reads go to the account
       try { sessionStorage.setItem('ytb:just-signed-in', '1'); } catch {} // counted on the next page load
       location.reload();
     } catch (e) {
@@ -190,7 +225,38 @@
   // Google's button lives in an iframe; it gets a theme that reads well on our background and is redrawn on theme change.
   const gsiButtons = new Set();
   let gsiReady = false;
+  /* In-app browsers (Instagram, Facebook, LinkedIn…) are blocked by Google sign-in ("disallowed_useragent").
+     There, sign-in spots show how to open the page in the phone's real browser instead. */
+  const UA = navigator.userAgent || '';
+  const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|LinkedInApp|Snapchat|Line\/|musical_ly|BytedanceWebview|Twitter/i.test(UA);
+  const ANDROID = /Android/i.test(UA);
+  const appName = /Instagram/i.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA) ? 'Facebook' : /LinkedIn/i.test(UA) ? 'LinkedIn' : 'this app';
+  const chromeIntent = () => `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+  function openOutsideBox() {
+    return `<div class="ytb-out"><b>Open in your browser to sign in</b><p>${appName}'s built-in browser doesn't allow Google sign-in. Your page opens right where you are.</p>
+      ${ANDROID ? `<a class="btn primary" href="${chromeIntent()}">Open in Chrome</a>`
+        : `<ol><li>Tap <b>•••</b> at the top right</li><li>Choose <b>Open in external browser</b> (or "Open in Safari")</li></ol>`}
+      <button class="btn" type="button" data-copy-link>Copy link</button></div>`;
+  }
+  function openOutside() {
+    document.querySelector('.ytb-modal')?.remove();
+    const d = document.createElement('div'); d.className = 'ytb-modal';
+    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true"><button class="x" aria-label="Close">×</button>${openOutsideBox()}</div>`;
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });
+    document.body.appendChild(d);
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-out]')) { openOutside(); return; }
+    const c = e.target.closest('[data-copy-link]'); if (!c) return;
+    const done = () => { c.textContent = 'Link copied ✓'; };
+    (navigator.clipboard ? navigator.clipboard.writeText(location.href).then(done) : Promise.reject()).catch(() => { prompt('Copy this link:', location.href); });
+  });
   async function renderGoogleButton(el, opts = {}) {
+    if (IN_APP) {
+      el.innerHTML = opts.type === 'icon' || el.closest('#auth, header, .sn') ? '<button class="btn sm" type="button" data-open-out>Sign in</button>' : openOutsideBox();
+      track('in-app-browser', { app: appName, page: location.pathname.replace(ROOT, '/') });
+      return;
+    }
     await loadGsi();
     if (!gsiReady) { google.accounts.id.initialize({ client_id: CFG.googleClientId, callback: onCredential }); gsiReady = true; }
     el.classList.add('ytb-gsi-host');
@@ -435,6 +501,7 @@
     practice: '<path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
     me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 17V10a4 4 0 0 1 4-4h6M18 7v7a4 4 0 0 1-4 4H8"/>',
     plan: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
     cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m8.5 15 2.2 2.2 4.8-4.8"/>',
     idea: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
@@ -509,6 +576,7 @@
       <div class="sn-top"><a class="sn-brand" href="${ROOT}" title="YourTechBuddy"><img class="sn-logo" src="${ROOT}assets/logo.png" alt="" width="34" height="34"><span><b>YourTechBuddy</b><small>Learn · build · practise</small></span></a></div>
       <button class="sn-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
       ${item('', 'Home', 'home')}
+      ${item('paths/', 'Learning paths', 'route')}
       ${session ? item('me/', 'My learning', 'me') : ''}
       ${session ? item('prep/', 'My prep plan', 'cal') : ''}
       ${item('companies/', 'Prepare by company', 'building')}
@@ -603,6 +671,7 @@
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
+      { g: 'Pages', t: 'Learning paths: Intern → SDE1, SDE1 → SDE2', u: ROOT + 'paths/', ic: 'route' },
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
@@ -705,7 +774,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, track, nudgeSignIn, signInFor, perks, solved, welcomeNote, welcomeInr, creatorLine, welcomeOffer: () => (offerLive() ? { ...wOffer, price: offerPrice(), left: fmtLeft() } : null), welcome: WELCOME, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, syncState, track, nudgeSignIn, signInFor, perks, solved, welcomeNote, welcomeInr, creatorLine, welcomeOffer: () => (offerLive() ? { ...wOffer, price: offerPrice(), left: fmtLeft() } : null), welcome: WELCOME, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -828,7 +897,8 @@
     const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
-    return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day', 'Your own prep plan: a day-by-day calendar for your interview'];
+    const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
+    return [topics, hld ? `All ${hld} system design topics: diagrams, trade-offs and interview questions` : 'Every system design topic: diagrams, trade-offs and interview questions', '3 LLD and 3 system design mock interviews a day, reviewed by AI', cos, 'Your own prep plan: a day-by-day calendar for your interview', 'Every video and lesson code as new ones come out'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
@@ -1084,7 +1154,7 @@
   function boot() {
     loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate();
     showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink);
-    if (session) { const a = accessNow(); if (a) setOffer(a); access(); }
+    if (session) { const a = accessNow(); if (a) setOffer(a); access(); syncState(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

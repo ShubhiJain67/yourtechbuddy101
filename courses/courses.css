@@ -300,6 +300,10 @@ footer a:hover{color:var(--text)}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
 
+/* inside Instagram / Facebook's browser: how to open the page outside to sign in */
+.ytb-out{display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:left;padding:14px 16px;border:1.5px solid var(--accent);border-radius:var(--r);background:var(--accent-soft);max-width:420px;margin:0 auto}
+.ytb-out b{font-size:15.5px} .ytb-out p{margin:0;font-size:14px;line-height:1.5;color:var(--muted)} .ytb-out ol{margin:0;padding-left:20px;font-size:14.5px;line-height:1.7}
+
 /* Phones: button groups become even, full-width grids with comfortable tap targets */
 @media (max-width:640px){
   .btn{min-height:42px}
@@ -309,6 +313,17 @@ footer a:hover{color:var(--text)}
   .btn-group > .btn:only-child{grid-column:1/-1}
   .btn-stack{display:flex!important;flex-direction:column;align-items:stretch!important;gap:8px}
   .btn-stack > .btn{width:100%}
+  /* long button labels wrap instead of pushing the page sideways */
+  .btn{white-space:normal;text-align:center;max-width:100%;line-height:1.3}
+  /* on a topic, the topic comes first: the chapter heading shrinks to one line */
+  main:has(#pl:not([hidden])) .ph h1{font-size:19px;margin:0;color:var(--muted);font-weight:600}
+  main:has(#pl:not([hidden])) .ph p{display:none}
+  main:has(#pl:not([hidden])) .ph{margin-bottom:10px}
+  /* "video coming soon" becomes a slim strip */
+  .vsoon,.soon{padding:10px 12px!important;gap:10px!important}
+  .vsoon span{min-width:0!important;font-size:13.5px} .vsoon span br,.soon p{display:none}
+  .vsoon .btn,.soon .btn{min-height:32px;padding:5px 10px;font-size:13px}
+  .soon-ic{width:32px!important;height:32px!important}
 }
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
