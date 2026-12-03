@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en" data-public>
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System design notes — YourTechBuddy</title>
+<meta name="description" content="System design (HLD) from the building blocks up: DNS, CDN, load balancers, databases, caching, queues, CAP, then full designs like a URL shortener, chat, news feed, YouTube and Uber.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+  /* chapter list, same look as the video course */
+  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
+  .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
+  .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+  .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
+  .grp:first-of-type .sec{border-top:0}
+  .sec:hover{background:var(--panel2)}
+  .sec .chev{flex:none;width:12px;color:var(--accent);transition:transform .15s}
+  .grp:not(.open) .sec .chev{transform:rotate(-90deg)}
+  .sec .st{flex:1;min-width:0} .sec .cnt{flex:none;font-weight:500;font-size:12px;color:var(--muted)}
+  .grp.has-cur .sec .st{color:var(--accent)}
+  .grp:not(.open) .kids{display:none}
+  .kids{padding-bottom:6px}
+  .topic{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 16px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-size:14px;color:var(--text);cursor:pointer}
+  .topic:hover{background:var(--panel2)}
+  .topic.current{background:var(--panel2);border-left-color:var(--accent);font-weight:600}
+  .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
+  .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
+  .sec.ext .chev{transform:none}
+  .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
+  .markrow .ok{color:var(--ok);font-weight:600}
+  .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
+  /* the lesson video plays right in the topic */
+  .vid{display:flex;flex-direction:column;gap:8px}
+  .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
+  .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
+  .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .selfdone{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:500;cursor:pointer}
+  .selfdone input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
+  .self.solved{border-color:var(--ok)}
+  .vthumb{display:block;width:100%;padding:0;border:1px solid var(--border);cursor:pointer}
+  .vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88;transition:opacity .15s}
+  .vthumb:hover img{opacity:1}
+  .vthumb .play{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:12px;background:#f00}
+  .vthumb .play::after{content:"";position:absolute;left:27px;top:14px;border-style:solid;border-width:10px 0 10px 17px;border-color:transparent transparent transparent #fff}
+  .vcap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+  .vcap a{color:var(--muted)}
+  .vlock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
+  .tbody{display:flex;flex-direction:column;gap:16px}
+  .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+  .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+  .plist .kids{padding:4px 0 8px}
+  .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+  .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+  .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
+  .vh p{margin:6px 0 0;color:var(--muted);font-size:15.5px;max-width:62ch}
+  .vh .sp{flex:1}
+  .vh .nav{display:flex;gap:6px}
+  .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.55;max-width:75ch}
+  .tip{display:flex;gap:12px;padding:12px 16px;border-radius:var(--r-sm);background:var(--panel2);font-size:14.5px;line-height:1.55}
+  .tip b{flex:none;font-weight:600}
+  details.code{border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  details.code summary{padding:10px 14px;font-size:14px;font-weight:500;background:var(--panel2);list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
+  details.code summary::before{content:"▸";color:var(--faint);transition:transform .15s}
+  details.code[open] summary::before{transform:rotate(90deg)}
+  details.code pre{margin:0;padding:14px 16px;font:13px/1.6 var(--mono);overflow:auto;max-height:480px;background:var(--bg)}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .vid{display:flex;flex-direction:column;gap:10px}
+  .vid > b{font-weight:600}
+  .lesson-card{display:flex;align-items:center;gap:14px;max-width:720px;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none}
+  .lesson-card:hover{border-color:var(--accent)}
+  .lesson-card img,.lesson-card .lk-thumb{width:160px;aspect-ratio:16/9;border-radius:8px;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-size:26px}
+  .lesson-card .lc-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+  .lesson-card .lc-t span{color:var(--muted);font-size:13px}
+  .lesson-card .lc-go{color:var(--accent);font-weight:600;white-space:nowrap;padding-right:6px}
+  .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+  .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
+  .kbdhint{font-size:12.5px;color:var(--faint)}
+  /* design patterns: interactive class diagram */
+  .chip{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--mono);margin-bottom:8px}
+  .chip[hidden]{display:none}
+  .pat{display:flex;flex-direction:column;gap:10px}
+  .pat[hidden]{display:none}
+  .dgwrap{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:14px;overflow-x:auto}
+  .dgwrap svg{display:block;width:100%;min-width:560px;height:auto}
+  .info{min-height:46px;padding:10px 14px;background:var(--panel2);border-radius:var(--r-sm);font-size:14.5px;line-height:1.5}
+  .info b{font:600 14px var(--mono);color:var(--accent)}
+  .info .tip{color:var(--muted);background:none;padding:0;display:inline}
+  .when{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.55}
+  .when b{flex:none;font-weight:600}
+  .when span{color:var(--muted)}
+  .pts b{font-family:var(--mono);font-weight:600;font-size:13.5px}
+  .self-out[hidden]{display:none}
+  .self-out span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
+  .java{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+  .java[hidden]{display:none}
+  .java b{font-weight:600}
+  @media (max-width:900px){
+    .pl{grid-template-columns:minmax(0,1fr)}
+    .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
+    .view{padding:16px}
+    .vh .nav{width:100%} .vh .nav .btn{flex:1}
+    .kbdhint{display:none}
+    .lesson-card img,.lesson-card .lk-thumb{width:110px}
+  }
+
+  /* first visit on this device: a loading skeleton until we know what this visitor can open */
+  .pl.loading{position:relative;min-height:520px}
+  .pl.loading > *{visibility:hidden}
+  .pl.loading::before,.pl.loading::after{content:"";position:absolute;top:0;border-radius:var(--r);background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));background-size:200% 100%;animation:skel 1.2s infinite}
+  .pl.loading::before{left:0;width:250px;height:420px}
+  .pl.loading::after{left:272px;right:0;height:520px}
+  @media (max-width:900px){ .pl.loading::before{display:none} .pl.loading::after{left:0} }
+  @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
+  #tbody.preview .code,#tbody.preview .acts,#tbody.preview .tip,#tbody.preview .self,#tbody.preview .markrow{display:none}
+  #tbody.preview .pts{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);max-height:220px;overflow:hidden}
+
+  /* ---------- LLD roadmap: every step opens the next unread topic in it ---------- */
+  .rm{position:relative;padding:20px 18px 22px;margin-bottom:18px}
+  .rm-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 16px} .rm-h h2{margin:0;font:700 18px var(--sans)} .rm-h p{margin:0;font-size:13.5px;color:var(--muted)}
+  .rm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .rm-lines path{fill:none;stroke:var(--border-strong);stroke-width:1.6}
+  .rm-lines path.on{stroke:var(--ok)}
+  .rm-rows{position:relative;display:flex;flex-direction:column;gap:30px}
+  .rm-row{display:flex;justify-content:center;gap:14px;flex-wrap:nowrap}
+  .rm-n{position:relative;flex:0 1 210px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1.5px solid var(--border-strong);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:transform .12s,border-color .12s}
+  .rm-n:hover{transform:translateY(-2px);border-color:var(--accent)}
+  .rm-n b{font:600 14px var(--sans);line-height:1.25}
+  .rm-n small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rm-n .ov-bar{height:4px}
+  .rm-n.done{border-color:var(--ok);background:var(--ok-soft)}
+  .rm-n.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
+  .rm-n.prac{border-style:dashed}
+  @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
+  /* HLD extras */
+  .flow{margin:0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);font:13px/1.7 var(--mono);white-space:pre-wrap;overflow:auto}
+  .flow-h{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:-8px}
+  .dz{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .dz > div{padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel2)}
+  .dz b{display:block;font-size:13px;margin-bottom:6px} .dz ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
+  .dz p{margin:0;font-size:14px;line-height:1.55} .dz code{font:12.5px var(--mono)}
+  .sub-h{font:600 15px var(--sans);margin:0 0 -6px}
+  .vsoon{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--border-strong);border-radius:var(--r);background:var(--panel2)}
+  .vsoon span{flex:1;min-width:200px;line-height:1.5;color:var(--muted)} .vsoon b{display:block;color:var(--text)}
+  .lvl{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font:600 10.5px var(--mono);color:var(--muted);border:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+
+<main class="page">
+  <div class="ph"><div><h1 id="title"></h1><p id="intro"></p></div></div>
+  <div id="ov" hidden></div>
+  <div class="pl" id="pl">
+    <nav class="panel plist" id="plist" aria-label="Topics"></nav>
+    <section class="panel view" aria-live="polite">
+      <div class="vh">
+        <div><span class="chip" id="cat" hidden></span><h2 id="name"></h2><p id="line"></p></div>
+        <span class="sp"></span>
+        <div class="nav"><button class="btn sm" id="prev">← Prev</button><button class="btn sm" id="next">Next →</button></div>
+      </div>
+      <div class="vid" id="vid" hidden></div>
+      <div class="tbody" id="tbody">
+        <div class="dz" id="dz" hidden></div>
+        <div class="flow-h" id="flow-h" hidden>How it fits together</div>
+        <pre class="flow" id="flow" hidden></pre>
+        <h3 class="sub-h" id="pts-h"></h3>
+        <ul class="pts" id="pts"></ul>
+        <h3 class="sub-h" id="deep-h" hidden>Deep dives</h3>
+        <ul class="pts" id="deep" hidden></ul>
+        <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
+        <div class="self"><b id="self-t">Think it through</b><p id="practice"></p>
+          <div class="acts"><a class="btn primary" id="mock" href="../practice/?track=hld" hidden>Try a system design mock interview</a><label class="selfdone"><input type="checkbox" id="self-done"> I've worked it out</label></div></div>
+        <div class="markrow" id="markrow"></div>
+      </div>
+      <div class="lockbox" id="lockbox" hidden></div>
+    </section>
+  </div>
+</main>
+
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script src="../assets/hldtopics.js"></script>
+<script>
+  const T = YTBHLDTopics, $ = (id) => document.getElementById(id), esc = YTB.esc;
+  // learn the building blocks first, then the full designs
+  const CHAPTERS = T.sections;
+  const getCh = (k) => CHAPTERS.find((c) => c.key === k) || null;
+  let sec = CHAPTERS[0], idx = 0;
+  const FREE = 1; // only the first topic of each chapter is free
+  let acc = { unlocked: false, admin: false };
+  const isLocked = (i) => !acc.unlocked && i >= FREE;
+  const READ = 'ytb:hld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
+  const keyOf = () => sec.key + ':' + sec.items[idx].key;
+  const li = (xs) => xs.map((x) => `<li>${esc(x)}</li>`).join('');
+  function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
+
+  function drawList() {
+    const r = read(), c = sec, done = (it) => !!r[c.key + ':' + it.key];
+    let lastLvl = null;
+    $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${c.items.filter(done).length} of ${c.items.length} topics read</span></div><div class="kids">`
+      + c.items.map((it, i) => {
+        const lvl = it.level && it.level !== lastLvl ? (lastLvl = it.level) : null; // designs: Starter / Core / Advanced
+        return `${lvl ? `<div class="cat">${esc(lvl)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
+      }).join('') + '</div>';
+    const pl = $('plist'), cur = pl.querySelector('.topic.current');
+    if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
+  }
+  function show(i) {
+    // past the last topic of a chapter, carry on into the next chapter
+    if (i >= sec.items.length || i < 0) {
+      const ci = CHAPTERS.indexOf(sec);
+      sec = CHAPTERS[(ci + (i < 0 ? -1 : 1) + CHAPTERS.length) % CHAPTERS.length]; i = i < 0 ? sec.items.length - 1 : 0;
+    }
+    idx = i; heading();
+    YTB.markNav(`hld/?t=${sec.key}`);
+    const it = sec.items[idx], locked = isLocked(idx), design = !!it.level;
+    // locked: only the title and the Premium box, nothing of the topic itself
+    $('tbody').hidden = locked; $('line').hidden = locked; $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    $('name').textContent = it.name; $('line').textContent = it.line;
+    $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
+    // a full design: requirements, estimates, API and data first, like in the interview
+    $('dz').hidden = !design;
+    if (design) $('dz').innerHTML = `<div><b>Requirements</b><ul>${li(it.reqs)}</ul></div><div><b>Scale estimates</b><p>${esc(it.scale)}</p></div>`
+      + `<div><b>API</b><ul>${it.api.map((a) => `<li><code>${esc(a)}</code></li>`).join('')}</ul></div><div><b>Data model</b><p>${esc(it.data)}</p></div>`;
+    $('flow').hidden = $('flow-h').hidden = !it.flow; $('flow').textContent = it.flow || '';
+    $('flow-h').textContent = design ? 'High level design' : 'How it fits together';
+    $('pts-h').textContent = design ? 'How it works' : 'Key ideas';
+    $('pts').innerHTML = li(it.points);
+    $('deep').hidden = $('deep-h').hidden = !it.deep; $('deep').innerHTML = it.deep ? li(it.deep) : '';
+    $('tip').textContent = it.tip;
+    $('self-t').textContent = design ? 'Follow-up question' : 'Think it through'; $('practice').textContent = it.practice;
+    $('mock').hidden = !design;
+    $('self-done').checked = YTB.solved.has('hld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
+    drawMark();
+    document.title = `${it.name} — System design — YourTechBuddy`;
+    history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
+    drawList();
+    // videos are being recorded: say so (locked topics show only the Premium box)
+    $('vid').hidden = locked;
+    $('vid').innerHTML = locked ? '' : `<div class="vsoon"><span><b>🎬 Video coming soon</b>The video for this topic is being recorded. Read the notes below for now.</span><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101?sub_confirmation=1" target="_blank" rel="noopener">Subscribe for it ↗</a></div>`;
+  }
+  $('self-done').addEventListener('change', (e) => { YTB.solved.set('hld:' + keyOf(), e.target.checked); e.target.closest('.self').classList.toggle('solved', e.target.checked); });
+  function drawMark() {
+    const done = !!read()[keyOf()];
+    $('markrow').innerHTML = done
+      ? `<span class="ok">✓ You've read this</span><button class="btn" data-mark="next">Next topic →</button><button class="linkbtn" data-mark="undo">Mark as unread</button>`
+      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button>`;
+  }
+  $('markrow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mark]'); if (!b) return;
+    const r = read(), k = keyOf(), a = b.dataset.mark;
+    if (a === 'undo') delete r[k]; else if (a !== 'next') r[k] = Date.now();
+    YTB.LS.set(READ, r);
+    if (a === 'read') YTB.nudgeSignIn();
+    if (a === 'read' || a === 'next') { show(idx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else { drawMark(); drawList(); }
+  });
+  $('plist').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-i]'); if (!b) return;
+    show(+b.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
+  let overviewOn = false;
+  document.addEventListener('keydown', (e) => {
+    if (overviewOn || e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
+  });
+  const BLURB = {
+    basics: 'How the round works, requirements, estimation, latency numbers, APIs and scaling out.',
+    traffic: 'DNS, CDNs, load balancers and API gateways: how a request reaches your servers.',
+    data: 'Picking a database, SQL vs NoSQL, indexes, replication, sharding, caching, blob storage and search.',
+    distributed: 'CAP and PACELC, consistency, unique IDs, idempotency, sagas and consensus.',
+    async: 'Queues, Kafka, polling vs SSE vs WebSockets, batch vs stream.',
+    reliability: 'Availability, retries and circuit breakers, rate limiting, monitoring and security.',
+    designs: '13 full designs from a URL shortener to Uber and payments, each worked step by step.',
+  };
+
+  /* ---------- the roadmap: foundations → building blocks → designs → mock interviews ---------- */
+  const RM_NODES = {
+    basics: { title: 'Foundations', ch: 'basics' },
+    traffic: { title: 'Networking and traffic', ch: 'traffic' },
+    data: { title: 'Storing data', ch: 'data' },
+    distributed: { title: 'Distributed systems', ch: 'distributed' },
+    async: { title: 'Async and real-time', ch: 'async' },
+    reliability: { title: 'Reliability', ch: 'reliability' },
+    starter: { title: 'Starter designs', ch: 'designs', lvl: 'Starter' },
+    core: { title: 'Core designs', ch: 'designs', lvl: 'Core' },
+    advanced: { title: 'Advanced designs', ch: 'designs', lvl: 'Advanced' },
+    mocks: { title: 'Mock interviews', href: '../practice/?track=hld', sub: 'Practise with AI review' },
+  };
+  const RM_ROWS = [['basics'], ['traffic', 'data'], ['distributed', 'async'], ['reliability'], ['starter'], ['core'], ['advanced'], ['mocks']];
+  const RM_EDGES = [['basics', 'traffic'], ['basics', 'data'], ['traffic', 'distributed'], ['data', 'distributed'], ['data', 'async'],
+    ['distributed', 'reliability'], ['async', 'reliability'], ['reliability', 'starter'], ['starter', 'core'], ['core', 'advanced'], ['advanced', 'mocks']];
+  function roadmap() {
+    const r = read();
+    const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.lvl || it.level === n.lvl).map((it) => ({ c, it })) : []; };
+    const learn = RM_ROWS.flat().filter((k) => RM_NODES[k].ch);
+    const nextK = learn.find((k) => items(RM_NODES[k]).some((x) => !r[x.c.key + ':' + x.it.key]));
+    const node = (k) => {
+      const n = RM_NODES[k];
+      if (!n.ch) return `<a class="rm-n prac ${!nextK ? 'next' : ''}" data-rm="${k}" href="${n.href}"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small><div class="ov-bar"><i style="width:0"></i></div></a>`;
+      const xs = items(n), d = xs.filter((x) => r[x.c.key + ':' + x.it.key]).length, nx = xs.find((x) => !r[x.c.key + ':' + x.it.key]);
+      const state = d === xs.length ? 'done' : k === nextK ? 'next' : d ? 'started' : '';
+      // lands on what to do next: the first unread topic of this step
+      const href = nx ? `?t=${nx.c.key}&p=${nx.it.key}` : `?t=${n.ch}`;
+      return `<a class="rm-n ${state}" data-rm="${k}" href="${href}" title="${nx ? `Next: ${esc(nx.it.name)}` : 'All read'}">
+        <b>${esc(n.title)}</b><small>${nx ? (d ? `Next: ${esc(nx.it.name)}` : `${xs.length} topics`) : '✓ All read'}</small>
+        <div class="ov-bar"><i style="width:${xs.length ? Math.round(d / xs.length * 100) : 0}%"></i></div></a>`;
+    };
+    return `<section class="panel rm" id="rm"><div class="rm-h"><h2>System design roadmap</h2><p>Building blocks first, then full designs. Click any step to open the next topic to read in it.</p></div>
+      <svg class="rm-lines" aria-hidden="true"></svg><div class="rm-rows">${RM_ROWS.map((row) => `<div class="rm-row">${row.map(node).join('')}</div>`).join('')}</div></section>`;
+  }
+  function drawRmLines() {
+    const box = $('rm'); if (!box) return;
+    const svg = box.querySelector('.rm-lines'), b = box.getBoundingClientRect(), pos = {};
+    box.querySelectorAll('[data-rm]').forEach((n) => { const r = n.getBoundingClientRect(); pos[n.dataset.rm] = { x: r.left - b.left + r.width / 2, top: r.top - b.top, bot: r.bottom - b.top, done: n.classList.contains('done') }; });
+    svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+    svg.innerHTML = RM_EDGES.filter(([a, z]) => pos[a] && pos[z]).map(([a, z]) => {
+      const p = pos[a], q2 = pos[z], my = (p.bot + q2.top) / 2;
+      return `<path class="${p.done ? 'on' : ''}" d="M${p.x},${p.bot} C${p.x},${my} ${q2.x},${my} ${q2.x},${q2.top}"/>`;
+    }).join('');
+  }
+  new ResizeObserver(() => drawRmLines()).observe(document.getElementById('ov'));
+  function drawOverview() {
+    overviewOn = true;
+    $('pl').hidden = true; $('ov').hidden = false;
+    $('title').textContent = 'System design';
+    $('intro').textContent = 'Learn the building blocks one at a time, then put them together in full designs, then practise in mock interviews. Videos are coming soon; every topic has written notes now.';
+    document.title = 'System design notes — YourTechBuddy';
+    const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it) => ({ c, it, k: c.key + ':' + it.key })));
+    const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
+    const li2 = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
+    const next = flat.slice(li2 + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
+    $('ov').innerHTML = roadmap() + YTB.overview({
+      chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
+      cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li2 >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
+    });
+    requestAnimationFrame(drawRmLines);
+  }
+  function route() {
+    const u = new URLSearchParams(location.search);
+    if (!u.get('t') && !u.get('p')) { $('vid').innerHTML = ''; YTB.markNav('hld/'); drawOverview(); return; }
+    overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
+    sec = getCh(u.get('t')) || CHAPTERS[0];
+    return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
+  }
+  YTB.inPage(route);
+  const known = YTB.accessNow();
+  if (known) { acc = known; route(); } else $('pl').classList.add('loading');
+  YTB.access().then((a) => {
+    const changed = !known || !!known.unlocked !== !!a.unlocked || !!known.admin !== !!a.admin;
+    acc = a || acc; $('pl').classList.remove('loading');
+    if (changed) route();
+  });
+</script>
+</body>
+</html>

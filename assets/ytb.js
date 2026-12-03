@@ -486,8 +486,10 @@
         kids: () => { const t = isOn('lld/') ? qs.get('t') || '' : '';
           return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
             + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
-      { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'practice/?track=hld', course: 'hld',
-        kids: () => sub('hld', 'Mock interviews') },
+      { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
+        kids: () => { const t = isOn('hld/') ? qs.get('t') || '' : '';
+          return [['basics', 'Foundations'], ['traffic', 'Networking and traffic'], ['data', 'Storing data'], ['distributed', 'Distributed systems'], ['async', 'Async and real-time'], ['reliability', 'Reliability'], ['designs', 'Real designs']]
+            .map(([k, l]) => kid(`hld/?t=${k}`, l, t === k)).join('') + sub('hld', 'Mock interviews'); } },
     ];
     // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
     const section = (s) => {
@@ -597,6 +599,7 @@
       { g: 'Pages', t: 'DSA: patterns and algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'LLD mock interviews', u: ROOT + 'practice/?track=lld', ic: 'layers' },
+      { g: 'Pages', t: 'System design notes', u: ROOT + 'hld/', ic: 'server' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
@@ -608,6 +611,8 @@
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
+    await loadScript(ROOT + 'assets/hldtopics.js').catch(() => {});
+    (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: `${ROOT}hld/?t=${s.key}&p=${it.key}`, ic: 'server' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}lld/?t=patterns&p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
