@@ -7,7 +7,7 @@
 <script src="assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YourTechBuddy — Level up your tech skills</title>
-<meta name="description" content="DSA, low level design and system design: clear notes, visuals you can play with and AI mock interviews, with new videos every week. Free learning paths from intern to SDE1 and SDE1 to SDE2.">
+<meta name="description" content="Practise real interview rounds with step-by-step feedback, and follow a week-by-week plan through DSA, low level design and system design. Taught by an engineer who built production systems at Blinkit.">
 <meta property="og:title" content="YourTechBuddy — Level up your tech skills">
 <meta property="og:description" content="DSA, low level design and system design: clear notes, visuals you can play with and AI mock interviews. Start free.">
 <meta property="og:url" content="https://yourtechbuddy101.com/">
@@ -165,8 +165,8 @@
 <main class="page home">
   <section class="banner">
     <div class="banner-t">
-      <h1 id="hero-h">Crack your tech interviews.</h1>
-      <p id="hero-p">DSA, low level design and system design: clear notes, visuals you can play with, and AI mock interviews that review your answers. New videos every week.</p>
+      <h1 id="hero-h">Practise real interview rounds, with feedback on every step.</h1>
+      <p id="hero-p">Mock interviews every day, scored step by step, plus a week-by-week plan through DSA, low level design and system design. Taught by an engineer who built production systems at Blinkit. ₹499 for a year.</p>
     </div>
     <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="paths/"><span class="hide-sm">Pick your path: Intern → SDE1 · SDE1 → SDE2</span><span class="show-sm">Pick your path</span></a></div>
   </section>
@@ -174,7 +174,7 @@
   <section class="panel who" id="who" hidden></section>
 
   <section class="panel mockhero" id="mockhero">
-    <div class="mh-t"><span class="mh-tag">Free · about 45 min</span><h2>Practise a real interview round with an AI interviewer</h2>
+    <div class="mh-t"><span class="mh-tag">Free · about 45 min</span><h2>Try your first mock interview free</h2>
       <p>Pick a problem like Parking Lot or WhatsApp. Answer one step at a time; every step gets a score out of 10, what was good, what to fix and the follow-up a real interviewer would ask.</p>
       <div class="mh-a"><a class="btn primary" href="practice/?track=lld">Try a free LLD mock</a><a class="btn" href="practice/?track=hld">System design mock</a><a class="mh-link" href="practice/sample.html">See a sample report →</a></div></div>
     <a class="mh-demo" href="practice/sample.html" aria-label="See a sample report">
@@ -189,9 +189,9 @@
 
   <div class="sec-h"><h2 id="tracks-h">What you'll learn</h2></div>
   <div class="tracks">
-    <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Patterns and algorithms with visuals, code and free LeetCode practice for each.</small><span class="tp" id="tp-dsa"></span></a>
-    <a class="track" href="lld/"><span class="ai" data-ic="layers"></span><b>Low level design</b><small>OOP, SOLID, all 23 design patterns and concurrency, with runnable code.</small><span class="tp" id="tp-lld"></span></a>
-    <a class="track" href="hld/"><span class="ai" data-ic="server"></span><b>System design</b><small>Building blocks first, then 47 full designs with diagrams, trade-offs and interview questions.</small><span class="tp">141 topics</span></a>
+    <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Every pattern explained, run step by step on a visual, then practised on the LeetCode questions interviews use.</small><span class="tp" id="tp-dsa"></span></a>
+    <a class="track" href="lld/"><span class="ai" data-ic="layers"></span><b>Low level design</b><small>OOP to all 23 design patterns and concurrency, with code you can run and the follow-ups interviewers ask.</small><span class="tp" id="tp-lld"></span></a>
+    <a class="track" href="hld/"><span class="ai" data-ic="server"></span><b>System design</b><small>Each design worked the way the interview runs: requirements, design, trade-offs, then the questions they ask.</small><span class="tp">141 topics</span></a>
   </div>
 
   <div class="sec-h"><h2>When you're ready for interviews</h2></div>
@@ -368,7 +368,7 @@
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Pick a learning path, or start with DSA: each topic has notes, a visual you can play and practice questions.';
+      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Pick a learning path (Intern → SDE1 or SDE1 → SDE2), or try a free mock interview.';
       $('tracks-h').textContent = 'Your tracks';
     }
   });

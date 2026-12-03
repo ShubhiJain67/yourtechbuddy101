@@ -881,7 +881,7 @@
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return [topics, hld ? `All ${hld} system design topics: diagrams, trade-offs and interview questions` : 'Every system design topic: diagrams, trade-offs and interview questions', '3 LLD and 3 system design mock interviews a day, reviewed by AI', cos, 'Your own prep plan: a day-by-day calendar for your interview', 'Every video and lesson code as new ones come out'];
+    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', 'Every step of your learning path unlocked (Intern → SDE1, SDE1 → SDE2)', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws

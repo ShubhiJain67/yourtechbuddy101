@@ -42,6 +42,9 @@
   .pmail{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;margin-bottom:18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
   .pmail span{flex:1 1 260px;font-size:14px;color:var(--muted);line-height:1.45} .pmail b{display:block;color:var(--text);font-size:15px}
   .pmail .pm-msg{flex:1 1 100%;font-size:13px;color:var(--muted)} .pmail .pm-msg:empty{display:none}
+  .pprem{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:18px;border:1px dashed var(--accent);border-radius:var(--r);background:var(--panel);font-size:14px;line-height:1.5;color:var(--muted)}
+  .pprem span{flex:1 1 300px} .pprem b{color:var(--text)}
+  .plk{flex:none;font-size:12px;opacity:.7}
   .wgoal{padding:10px 18px 4px;font-size:13.5px;color:var(--muted)}
   @media (max-width:640px){ .wk .wbar{display:none} .it{padding:9px 14px} }
   @media (max-width:640px){ .phero{padding:14px;gap:14px;align-items:flex-start} .phero p{font-size:14px} .pring{width:64px;height:64px} .pring svg{width:64px;height:64px} .pring b{font-size:14px} .ptabs{margin-bottom:12px} }
@@ -134,6 +137,12 @@
     if (k === 'go') return '../' + w;
     return '';
   };
+  // topics free without Premium: the first topic of each chapter (kept in step with dsa/, lld/ and hld/; FREE = 1 there)
+  const FREE = new Set(["dsa:big-o","dsa:bubble-sort","dsa:linear-search","dsa:hashing","dsa:two-pointers","dsa:sliding-window-fixed","dsa:spiral-traversal","dsa:ll-basics","dsa:stack-queue-basics","dsa:recursion-basics","dsa:tree-basics","dsa:heap-operations","dsa:graph-basics","dsa:greedy-basics","dsa:memoization","dsa:string-basics","dsa:design-ds-approach","dsa:bit-basics","dsa:gcd","dsa:fenwick-tree","dsa:token-bucket",
+    "lld:oop:classes-objects","lld:principles:srp","lld:concurrency:threads","pat:abstract-factory",
+    "hld:basics:approach","hld:traffic:dns","hld:data:databases","hld:distributed:cap-pacelc","hld:async:queues","hld:architecture:monolith-microservices","hld:ai:embeddings-vector","hld:reliability:availability","hld:designs:url-shortener"]);
+  let premium = !!YTB.accessNow()?.unlocked;
+  const needsPremium = ([k, w]) => !premium && ['dsa', 'lld', 'pat', 'hld'].includes(k) && !FREE.has(k + ':' + w);
   const TAG = { dsa: 'DSA', lld: 'LLD', pat: 'Pattern', hld: 'HLD', mock: 'Mock', go: 'Do', do: 'Do' };
   const id = (path, wi, si) => `${path.key}:${wi}:${si}`;
   let cur = PATHS.find((p) => p.key === new URLSearchParams(location.search).get('p')) || PATHS.find((p) => p.key === YTB.LS.get('ytb:path', 'sde1')) || PATHS[0];
@@ -146,13 +155,14 @@
     const curWeek = next ? next.wi : -1;
     $('pbody').innerHTML = `<section class="panel phero"><div class="pring"><svg viewBox="0 0 86 86" width="86" height="86"><circle class="r-bg" cx="43" cy="43" r="36"/><circle class="r-fg" cx="43" cy="43" r="36" stroke-dasharray="${(pct / 100 * 226.2).toFixed(1)} 226.2"/></svg><b>${pct}%</b></div>
         <div class="ptxt"><h2>${esc(P.title)}</h2><p>${esc(P.intro)}</p></div></section>
+      ${premium ? '' : (() => { const n = all.filter((x) => needsPremium(x.s)).length; return `<div class="pprem"><span><b>${all.length - n} of ${all.length} steps are free.</b> Premium unlocks the other ${n} (marked 🔒), plus 3 LLD and 3 system design mock interviews a day with feedback on every step.</span><button class="btn primary" data-pw-buy>Get Premium · ${esc(YTB.priceText())}/year</button></div>`; })()}
       ${next ? `<div class="next"><span><small>Up next · week ${next.wi + 1}</small><b>${esc(next.s[2])}</b></span>${next.s[0] === 'do' ? `<button class="btn primary" data-tick="${next.k}">Mark done</button>` : `<a class="btn primary" href="${href(next.s)}">Start →</a>`}</div>` : `<div class="next"><span><small>Done</small><b>You finished the whole path. Book a mock with a real engineer to check you're ready.</b></span><a class="btn primary" href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 ↗</a></div>`}
       <div class="pmail"><span><b>Not starting today?</b>Download this 8-week plan as a PDF, with every link, and start when you're ready.</span><button class="btn" type="button" id="pdf">⬇ Download plan (PDF)</button><small class="pm-msg"></small></div>
       <div class="weeks">${P.weeks.map((w, wi) => {
         const k = w.s.map((_, si) => id(P, wi, si)), c = k.filter((x) => d[x]).length;
         return `<details class="wk ${c === k.length ? 'done' : wi === curWeek ? 'cur' : ''}" ${wi === curWeek ? 'open' : ''}><summary><span class="wn">${c === k.length ? '✓' : wi + 1}</span><span class="wt"><b>Week ${wi + 1}: ${esc(w.t)}</b><span>${c} of ${k.length} done</span></span><span class="wbar"><i style="width:${Math.round(c / k.length * 100)}%"></i></span><span class="wc">${c}/${k.length}</span></summary>
           <div class="wgoal">${esc(w.g)}</div><div class="items">${w.s.map((s, si) => { const kk = id(P, wi, si), h = href(s);
-            return `<label class="it ${d[kk] ? 'ok' : ''}"><input type="checkbox" data-tick="${kk}" ${d[kk] ? 'checked' : ''}><span class="tag ${s[0] === 'pat' ? 'lld' : s[0] === 'go' ? 'do' : s[0]}">${TAG[s[0]]}</span>${h ? `<a href="${h}">${esc(s[2])}</a>` : `<a>${esc(s[2])}</a>`}</label>`; }).join('')}</div></details>`;
+            return `<label class="it ${d[kk] ? 'ok' : ''}"><input type="checkbox" data-tick="${kk}" ${d[kk] ? 'checked' : ''}><span class="tag ${s[0] === 'pat' ? 'lld' : s[0] === 'go' ? 'do' : s[0]}">${TAG[s[0]]}</span>${h ? `<a href="${h}">${esc(s[2])}</a>` : `<a>${esc(s[2])}</a>`}${needsPremium(s) ? '<span class="plk" title="Premium">🔒</span>' : ''}</label>`; }).join('')}</div></details>`;
       }).join('')}</div>`;
   }
   $('ptabs').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; cur = PATHS.find((p) => p.key === b.dataset.p); YTB.LS.set('ytb:path', cur.key); history.replaceState(null, '', '?p=' + cur.key); draw(); });
@@ -168,6 +178,7 @@
     }
   });
   window.addEventListener('ytb:synced', draw);
+  if (YTB.session) YTB.access().then((a) => { if (!!a.unlocked !== premium) { premium = !!a.unlocked; draw(); } }).catch(() => {});
   // "Download plan (PDF)": built in the browser with jsPDF (loaded only when someone clicks), every step a link
   const abs = (h) => 'https://yourtechbuddy101.com/' + h.replace(/^\.\.\//, '');
   const plain = (t) => String(t).replace(/→/g, 'to').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7E]/g, '');
