@@ -488,7 +488,7 @@
             + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
         kids: () => { const t = isOn('hld/') ? qs.get('t') || '' : '';
-          return [['basics', 'Foundations'], ['traffic', 'Networking and traffic'], ['data', 'Storing data'], ['distributed', 'Distributed systems'], ['async', 'Async and real-time'], ['reliability', 'Reliability'], ['designs', 'Real designs']]
+          return [['basics', 'Foundations'], ['traffic', 'Networking and traffic'], ['data', 'Storing data'], ['distributed', 'Distributed systems'], ['async', 'Async and real-time'], ['architecture', 'Architecture patterns'], ['reliability', 'Reliability and security'], ['designs', 'Real designs']]
             .map(([k, l]) => kid(`hld/?t=${k}`, l, t === k)).join('') + sub('hld', 'Mock interviews'); } },
     ];
     // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
