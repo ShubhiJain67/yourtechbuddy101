@@ -311,11 +311,12 @@
     const t = cur, ch = chOf(t), locked = isLocked(t);
     $('title').textContent = ch.title;
     YTB.markNav(`dsa/?c=${ch.key}`);
-    $('lockbox').hidden = !locked;
-    $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = t.when;
+    // locked: only the title and the Premium box, nothing of the topic itself
+    $('lockbox').hidden = !locked; $('tbody').hidden = locked; $('intent').hidden = locked;
+    $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = locked ? '' : t.intent; $('when').textContent = locked ? '' : t.when;
     document.title = `${t.name} — DSA — YourTechBuddy`;
     $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
-    if (t.viz) viz.load(t); else { viz.stop(); if (t.key === 'sorting-compared') drawCompare(); }
+    if (t.viz && !locked) viz.load(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }
     $('cx').hidden = !t.cx;
     const cxRows = !t.cx ? [] : t.rl ? [['Time per request', t.cx.time], ['Memory per user', t.cx.space], ['Bursts', t.cx.bursts]]
       : t.cx.time ? [['Time', t.cx.time], ['Space', t.cx.space], ['Works on', t.cx.graph]].filter(([, v]) => v)
@@ -323,10 +324,9 @@
     $('cx').innerHTML = cxRows.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     $('legend').innerHTML = (t.rl ? LEGEND_RL : t.graph ? LEGEND_GRAPH : ARR_VIZ.includes(t.viz) ? LEGEND_ARR : LEGEND_SORT).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
     if (locked) {
-      // a preview: the video, visual, complexity and "use it when" stay open; the code and practice need Premium
-      drawVideo(t); $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = '';
-      const extra = ['the code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
-      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `You're seeing a preview. Only the first topic of every chapter is free; Premium opens every topic in full.` });
+      $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = ''; $('yt').innerHTML = '';
+      const extra = ['the notes, video and code', t.links && t.links.length ? `${t.links.length} practice question${t.links.length === 1 ? '' : 's'}` : ''].filter(Boolean);
+      $('lockbox').innerHTML = YTB.paywall({ title: `Get ${extra.length > 1 ? extra.slice(0, -1).join(', ') + ' and ' + extra.at(-1) : extra[0]} for ${t.name}`, text: `This topic is part of Premium. Only the first topic of every chapter is free.` });
       drawList(); return;
     }
     drawMark(); drawVideo(t);
@@ -349,10 +349,9 @@
     const ch = chOf(cur), r = read(), done = (t) => !!r[t.key];
     const S = YTB.solved, sk = (l) => S.key(l.u);
     const qs = (t) => t.links || [], solvedIn = (t) => qs(t).filter((l) => S.has(sk(l))).length;
-    const allQ = ch.items.flatMap(qs), allDone = ch.items.reduce((n, t) => n + solvedIn(t), 0);
+    const open = ch.items.filter((t) => !isLocked(t)), allQ = open.flatMap(qs), allDone = open.reduce((n, t) => n + solvedIn(t), 0); // only questions this reader can open
     // locked topics show their questions but open the topic (and its paywall) instead of LeetCode
-    const sub = (t) => !qs(t).length ? '' : `<ol class="qs">${qs(t).map((l) => {
-      if (isLocked(t)) return `<li><span class="lq">🔒</span><button type="button" data-k="${t.key}" title="${esc(l.t)}: Premium">${esc(l.t)}</button></li>`;
+    const sub = (t) => !qs(t).length || isLocked(t) ? '' : `<ol class="qs">${qs(t).map((l) => {
       const k = sk(l), d = S.has(k);
       return `<li class="${d ? 'done' : ''}"><input type="checkbox" data-solved="${esc(k)}" ${d ? 'checked' : ''} aria-label="Solved: ${esc(l.t)}"><a href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.t)}: solve on LeetCode">${esc(l.t)}</a></li>`;
     }).join('')}</ol>`;

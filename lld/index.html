@@ -235,9 +235,9 @@
     YTB.markNav(`lld/?t=${sec.key}`);
     const it = sec.items[idx];
     const locked = isLocked(idx);
-    // locked topics are a preview: the video, diagram and key points stay open; the code and practice need Premium
-    $('tbody').classList.toggle('preview', locked); $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get the code and practice for ${it.name}`, text: `You're seeing a preview. Only the first topic of every chapter is free; Premium opens every topic in full.` });
+    // locked: only the title and the Premium box, nothing of the topic itself
+    $('tbody').hidden = locked; $('line').hidden = locked; $('lockbox').hidden = !locked;
+    if (locked) $('lockbox').innerHTML = YTB.paywall({ title: `Get ${it.name} in full`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     drawMark();
     $('name').textContent = it.name; $('line').textContent = it.line;
     const p = it.pattern;
