@@ -48,6 +48,9 @@
   .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .selfdone{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:500;cursor:pointer}
   .selfdone input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
+  @media (max-width:900px){ .selfdone{min-height:44px;padding:0 4px} .selfdone input{width:22px;height:22px} }
+  .swipe{display:none;margin:0 0 6px;font-size:13px;color:var(--muted)}
+  @media (max-width:640px){ .swipe{display:block} }
   .self.solved{border-color:var(--ok)}
   .vthumb{display:block;width:100%;padding:0;border:1px solid var(--border);cursor:pointer}
   .vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88;transition:opacity .15s}
@@ -162,7 +165,7 @@
       <div class="vid" id="vid" hidden></div>
       <div class="tbody" id="tbody">
       <div class="pat" id="pat" hidden>
-        <div class="dgwrap"><svg id="dg" viewBox="0 0 620 340" role="img"></svg></div>
+        <p class="swipe">Swipe the diagram sideways to see all of it →</p><div class="dgwrap"><svg id="dg" viewBox="0 0 620 340" role="img"></svg></div>
         <div class="info" id="dg-info"></div>
         <div class="when"><b>Use it when</b><span id="when"></span></div>
       </div>

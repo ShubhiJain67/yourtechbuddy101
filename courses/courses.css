@@ -461,3 +461,18 @@ body.shell > header { view-transition-name: ytb-side; }
   @view-transition { navigation: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* phone polish v2 */
+@media (max-width:900px){
+  body.shell:not(.drawer-open) > header{padding:0 12px;gap:8px}
+  body.shell:not(.drawer-open) > header .sn-top{padding:0;margin:0 auto 0 0}
+  body.shell:not(.drawer-open) > header .sn-search{margin:0}
+  body.shell:not(.drawer-open) > header .sn-foot{margin:0;padding:0;border:0}
+  body.shell:not(.drawer-open) > header .theme-toggle{width:38px;height:38px}
+}
+/* phone polish v2b */
+@media (max-width:900px){
+  .ytb-gate-home{display:inline-block;padding:10px 4px}
+  .crumb a{display:inline-block;padding:10px 0}
+  button.link{padding:10px 6px}
+}

@@ -24,7 +24,7 @@
   .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
   .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
   .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
-  .topic .qn{margin-left:auto;flex:none;font:500 11px var(--mono);color:var(--muted);padding-top:3px}
+  .topic .qn{margin-left:auto;flex:none;font:500 12px var(--mono);color:var(--muted);padding-top:3px}
   .topic .qn.all{color:var(--ok)}
   /* practice questions under each topic: open on LeetCode, tick when solved (same ticks as the practice box) */
   .qs{list-style:none;margin:0 0 6px;padding:0 12px 0 48px;display:flex;flex-direction:column}
@@ -123,6 +123,13 @@
   .lang{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:99px;background:var(--panel)}
   .lang button{border:0;background:none;padding:5px 13px;border-radius:99px;font:500 13px var(--sans);color:var(--text);cursor:pointer}
   .lang button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  @media (max-width:900px){
+    .qs li{padding:0;min-height:40px;font-size:14px}
+    .qs input{width:20px;height:20px}
+    .qs a,.qs button{padding:10px 0}
+    .lang button{padding:9px 16px}
+    .lc li{min-height:44px} .lc li input{width:22px;height:22px} .lc li a{padding:10px 0}
+  }
   .codebox h3{margin:0 0 8px;font:600 15px var(--sans)}
 
   @media (max-width:900px){

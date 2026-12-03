@@ -7,7 +7,7 @@
 <script src="assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YourTechBuddy — Level up your tech skills</title>
-<meta name="description" content="Practise real interview rounds with step-by-step feedback, and follow a week-by-week plan through DSA, low level design and system design. Taught by an engineer who built production systems at Blinkit.">
+<meta name="description" content="Practise real interview rounds with step-by-step feedback, and learn DSA, low level design and system design one topic at a time. Taught by an engineer who built production systems at Blinkit.">
 <meta property="og:title" content="YourTechBuddy — Level up your tech skills">
 <meta property="og:description" content="DSA, low level design and system design: clear notes, visuals you can play with and AI mock interviews. Start free.">
 <meta property="og:url" content="https://yourtechbuddy101.com/">
@@ -65,7 +65,7 @@
   .mockhero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:center;padding:22px 24px;margin:0 0 26px;border:1.5px solid var(--accent)}
   .mh-tag{display:inline-block;font:600 12px var(--mono);color:var(--accent);background:var(--accent-soft);padding:3px 9px;border-radius:99px}
   .mockhero h2{margin:10px 0 6px;font:700 21px/1.3 var(--sans)} .mockhero p{margin:0;color:var(--muted);line-height:1.55;font-size:15px}
-  .mh-a{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px} .mh-link{color:var(--accent);font-weight:600;font-size:14px}
+  .mh-a{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px} .mh-link{color:var(--accent);font-weight:600;font-size:14px;padding:10px 0;display:inline-block}
   .mh-demo{display:flex;flex-direction:column;gap:7px;padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel2);color:var(--text);text-decoration:none}
   .mh-demo:hover{border-color:var(--accent)}
   .mh-demo b{font-size:13.5px;color:var(--muted)} .mh-sig{font:700 20px var(--sans);color:var(--ok)} .mh-sig small{font:600 12.5px var(--mono);color:var(--muted)}
@@ -120,7 +120,7 @@
   .explorer{padding:18px 20px 18px;display:flex;flex-direction:column;box-shadow:none}
   .explorer .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
   .explorer .top h3{font:600 16px var(--sans);margin:0}
-  .explorer .top .more-all{margin-left:auto;font-size:13.5px;font-weight:500;color:var(--accent);text-decoration:none}
+  .explorer .top .more-all{margin-left:auto;font-size:13.5px;font-weight:500;color:var(--accent);text-decoration:none;padding:10px 0 10px 12px}
   .explorer .top .more-all:hover{text-decoration:underline}
   .explorer .top .live{font:600 11px var(--sans);color:var(--ok);background:var(--ok-soft);padding:2px 8px;border-radius:99px}
   .explorer .tabs{width:100%;display:flex}
@@ -166,9 +166,9 @@
   <section class="banner">
     <div class="banner-t">
       <h1 id="hero-h">Practise real interview rounds, with feedback on every step.</h1>
-      <p id="hero-p">Mock interviews every day, scored step by step, plus a week-by-week plan through DSA, low level design and system design. Taught by an engineer who built production systems at Blinkit. ₹299 for a year.</p>
+      <p id="hero-p">Mock interviews every day, scored step by step, plus DSA, low level design and system design taught one topic at a time. Taught by an engineer who built production systems at Blinkit. ₹299 for a year.</p>
     </div>
-    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="paths/"><span class="hide-sm">Pick your path: Intern → SDE1 · SDE1 → SDE2</span><span class="show-sm">Pick your path</span></a></div>
+    <div class="banner-a"><a class="btn on-dark-primary lg" id="cta" href="dsa/">Start with DSA</a><a class="btn on-dark lg" id="cta-path" href="practice/">Try a free mock</a></div>
   </section>
 
   <section class="panel who" id="who" hidden></section>
@@ -208,7 +208,6 @@
       <h3>Free</h3><p class="pp"><b>₹0</b> · no card needed</p>
       <ul>
         <li>The first topic of every DSA and LLD chapter</li>
-        <li>Learning paths: Intern → SDE1 and SDE1 → SDE2</li>
         <li>The first topic of every system design chapter</li>
         <li>The first module of every video course</li>
         <li>Your first LLD and system design mock interview</li>
@@ -368,7 +367,7 @@
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Pick a learning path (Intern → SDE1 or SDE1 → SDE2), or try a free mock interview.';
+      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA, or try a free mock interview.';
       $('tracks-h').textContent = 'Your tracks';
     }
   });

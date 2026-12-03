@@ -58,6 +58,7 @@
   .it input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--ok);cursor:pointer}
   .it .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .it .nm{font-size:15px;font-weight:500;cursor:pointer}
+  @media (max-width:900px){ .it .nm{display:block;padding:6px 0} .it input{width:22px;height:22px} .chips .ext{padding:8px 14px} }
   .it .star{color:#d9a441;margin-left:4px}
   .it .lock{font-size:12px;color:var(--muted);margin-left:6px;font-weight:400}
   .it .hint{font-size:13.5px;color:var(--muted);line-height:1.5}
@@ -124,8 +125,10 @@
 
   .co h2 .cofree{margin-left:6px;vertical-align:3px;font:600 11.5px var(--sans);padding:2px 8px;border-radius:99px;background:var(--ok-soft);color:var(--ok)}
   .co.co-more{border-style:dashed;background:transparent;justify-content:center}
-  .co.co-more h2{color:var(--muted)}
-  .co.co-more .ask{font-size:14px;font-weight:600;color:var(--accent)}
+  .co.co-more h2{color:var(--text)}
+  .co.co-more{gap:10px} .co.co-more .rq{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600;color:var(--muted)} .co.co-more .rq i{font-weight:400;font-style:normal}
+  .co.co-more input,.co.co-more select{font:inherit;font-weight:400;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:11px 12px;min-height:44px;width:100%;box-sizing:border-box}
+  .co.co-more .rq-err{color:var(--err);font-size:13px;margin:0;min-height:0} .co.co-more .btn{align-self:flex-start;min-height:44px}
 </style>
 </head>
 <body>
@@ -158,7 +161,26 @@
         return `<a class="panel co" href="?c=${co.key}"><h2>${esc(co.name)}${unlocked ? '' : ` <span class="cofree">${FREE_CO} free questions</span>`}</h2><p>${esc(co.blurb)}</p>
           <div class="tr">${per.map(([l, c]) => `<span>${l} ${c.done}/${c.all}</span>`).join('')}</div>
           <div class="pbar" title="Must-do done"><i style="width:${tot.s ? Math.round(tot.d / tot.s * 100) : 0}%"></i></div></a>`;
-      }).join('')}<a class="panel co co-more" href="../feedback/"><h2>More coming soon</h2><p>More companies are on the way. Tell us which one you're interviewing for and it moves up the list.</p><span class="ask">Request a company</span></a></div>`;
+      }).join('')}<form class="panel co co-more" id="coreq" novalidate><h2>Request a company</h2><p>Interviewing somewhere that isn't here? Tell us. The most requested companies get added first.</p>
+        <label class="rq"><span>Company</span><input id="rq-co" maxlength="80" placeholder="e.g. Microsoft, Flipkart, Uber" autocomplete="organization"></label>
+        <label class="rq"><span>Role <i>(optional)</i></span><select id="rq-role"><option value="">Choose</option><option>Intern</option><option>SDE1</option><option>SDE2</option><option>SDE3 or above</option></select></label>
+        ${YTB.user ? '' : '<label class="rq"><span>Your email</span><input id="rq-em" type="email" maxlength="200" placeholder="you@example.com" autocomplete="email"></label>'}
+        <p class="rq-err" id="rq-err" role="alert"></p><button class="btn primary" id="rq-go">Send request</button></form></div>`;
+    document.getElementById('coreq').addEventListener('submit', sendReq);
+  }
+  async function sendReq(e) {
+    e.preventDefault();
+    const $ = (id) => document.getElementById(id), name = $('rq-co').value.trim(), role = $('rq-role').value, em = $('rq-em') ? $('rq-em').value.trim() : '', b = $('rq-go');
+    $('rq-err').textContent = '';
+    if (name.length < 2) { $('rq-err').textContent = 'Which company?'; $('rq-co').focus(); return; }
+    if ($('rq-em') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('rq-err').textContent = 'Add your email so we can tell you when it is live.'; $('rq-em').focus(); return; }
+    b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await YTB.api('/api/feedback', { method: 'POST', body: { kind: 'company', message: `Company: ${name}${role ? `\nRole: ${role}` : ''}`, email: em, page: location.pathname,
+        device: `${navigator.userAgent.slice(0, 200)} · ${innerWidth}×${innerHeight}` } });
+      YTB.track && YTB.track('company-request');
+      $('coreq').innerHTML = `<h2>Request sent</h2><p>Thanks. ${esc(name)} is on the list; we'll tell you when its checklist is live.</p>`;
+    } catch (err) { $('rq-err').textContent = err.message; b.disabled = false; b.textContent = 'Send request'; }
   }
 
   /* ---------- one company ---------- */

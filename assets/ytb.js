@@ -9,8 +9,8 @@
   const authOn = apiOn && !!CFG.googleClientId;
   const ROOT = new URL('../', document.currentScript.src).pathname; // site root, e.g. "/"
 
-  // learner progress that follows the account: topics read, solved problems, quiz ratings, company ticks, learning paths
-  const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz', 'ytb:path-done'];
+  // learner progress that follows the account: topics read, solved problems, quiz ratings, company ticks
+  const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz'];
   const isSynced = (k) => SYNCED.includes(k) || k.startsWith('ytb:co:');
   let onSyncedSet = () => {};
   const LS = {
@@ -434,7 +434,7 @@
     .pw .pw-sub{font-weight:600;color:var(--accent)} .pw .pw-price{font:700 30px var(--sans)} .pw .pw-price small{font-size:14px;font-weight:500;color:var(--muted)}
     .pw .pw-cpn{display:flex;flex-direction:column;align-items:center;gap:6px}
     .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}
-    .pw .pw-link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+    .pw .pw-link{background:none;border:0;padding:10px 4px;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
     .pw .fine{font-size:12.5px;color:var(--muted)} .pw .fine a{color:inherit} .pw .pw-try{font-size:13.5px;color:var(--text)} .pw .pw-try a{color:var(--accent);font-weight:600}
     .pw .pw-msg:empty{display:none}`;
   const style = document.createElement('style');
@@ -484,7 +484,6 @@
     practice: '<path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
     me: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 17V10a4 4 0 0 1 4-4h6M18 7v7a4 4 0 0 1-4 4H8"/>',
     plan: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
     cal: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m8.5 15 2.2 2.2 4.8-4.8"/>',
     idea: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
@@ -559,7 +558,6 @@
       <div class="sn-top"><a class="sn-brand" href="${ROOT}" title="YourTechBuddy"><img class="sn-logo" src="${ROOT}assets/logo.png" alt="" width="34" height="34"><span><b>YourTechBuddy</b><small>Learn · build · practise</small></span></a></div>
       <button class="sn-search" data-cmdk title="Search (⌘K)">${icon('search')}<span>Search</span><kbd>⌘K</kbd></button>
       ${item('', 'Home', 'home')}
-      ${item('paths/', 'Learning paths', 'route')}
       ${session ? item('me/', 'My learning', 'me') : ''}
       ${session ? item('prep/', 'My prep plan', 'cal') : ''}
       ${item('companies/', 'Prepare by company', 'building')}
@@ -654,7 +652,6 @@
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
-      { g: 'Pages', t: 'Learning paths: Intern → SDE1, SDE1 → SDE2', u: ROOT + 'paths/', ic: 'route' },
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
@@ -881,7 +878,7 @@
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', 'Every step of your learning path unlocked (Intern → SDE1, SDE1 → SDE2)', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Your own prep plan: a day-by-day calendar for your interview date'];
+    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
@@ -966,8 +963,7 @@
     const d = document.createElement('div');
     d.className = 'ytb-modal';
     d.innerHTML = `<div class="ytb-modal-box welcome" role="dialog" aria-modal="true" aria-labelledby="ytb-w-h"><button class="x" aria-label="Close">×</button>
-      <h2 id="ytb-w-h">You have Premium 🎉</h2><p>Everything on the site is open for the next year. Three good places to start:</p>
-      <a class="wl" href="${ROOT}paths/"><b>Follow your learning path</b><span>Week by week from Intern → SDE1 or SDE1 → SDE2, every step unlocked.</span></a>
+      <h2 id="ytb-w-h">You have Premium 🎉</h2><p>Everything on the site is open for the next year. Good places to start:</p>
       <a class="wl" href="${ROOT}practice/"><b>Take a mock interview</b><span>An AI interviewer scores every step. 3 of each type, every day.</span></a>
       <a class="wl" href="${ROOT}companies/"><b>Open your company checklist</b><span>The must-do questions for the company you're interviewing with.</span></a>
       <a class="wl" href="${ROOT}dsa/"><b>Carry on with DSA</b><span>Every topic and video is unlocked.</span></a></div>`;

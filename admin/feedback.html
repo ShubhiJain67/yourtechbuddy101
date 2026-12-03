@@ -59,7 +59,7 @@
 <script src="../assets/ytb.js"></script>
 <script>
   const esc = YTB.esc, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
-  const KINDS = { bug: '🐞 Bug', idea: '💡 Idea', content: '📚 Course or notes', payment: '💳 Payment', other: 'Other' };
+  const KINDS = { bug: '🐞 Bug', idea: '💡 Idea', content: '📚 Course or notes', payment: '💳 Payment', company: '🏢 Company request', other: 'Other' };
   let items = [], status = 'new', kind = '', q = '';
   const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
   const when = (t) => new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -77,6 +77,14 @@
     a.href = URL.createObjectURL(new Blob([lines.map((l) => l.map(c).join(',')).join('\n')], { type: 'text/csv' }));
     a.download = `yourtechbuddy-feedback-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
   }
+  // company requests, grouped: the companies to add next
+  function coTally() {
+    const t = {};
+    items.filter((f) => f.kind === 'company').forEach((f) => { const n = (String(f.message).match(/^Company:\s*(.+)$/m) || [, f.message])[1].trim(); const k = n.toLowerCase(); (t[k] = t[k] || { n, c: 0, roles: new Set() }).c++; const r = (String(f.message).match(/^Role:\s*(.+)$/m) || [])[1]; if (r) t[k].roles.add(r); });
+    const rs = Object.values(t).sort((a, b) => b.c - a.c);
+    if (!rs.length) return '';
+    return `<div class="card" style="margin-bottom:16px"><b>Most requested companies</b><table style="width:100%;margin-top:8px;border-collapse:collapse">${rs.map((r) => `<tr><td style="padding:4px 0">${esc(r.n)}</td><td style="color:var(--muted)">${esc([...r.roles].join(', '))}</td><td style="text-align:right;font-weight:700">${r.c}</td></tr>`).join('')}</table></div>`;
+  }
   function draw() {
     const open = items.filter((f) => f.status === 'new').length, rated = items.filter((f) => f.rating);
     const avg = rated.length ? (rated.reduce((n, f) => n + f.rating, 0) / rated.length).toFixed(1) : '—';
@@ -88,7 +96,7 @@
       <div class="bar"><div class="seg" role="group" aria-label="Status">${[['new', 'To read'], ['done', 'Done'], ['all', 'All']].map(([k, l]) => `<button type="button" data-st="${k}" aria-pressed="${status === k}">${l}</button>`).join('')}</div>
         <select id="kind" aria-label="Type"><option value="">All types</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input id="q" placeholder="Search messages, names, emails, pages" value="${esc(q)}" aria-label="Search"></div>
-      <div class="list" id="list"></div>`;
+      ${coTally()}<div class="list" id="list"></div>`;
     $('dl').onclick = csv;
     drawList();
   }

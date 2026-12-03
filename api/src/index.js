@@ -1202,7 +1202,7 @@ async function markPaid(env, orderId, paymentId) {
 }
 
 /* ---------- Feedback ---------- */
-const FEEDBACK_KINDS = ['bug', 'idea', 'content', 'payment', 'other'];
+const FEEDBACK_KINDS = ['bug', 'idea', 'content', 'payment', 'company', 'other'];
 async function sendFeedback(req, env, b) {
   const user = await optionalUser(req, env);
   const message = str(b.message, 4000).trim();

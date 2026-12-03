@@ -37,6 +37,7 @@
   .trow .stat.active{border:2px solid var(--warn);border-right-color:transparent}
   .trow b{display:block;font-weight:600;font-size:15px}
   .trow small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:900px){ .trow small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} }
   .trow .score{font:600 14px var(--mono)}
   .score.hi{color:var(--ok)} .score.mid{color:var(--warn)} .score.lo{color:var(--err)} .score.none{color:var(--faint);font-weight:400}
   .trow .act{justify-self:end}
