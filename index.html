@@ -77,7 +77,8 @@
   .plan li{position:relative;padding-left:24px;font-size:14.5px;line-height:1.45}
   .plan li::before{content:'✓';position:absolute;left:2px;top:0;color:var(--ok);font-weight:700}
   .plan .btn{align-self:flex-start}
-  .pl-note{font-size:13px;color:var(--muted)}
+  .pl-note{font-size:13px;color:var(--muted)} .pl-note b{font-family:var(--mono);color:var(--accent)}
+  .pl-new{margin:0;font-size:14px;font-weight:600;color:var(--accent)}
   @media (max-width:900px){ .plans{grid-template-columns:minmax(0,1fr)} .plan .btn{align-self:stretch;text-align:center} }
   .track{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s,box-shadow .12s}
   .track:hover{border-color:var(--accent);box-shadow:var(--shadow-hover)}
@@ -192,10 +193,11 @@
       <a class="btn" href="dsa/">Start free</a>
     </div>
     <div class="plan pro">
-      <h3>Premium</h3><p class="pp"><b id="pl-price">₹299</b> for 1 year · one payment</p>
+      <h3>Premium</h3><p class="pp"><b id="pl-price">₹399</b> for 1 year · one payment</p>
+      <p class="pl-new" id="pl-new" hidden></p>
       <ul id="pl-perks"></ul>
       <button class="btn primary" data-pw-buy>Get Premium</button>
-      <small class="pl-note" id="pl-note">Less than a third of one 1:1 mock interview.</small>
+      <small class="pl-note" id="pl-note">Less than half of one 1:1 mock interview.</small>
     </div>
   </div>
   </section>
@@ -295,8 +297,16 @@
   document.getElementById('pl-price').textContent = YTB.priceText();
   document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join('');
   async function plans() {
-    const a = YTB.accessNow() || (YTB.session ? await YTB.access() : { unlocked: false });
+    const a = YTB.session ? await YTB.access() : { unlocked: false };
     if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
+    const W = YTB.welcome, o = YTB.welcomeOffer();
+    if (!YTB.session && W.pct) { const n = document.getElementById('pl-new'); n.hidden = false; n.textContent = `🎁 New here? Sign up and Premium is ${W.pct}% off for your first ${W.mins} minutes.`; }
+    if (o) {
+      document.getElementById('pl-price').outerHTML = `<s>${YTB.priceText()}</s><b id="pl-price" data-offer-price>₹${o.price}</b>`;
+      document.getElementById('pl-note').innerHTML = `⏳ Your welcome offer (${o.pct}% off) ends in <b data-offer-left>${o.left}</b>`;
+      document.getElementById('pl-note').setAttribute('data-offer-note', '');
+      return;
+    }
     const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
     if (!code || !YTB.apiOn) return;
     try {

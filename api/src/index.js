@@ -1120,7 +1120,7 @@ Rules:
 
 /* ---------- Payments (Razorpay): ₹199 per course for a year ---------- */
 // One pass for the whole site (courses, notes, company checklists, mock interviews). Older per-course buys still count.
-const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 299;
+const coursePrice = (env) => Number(env.PASS_PRICE_INR) || 399;
 const PASS = 'pass'; // purchases.course_slug for a site-wide pass
 async function passExpiry(env, user) {
   if (!user) return 0;
@@ -1187,9 +1187,32 @@ async function listFeedback(env) {
   return json({ feedback: rows });
 }
 
+/* ---------- Welcome offer: WELCOME_PCT% off if you buy within WELCOME_MINUTES of signing up ---------- */
+// Real deadline: it's worked out from users.created_at here, so the timer on the site can't be gamed and never resets.
+const welcomeCfg = (env) => ({ pct: Number(env.WELCOME_PCT) || 25, mins: Number(env.WELCOME_MINUTES) || 15 });
+async function welcomeOffer(env, user) {
+  if (!user || user.isAdmin) return null;
+  const { pct, mins } = welcomeCfg(env);
+  if (pct <= 0) return null;
+  const u = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?').bind(user.id).first();
+  if (!u) return null;
+  const ends = u.created_at + mins * 60;
+  if (ends <= now()) return null;
+  // only for a first purchase
+  try { if (await env.DB.prepare("SELECT 1 FROM purchases WHERE user_id = ? AND status = 'paid' LIMIT 1").bind(user.id).first()) return null; } catch {}
+  return { pct, ends_at: ends, mins };
+}
+
 /* ---------- Coupons ---------- */
 const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
-async function quote(env, slug, couponIn) {
+async function quote(env, slug, couponIn, offer = null) {
+  const q = await couponQuote(env, slug, couponIn);
+  if (!offer) return q;
+  let final = Math.round((q.price * (100 - offer.pct)) / 100 / 100) * 100; // whole rupees
+  if (final >= q.final) return { ...q, offer }; // the coupon is already as good or better
+  return { ...q, discount: q.price - final, final, welcome: true, offer, message: `Welcome offer: ${offer.pct}% off` + (q.coupon ? ` (better than ${q.coupon})` : '') };
+}
+async function couponQuote(env, slug, couponIn) {
   const price = coursePrice(env) * 100;
   const base = { price, discount: 0, final: price, coupon: null };
   const code = normCode(couponIn);
@@ -1298,7 +1321,7 @@ async function payRoutes(req, env, path, m) {
     // price with an optional coupon, shown before paying. Public: it only answers for a code you already have,
     // so a creator's link can show its discount before the visitor signs in.
     const b = await readJSON(req);
-    return json(await quote(env, PASS, b.coupon));
+    return json(await quote(env, PASS, b.coupon, await welcomeOffer(env, await optionalUser(req, env))));
   }
   if (path === '/api/pay/order' && m === 'POST') {
     const user = await requireUser(req, env);
@@ -1306,8 +1329,8 @@ async function payRoutes(req, env, path, m) {
     const course = { slug: PASS, title: 'Premium package' }; // one pass unlocks the whole site
     const has = await passExpiry(env, user);
     if (has && has - now() > 30 * 86400) throw httpError(409, `You already have the Premium package until ${new Date(has * 1000).toDateString()}.`);
-    const q = await quote(env, PASS, b.coupon);
-    if (b.coupon && !q.coupon) throw httpError(400, q.message || 'That coupon code is not valid.');
+    const q = await quote(env, PASS, b.coupon, await welcomeOffer(env, user));
+    if (b.coupon && !q.coupon && !q.welcome) throw httpError(400, q.message || 'That coupon code is not valid.');
     if (q.final === 0) {
       // 100% off: no payment needed, unlock straight away
       const id = 'free_' + crypto.randomUUID();
@@ -1330,8 +1353,8 @@ async function payRoutes(req, env, path, m) {
       if (r.status === 401) throw httpError(502, user.isAdmin ? `Razorpay rejected the API keys (${why || 'authentication failed'}). RAZORPAY_KEY_SECRET must be the test secret that belongs to RAZORPAY_KEY_ID ${env.RAZORPAY_KEY_ID}.` : "Payments aren't working right now. Please try again later.");
       throw httpError(502, user.isAdmin && why ? `Razorpay said: ${why}` : "Couldn't start the payment. Please try again in a minute.");
     }
-    await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?)")
-      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount).run();
+    await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount, offer) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?, ?)")
+      .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, q.welcome ? 'welcome' : null).run();
     return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '', coupon: q.coupon });
   }
   if (path === '/api/pay/verify' && m === 'POST') {
@@ -1361,7 +1384,7 @@ async function payRoutes(req, env, path, m) {
   if (path === '/api/pay/access' && m === 'GET') {
     const user = await requireUser(req, env);
     const pass = user.isAdmin ? null : await passExpiry(env, user);
-    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user) });
+    return json({ unlocked: !!user.isAdmin || !!pass, expires_at: pass || null, admin: !!user.isAdmin, courses: await activeCourses(env, user), price: coursePrice(env), days: accessDays(env), mocks: await mockAccess(env, user), offer: pass ? null : await welcomeOffer(env, user), now: now() });
   }
   return null;
 }
