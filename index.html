@@ -300,20 +300,23 @@
     const a = YTB.session ? await YTB.access() : { unlocked: false };
     if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
     const W = YTB.welcome, o = YTB.welcomeOffer();
-    if (!YTB.session && W.pct) { const n = document.getElementById('pl-new'); n.hidden = false; n.textContent = `🎁 New here? Sign up and Premium is ${W.pct}% off for your first ${W.mins} minutes.`; }
+    const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
+    const setNote = (t) => { const n = document.getElementById('pl-new'); n.textContent = t; n.hidden = !t; };
+    const setPrice = (was, now, note) => { document.getElementById('pl-price').outerHTML = `<s>${was}</s><b id="pl-price">₹${now}</b>`; if (note != null) document.getElementById('pl-note').textContent = note; };
+    // signed out, no creator link: the sign-up price, valid for the first minutes after signing up
+    if (!YTB.session && W.pct && !code) { setPrice(YTB.priceText(), YTB.welcomeInr(), ""); setNote(YTB.welcomeNote(false)); }
     if (o) {
       document.getElementById('pl-price').outerHTML = `<s>${YTB.priceText()}</s><b id="pl-price" data-offer-price>₹${o.price}</b>`;
       document.getElementById('pl-note').innerHTML = `⏳ Your welcome offer (${o.pct}% off) ends in <b data-offer-left>${o.left}</b>`;
       document.getElementById('pl-note').setAttribute('data-offer-note', '');
       return;
     }
-    const code = YTB.coupon() || (new URLSearchParams(location.search).get('coupon') || '').toUpperCase(); // the link's code is saved a moment later
     if (!code || !YTB.apiOn) return;
     try {
       const q = await YTB.api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
       if (!q.coupon) return;
-      document.getElementById('pl-price').outerHTML = `<s>₹${q.price / 100}</s><b id="pl-price">₹${q.final / 100}</b>`;
-      document.getElementById('pl-note').textContent = `With code ${q.coupon}, applied at checkout.`;
+      setPrice(`₹${q.price / 100}`, q.final / 100, q.by ? `🎟 ${YTB.creatorLine(q)}. Applied at checkout.` : `With code ${q.coupon}, applied at checkout.`);
+      setNote('');
     } catch {}
   }
   plans();

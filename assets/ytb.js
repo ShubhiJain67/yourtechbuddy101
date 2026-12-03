@@ -698,7 +698,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, track, nudgeSignIn, signInFor, perks, solved, welcomeOffer: () => (offerLive() ? { ...wOffer, price: offerPrice(), left: fmtLeft() } : null), welcome: WELCOME, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, track, nudgeSignIn, signInFor, perks, solved, welcomeNote, welcomeInr, creatorLine, welcomeOffer: () => (offerLive() ? { ...wOffer, price: offerPrice(), left: fmtLeft() } : null), welcome: WELCOME, buyCourse, buyPass, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), setCoupon: (c) => (c ? LS.set('ytb:coupon', c) : LS.del('ytb:coupon')), bookStrip, offer, aboutBlock, sess, inr, fromPrice, getCourses, getCourse, progress, renderAuth, renderGoogleButton, signOut, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, setTheme, icon, thumb, openCmdk,
   };
@@ -824,34 +824,38 @@
     return [topics, 'Every video course, quiz and lesson code', cos, 'A mock interview of each type, every day'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
-    const c = LS.get('ytb:coupon', '');
+    // the code from a creator's link may not be saved yet when the page first draws
+    const c = LS.get('ytb:coupon', '') || (new URLSearchParams(location.search).get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
     seeLocked();
     if (c || offerLive()) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), i.value || c)), 0);
     return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       <ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="pw-price">${priceText()} <small>for 1 year · one payment</small></div>
+      <div class="pw-price">${basePriceHtml(!!c)}</div>
       <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
         <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
         <span class="fine pw-cmsg"></span></div>
       <button class="btn primary lg" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
-      ${!session && WELCOME.pct ? `<span class="pw-new">🎁 New here? Sign up and Premium is ${WELCOME.pct}% off for your first ${WELCOME.mins} minutes.</span>` : ''}
+      <span class="pw-new" ${welcomeNote(!!c) ? '' : 'hidden'}>${esc(welcomeNote(!!c))}</span>
       <span class="fine">${session ? '' : 'Signing in takes a few seconds with Google. '}Not a subscription: a full year, then it simply ends. Pay with UPI, cards or netbanking through Razorpay. <a href="${ROOT}refund.html">Refund policy</a></span>
       <span class="fine pw-msg"></span></div>`;
   }
   async function applyPwCoupon(box, code) {
     const msg = box.querySelector('.pw-cmsg'), pr = box.querySelector('.pw-price');
-    const plain = `${priceText()} <small>for 1 year · one payment</small>`;
+    const nn = box.querySelector('.pw-new'), note = (t) => { if (nn) { nn.textContent = t; nn.hidden = !t; } };
     code = (code || '').trim().toUpperCase();
-    if (!code && !offerLive()) { LS.del('ytb:coupon'); pr.innerHTML = plain; msg.textContent = ''; return; }
+    const plain = () => { pr.innerHTML = basePriceHtml(false); note(welcomeNote(false)); };
+    if (!code && !offerLive()) { LS.del('ytb:coupon'); plain(); msg.textContent = ''; return; }
     msg.textContent = 'Checking…';
     try {
       const q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } });
       if (code && !q.coupon) LS.del('ytb:coupon');
-      if (!q.coupon && !q.welcome) { msg.textContent = code ? q.message || 'That code is not valid.' : ''; pr.innerHTML = plain; return; }
+      if (!q.coupon && !q.welcome) { msg.textContent = code ? q.message || 'That code is not valid.' : ''; plain(); return; }
       if (q.coupon) LS.set('ytb:coupon', q.coupon);
       pr.innerHTML = `<s style="color:var(--muted);font-size:20px">₹${q.price / 100}</s> ₹${q.final / 100} <small>for 1 year · one payment</small>`;
-      msg.innerHTML = q.welcome ? `⏳ ${esc(q.message)}, ends in <b data-offer-left>${fmtLeft()}</b>` : esc(`✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`);
+      msg.innerHTML = q.welcome ? `⏳ ${esc(q.message)}, ends in <b data-offer-left>${fmtLeft()}</b>`
+        : q.by ? `🎟 ${esc(creatorLine(q))}` : esc(`✓ ${q.message}${q.final === 0 ? ' — free with this code' : ''}`);
       box.classList.toggle('pw-offer', !!q.welcome);
+      note('');
     } catch (err) { msg.textContent = err.message; }
   }
   document.addEventListener('submit', (e) => {
@@ -879,6 +883,22 @@
     wOffer = a && a.offer && !a.unlocked ? { pct: a.offer.pct, ends: a.offer.ends_at * 1000 - (a.skew || 0) } : null;
     if (offerLive()) startOffer();
   }
+  // "New here?" line for visitors who aren't signed in. finalInr: the price they see now (with a coupon), if any.
+  // Empty when a coupon already beats the welcome price, since offers don't combine.
+  // Who sees what:
+  //   signed out, no creator code  → ~~₹399~~ ₹299 "when you sign up", valid for 15 minutes after signing up
+  //   creator code (signed in or out) → ~~₹399~~ creator price "because you came from X's video" (no welcome offer)
+  //   signed in, welcome offer live → ~~₹399~~ ₹299 with the countdown everywhere
+  function welcomeInr() { return Math.round(((CFG.passPrice || 399) * (100 - WELCOME.pct)) / 100); }
+  function welcomeNote(hasCode = false) {
+    if (session || !WELCOME.pct || hasCode) return '';
+    return `🎁 Sign up now and Premium is ₹${welcomeInr()}. The offer is valid for ${WELCOME.mins} minutes after you sign up.`;
+  }
+  function basePriceHtml(hasCode = false) {
+    if (!session && WELCOME.pct && !hasCode) return `<s style="color:var(--muted);font-size:20px">${priceText()}</s> ₹${welcomeInr()} <small>for 1 year · when you sign up</small>`;
+    return `${priceText()} <small>for 1 year · one payment</small>`;
+  }
+  function creatorLine(q) { return `Because you came from ${q.by}'s video: ₹${Math.round(q.discount / 100)} off`; }
   const offerLive = () => !!wOffer && wOffer.ends > Date.now();
   const offerPrice = () => Math.round(((CFG.passPrice || 399) * (100 - (wOffer ? wOffer.pct : WELCOME.pct))) / 100);
   function fmtLeft() { const ms = wOffer ? Math.max(0, wOffer.ends - Date.now()) : 0, m = Math.floor(ms / 60000), sec = Math.floor((ms % 60000) / 1000); return `${m}:${String(sec).padStart(2, '0')}`; }
@@ -960,7 +980,7 @@
     const d = document.createElement('div');
     d.className = 'ytb-modal';
     d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true" aria-labelledby="ytb-m-h"><button class="x" aria-label="Close">×</button>
-      <h2 id="ytb-m-h">Sign in to get Premium</h2><p>Premium is saved to your Google account, so it works on every device. The payment window opens right after you sign in.${WELCOME.pct ? ` New here? Your first ${WELCOME.mins} minutes come with ${WELCOME.pct}% off.` : ''}</p>
+      <h2 id="ytb-m-h">Sign in to get Premium</h2><p>Premium is saved to your Google account, so it works on every device. The payment window opens right after you sign in.${WELCOME.pct && !LS.get('ytb:coupon', '') ? ` New here? Premium is ₹${welcomeInr()} if you buy within ${WELCOME.mins} minutes of signing up.` : ''}</p>
       <div class="g"></div></div>`;
     const close = () => { d.remove(); try { sessionStorage.removeItem('ytb:after-signin'); } catch {} };
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) close(); });
@@ -1003,7 +1023,7 @@
     try { shown[code] = 1; sessionStorage.setItem('ytb:cbar', JSON.stringify(shown)); } catch {}
     const d = document.createElement('div');
     d.className = 'ytb-cbar'; d.setAttribute('role', 'status');
-    d.innerHTML = `<span>🎟 Code <b>${esc(q.coupon)}</b> is saved: Premium for <b>₹${q.final / 100}</b> <s>₹${q.price / 100}</s> for a year. Start free, use it whenever you're ready.</span><button class="x" aria-label="Dismiss">×</button>`;
+    d.innerHTML = `<span>🎟 ${q.by ? `Because you came from <b>${esc(q.by)}</b>'s video, Premium` : `Code <b>${esc(q.coupon)}</b> is saved: Premium`} is <b>₹${q.final / 100}</b> <s>₹${q.price / 100}</s> for a year. Start free, use it whenever you're ready.</span><button class="x" aria-label="Dismiss">×</button>`;
     d.querySelector('.x').onclick = () => d.remove();
     (document.querySelector('main') || document.body).prepend(d);
   }

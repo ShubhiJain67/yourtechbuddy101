@@ -1195,8 +1195,12 @@ async function welcomeOffer(env, user) {
   if (!user || user.isAdmin) return null;
   const { pct, mins } = welcomeCfg(env);
   if (pct <= 0) return null;
-  const u = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?').bind(user.id).first();
+  let u = null;
+  try { u = await env.DB.prepare('SELECT created_at, source FROM users WHERE id = ?').bind(user.id).first(); }
+  catch { u = await env.DB.prepare('SELECT created_at FROM users WHERE id = ?').bind(user.id).first(); } // source column not added yet
   if (!u) return null;
+  // people who arrived through a creator's link get that creator's discount instead of the welcome offer
+  if (String(u.source || '').startsWith('creator:')) return null;
   const ends = u.created_at + mins * 60;
   if (ends <= now()) return null;
   // only for a first purchase
@@ -1229,7 +1233,9 @@ async function couponQuote(env, slug, couponIn) {
   let final = Math.round((price - discount) / 100) * 100; // whole rupees: 20% off ₹199 is ₹159, not ₹159.20
   discount = price - final;
   if (final > 0 && final < 100) { final = 100; discount = price - 100; } // Razorpay's minimum is ₹1
-  return { price, discount, final, coupon: code, message: c.percent_off ? `${code}: ${c.percent_off}% off` : `${code}: ₹${Math.round(discount / 100)} off` };
+  // by: the creator's name (the coupon note up to the first bracket or comma), so the site can say whose link it was
+  const by = String(c.note || '').split(/[(,|·]/)[0].trim().slice(0, 40);
+  return { price, discount, final, coupon: code, by, message: c.percent_off ? `${code}: ${c.percent_off}% off` : `${code}: ₹${Math.round(discount / 100)} off` };
 }
 async function listCoupons(env) {
   let rows;
