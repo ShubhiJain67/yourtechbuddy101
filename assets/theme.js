@@ -25,3 +25,21 @@
     document.head.appendChild(st);
   }
 })();
+
+/* Topic links (?t=… on DSA / LLD / HLD) first paint the chapter overview, then redraw as the topic once the
+   page script (and, for signed-in visitors, the access check) has run, so the page jumped. Keep the content
+   hidden until that first draw: shown when #pl is no longer "loading", or after 2.5 s whatever happens. */
+(function () {
+  if (!/\/(dsa|lld|hld)\/(index\.html)?$/.test(location.pathname) || !/[?&][tp]=/.test(location.search)) return;
+  var root = document.documentElement, st = document.createElement('style');
+  st.textContent = 'html.ytb-boot main.page,html.ytb-boot body>footer{visibility:hidden}';
+  document.head.appendChild(st);
+  root.classList.add('ytb-boot');
+  var done = false, show = function () { if (done) return; done = true; root.classList.remove('ytb-boot'); };
+  setTimeout(show, 2500);
+  document.addEventListener('DOMContentLoaded', function () {
+    var pl = document.getElementById('pl');
+    if (!pl || !pl.classList.contains('loading')) return requestAnimationFrame(show);
+    new MutationObserver(function () { if (!pl.classList.contains('loading')) requestAnimationFrame(show); }).observe(pl, { attributes: true, attributeFilter: ['class'] });
+  });
+})();

@@ -1042,8 +1042,13 @@
       <button class="sb-min" data-sale-min aria-label="${mini ? 'Show the sale' : 'Make smaller'}">${mini ? '+' : '–'}</button>`;
     document.body.appendChild(d);
     document.body.classList.add('has-sbar');
+    // phones reading a topic already have the sticky "Mark as read" button above the tab bar: step aside so three bars don't stack
+    const reading = () => matchMedia('(max-width:600px)').matches && [...document.querySelectorAll('.markrow')].some((m) => m.offsetParent && getComputedStyle(m).position === 'sticky');
+    const fit = () => { const r = reading(); d.style.display = r ? 'none' : ''; document.body.classList.toggle('has-sbar', !r); };
+    fit();
     if (!saleTick) saleTick = setInterval(() => {
       if (!saleLive()) { clearInterval(saleTick); document.querySelector('.ytb-sbar')?.remove(); document.querySelectorAll('[data-sale-line]').forEach((el) => el.remove()); return; }
+      fit();
       const t = saleLeft(); document.querySelectorAll('[data-sale-left]').forEach((el) => (el.textContent = t));
       const ts = saleShort(); document.querySelectorAll('[data-sale-short]').forEach((el) => (el.textContent = ts));
     }, 1000);
