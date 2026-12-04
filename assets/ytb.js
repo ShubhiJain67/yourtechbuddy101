@@ -520,7 +520,8 @@
     body.shell .ytb-sbar{left:calc(50% + 120px)}
     .ytb-sbar s{color:var(--muted)} .ytb-sbar .sb-p{font-size:16px}
     .ytb-sbar .sb-l{color:var(--muted)} .ytb-sbar .sb-l b{font-family:var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
-    .ytb-sbar .sb-min{border:1px solid var(--border);background:var(--panel);color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1}
+    .ytb-sbar .sb-min{border:1px solid var(--border);background:var(--panel);color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1;position:relative}
+    .ytb-sbar .sb-min::after{content:'';position:absolute;inset:-9px}
     .ytb-sbar .sb-s,.ytb-sbar .sb-l2,.ytb-sbar .sb-short{display:none}
     .ytb-sbar .sb-l2 b{font-family:var(--mono);color:var(--accent)}
     body.has-sbar{padding-bottom:84px}

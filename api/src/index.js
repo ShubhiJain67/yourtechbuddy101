@@ -1325,9 +1325,11 @@ async function sendFeedback(req, env, b) {
   const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE created_at > ? AND (' + (user ? 'user_id = ?' : 'ip = ?') + ')').bind(since, user ? user.id : ip).first()).n;
   if (n >= 10) throw httpError(429, "You've sent a lot of feedback today. Thank you! Please try again tomorrow.");
   const rating = Number(b.rating);
+  // the page is shown as a link in admin: keep only http(s) URLs or site paths so a "javascript:" value can't run there
+  const page = /^(https?:\/\/|\/(?!\/))/i.test(str(b.page, 300)) ? str(b.page, 300) : '';
   await env.DB.prepare('INSERT INTO feedback (user_id, name, email, kind, rating, message, page, device, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(user ? user.id : null, user ? str(user.name, 120) : str(b.name, 120), email, FEEDBACK_KINDS.includes(b.kind) ? b.kind : 'other',
-      rating >= 1 && rating <= 5 ? Math.round(rating) : null, message, str(b.page, 300), str(b.device, 300), ip, now()).run();
+      rating >= 1 && rating <= 5 ? Math.round(rating) : null, message, page, str(b.device, 300), ip, now()).run();
   return json({ ok: true });
 }
 async function listFeedback(env) {
@@ -1513,7 +1515,9 @@ async function payRoutes(req, env, path, m) {
     const orderId = str(b.razorpay_order_id, 60), paymentId = str(b.razorpay_payment_id, 60);
     const p = await env.DB.prepare('SELECT * FROM purchases WHERE razorpay_order_id = ? AND user_id = ?').bind(orderId, user.id).first();
     if (!p) throw httpError(404, 'Order not found');
-    const expect = await hmacHex(env.RAZORPAY_KEY_SECRET || '', `${orderId}|${paymentId}`);
+    // without the secret the HMAC key would be empty, and anyone could compute a "valid" signature
+    if (!env.RAZORPAY_KEY_SECRET) throw httpError(503, "Payments aren't set up yet. Please try again later.");
+    const expect = await hmacHex(env.RAZORPAY_KEY_SECRET, `${orderId}|${paymentId}`);
     if (!sameString(expect, b.razorpay_signature)) throw httpError(400, "We couldn't confirm this payment. If money was taken, it will show up within a few minutes; otherwise contact us.");
     const done = await markPaid(env, orderId, paymentId);
     return json({ ok: true, course: done.course_slug, expires_at: done.expires_at });

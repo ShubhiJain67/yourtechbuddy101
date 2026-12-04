@@ -70,7 +70,8 @@
       && (!q || `${f.name} ${f.email} ${f.message} ${f.page} ${f.admin_note}`.toLowerCase().includes(q)));
   }
   function csv() {
-    const c = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    // cells starting with = + - @ would run as formulas in Excel/Sheets (anyone can send feedback), so prefix them with '
+    const c = (v) => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
     const head = ['Date', 'Name', 'Email', 'Signed in', 'Premium', 'Type', 'Rating', 'Message', 'Page', 'Device', 'Status', 'Your note'];
     const lines = [head, ...rows().map((f) => [new Date(f.created_at * 1000).toISOString(), f.name, f.email, f.user_id ? 'yes' : 'no', f.premium_until ? 'yes' : 'no', f.kind, f.rating || '', f.message, f.page, f.device, f.status, f.admin_note])];
     const a = document.createElement('a');
@@ -108,7 +109,7 @@
           ${f.premium_until ? '<span class="prem">Premium</span>' : ''}${f.rating ? `<span class="stars" title="${f.rating} out of 5">${stars(f.rating)}</span>` : ''}
           <span class="when" title="${esc(when(f.created_at))}">${esc(ago(f.created_at))}</span></div>
         <p class="msg">${esc(f.message)}</p>
-        <div class="meta">${f.page ? `<span>From: <a href="${esc(f.page)}" target="_blank" rel="noopener">${esc(f.page.replace(/^https?:\/\/[^/]+/, '') || '/')}</a></span>` : ''}<span title="${esc(f.device)}">${esc(f.device.split(' · ').slice(1).join(' · ') || f.device.slice(0, 60))}</span><span>${esc(when(f.created_at))}</span><span>${f.user_id ? 'Signed in' : 'Not signed in'}</span></div>
+        <div class="meta">${/^(https?:\/\/|\/(?!\/))/i.test(f.page || '') ? `<span>From: <a href="${esc(f.page)}" target="_blank" rel="noopener">${esc(f.page.replace(/^https?:\/\/[^/]+/, '') || '/')}</a></span>` : ''}<span title="${esc(f.device)}">${esc(f.device.split(' · ').slice(1).join(' · ') || f.device.slice(0, 60))}</span><span>${esc(when(f.created_at))}</span><span>${f.user_id ? 'Signed in' : 'Not signed in'}</span></div>
         <div class="acts"><button class="btn sm ${f.status === 'new' ? 'primary' : ''}" data-done="${f.status === 'new' ? 'done' : 'new'}">${f.status === 'new' ? '✓ Mark done' : 'Mark as to read'}</button>
           <a class="btn sm" href="mailto:${esc(f.email)}?subject=${encodeURIComponent('Your YourTechBuddy feedback')}">Reply by email</a>
           <input data-note value="${esc(f.admin_note)}" placeholder="Private note (saved when you click away)" maxlength="1000" aria-label="Private note"></div>

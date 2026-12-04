@@ -1,7 +1,7 @@
 # Usage:  make ship m="what you changed"
 # Commits everything, pushes to GitHub, and GitHub Pages puts it live on yourtechbuddy101.com (~1 min).
 
-.PHONY: ship status dev api-deploy api-schema api-logs
+.PHONY: ship status dev test api-deploy api-schema api-logs
 
 ship:
 ifndef m
@@ -22,6 +22,10 @@ status:
 dev:
 	@echo "Open http://localhost:8000  (Ctrl+C to stop)"
 	@python3 -m http.server 8000
+
+# Run the API tests (plain Node, no installs; never touches the live API)
+test:
+	node --test api/test/*.test.mjs
 
 # ---- Backend (Cloudflare Worker + D1) ----
 # Deploy API changes in api/src/index.js
