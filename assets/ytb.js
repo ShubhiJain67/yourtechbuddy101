@@ -521,9 +521,23 @@
     .ytb-sbar s{color:var(--muted)} .ytb-sbar .sb-p{font-size:16px}
     .ytb-sbar .sb-l{color:var(--muted)} .ytb-sbar .sb-l b{font-family:var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
     .ytb-sbar .sb-min{border:1px solid var(--border);background:var(--panel);color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1}
+    .ytb-sbar .sb-s,.ytb-sbar .sb-l2,.ytb-sbar .sb-short{display:none}
+    .ytb-sbar .sb-l2 b{font-family:var(--mono);color:var(--accent)}
+    body.has-sbar{padding-bottom:84px}
     .ytb-sbar.mini .sb-t,.ytb-sbar.mini .btn{display:none}
     .ytb-sbar.mini{left:auto;right:18px;transform:none;padding:8px 10px 8px 14px}
     @media (max-width:900px){.ytb-sbar,body.shell .ytb-sbar{left:12px;right:12px;transform:none;bottom:72px;max-width:none;width:auto;gap:6px 10px}.ytb-sbar .sb-t{flex:1 1 100%}.ytb-sbar.mini{left:auto}.ytb-sbar.mini .sb-l{flex:none}}
+    @media (max-width:600px){
+      .ytb-sbar,body.shell .ytb-sbar{flex-wrap:nowrap;gap:8px;padding:6px 6px 6px 12px;border-width:1.5px;border-radius:12px;bottom:70px;font-size:13.5px}
+      .ytb-sbar .sb-t,.ytb-sbar .sb-l,.ytb-sbar .sb-full{display:none!important}
+      .ytb-sbar .sb-s,.ytb-sbar .sb-l2,.ytb-sbar .sb-short{display:inline}
+      .ytb-sbar .sb-l2{flex:1;white-space:nowrap;color:var(--muted)}
+      .ytb-sbar .btn{padding:6px 14px}
+      .ytb-sbar .sb-min{width:30px;height:30px}
+      .ytb-sbar.mini{left:auto;right:12px}
+      .ytb-sbar.mini .sb-s{display:none}
+      body.shell.has-sbar{padding-bottom:116px}
+    }
     .pw-sale{display:block;font-size:13.5px;font-weight:600;color:var(--accent)} .pw-sale b{font-family:var(--mono)}
     .ytb-bell{position:relative}
     .ytb-bell .dot{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e5484d;color:#fff;font:700 10.5px/17px var(--sans);text-align:center;border:2px solid var(--panel)}
@@ -694,6 +708,8 @@
       const kids = s.kids();
       const on = /class="[^"]*\bon\b/.test(kids) || courseOn(s.course) || (pr && trackParam === s.key) || (s.on && s.on());
       const secOpen = { [s.key]: !!on };
+      // the DSA overview already shows every chapter as a roadmap, so the sidebar doesn't list all 20 again
+      if (s.key === 'dsa' && isOn('dsa/') && !qs.get('c') && !qs.get('t')) secOpen.dsa = false;
       return `<div class="sn-sec ${secOpen[s.key] !== false ? 'open' : ''} ${on ? 'has-on' : ''}" data-sec="${s.key}">
         <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
           <button class="sn-grp-tog" data-sec-toggle="${s.key}" aria-label="Show ${s.label}" aria-expanded="${secOpen[s.key] !== false}">${icon('chev')}</button></div>
@@ -1008,23 +1024,33 @@
   }
   // a bar on every page while the sale runs (not for people who already have Premium); "–" shrinks it on this page only
   let saleTick = null;
+  function saleShort() { const ms = Math.max(0, Date.parse(saleCfg().ends) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5); return d ? `${d}d ${h}h left` : `${h}h ${Math.floor((ms % 36e5) / 6e4)}m left`; }
+  // screens where people are working (coding, mid-interview, admin): no sale bar over the work
+  const quietPage = () => /\/(playground|dryrun|admin|creator)\/|\/practice\/session\.html/.test(location.pathname) || document.body.dataset.shell === 'off';
   function saleBar() {
-    if (!saleLive() || document.querySelector('.ytb-sbar')) return;
+    if (!saleLive() || document.querySelector('.ytb-sbar') || quietPage()) return;
     const S = saleCfg(), d = document.createElement('div');
-    d.className = 'ytb-sbar'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', S.name);
+    let mini = false; try { mini = sessionStorage.getItem('ytb:sbar-mini') === '1'; } catch {}
+    d.className = 'ytb-sbar' + (mini ? ' mini' : ''); d.setAttribute('role', 'region'); d.setAttribute('aria-label', S.name);
+    // phones get one slim line ("🎉 ₹299 ₹499 · 27d 14h left  Get"); larger screens the full sentence
     d.innerHTML = `<span class="sb-t">🎉 <b>${esc(S.name)}</b>: Premium <s>${priceText()}</s> <b class="sb-p">₹${S.price}</b> for a year</span>
+      <span class="sb-s">🎉 <b>₹${S.price}</b> <s>${priceText()}</s></span>
       <span class="sb-l">ends in <b data-sale-left>${saleLeft()}</b></span>
-      <button class="btn primary sm" data-pw-buy>Get Premium</button>
-      <button class="sb-min" data-sale-min aria-label="Make smaller">–</button>`;
+      <span class="sb-l2"><b data-sale-short>${saleShort()}</b></span>
+      <button class="btn primary sm" data-pw-buy><span class="sb-full">Get Premium</span><span class="sb-short">Get</span></button>
+      <button class="sb-min" data-sale-min aria-label="${mini ? 'Show the sale' : 'Make smaller'}">${mini ? '+' : '–'}</button>`;
     document.body.appendChild(d);
+    document.body.classList.add('has-sbar');
     if (!saleTick) saleTick = setInterval(() => {
       if (!saleLive()) { clearInterval(saleTick); document.querySelector('.ytb-sbar')?.remove(); document.querySelectorAll('[data-sale-line]').forEach((el) => el.remove()); return; }
       const t = saleLeft(); document.querySelectorAll('[data-sale-left]').forEach((el) => (el.textContent = t));
+      const ts = saleShort(); document.querySelectorAll('[data-sale-short]').forEach((el) => (el.textContent = ts));
     }, 1000);
   }
   document.addEventListener('click', (e) => {
     const m = e.target.closest('[data-sale-min]'); if (!m) return;
     const bar = m.closest('.ytb-sbar'); bar.classList.toggle('mini');
+    try { sessionStorage.setItem('ytb:sbar-mini', bar.classList.contains('mini') ? '1' : '0'); } catch {} // stays shrunk for the rest of this visit
     m.textContent = bar.classList.contains('mini') ? '+' : '–'; m.setAttribute('aria-label', bar.classList.contains('mini') ? 'Show the sale' : 'Make smaller');
   });
   async function startSale() {

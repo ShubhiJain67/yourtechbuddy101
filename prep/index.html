@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-public>
 <head>
 <meta charset="utf-8">
 <link rel="icon" type="image/png" href="../assets/favicon.png">
@@ -412,7 +412,7 @@
   function locked() { $('pw').innerHTML = YTB.paywall({ title: 'The prep planner is part of Premium', text: 'Get a day-by-day plan built for your gaps and your interview date, on a calendar, with every task linked.' }); show('locked'); }
   async function start() {
     fillForm(); companies();
-    if (!YTB.user) return; // the sign-in wall covers the page
+    if (!YTB.user) return locked(); // signed out: see what the planner does first; signing in happens at the buy button
     let a = YTB.accessNow();
     if (!a || !a.unlocked) a = await YTB.access(); // the remembered answer can be stale right after buying
     if (!a.unlocked) return locked();

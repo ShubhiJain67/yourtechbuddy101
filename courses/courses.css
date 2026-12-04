@@ -576,3 +576,18 @@ body.shell > header { view-transition-name: ytb-side; }
   footer{font-size:13.5px;line-height:2}
   footer a{display:inline-block;padding:4px 2px}
 }
+
+/* ---------- Desktop sidebar: account, 🔔 and theme at the top (next to Search), not hidden in the bottom corner ---------- */
+@media (min-width:901px){
+  body.shell > header .sn-top{order:-3}
+  body.shell > header .sn-search{order:-2}
+  body.shell > header .sn-foot{order:-1;margin:0 0 8px;padding:0 0 10px;border-top:0;border-bottom:1px solid var(--border)}
+  body.shell .sn-row .ytb-menu{top:44px;bottom:auto}
+}
+
+/* ---------- Phones: the "Mark as read / Next topic" row stays in reach at the bottom of topic pages ---------- */
+@media (max-width:600px){
+  body .markrow:not(:empty){position:sticky;bottom:70px;z-index:6;background:var(--bg);padding:10px 2px;margin:0 -2px;border-top:1px solid var(--border);box-shadow:0 -10px 18px -14px rgba(0,0,0,.35)}
+  body.has-sbar .markrow:not(:empty){bottom:122px}
+  body .markrow .btn{flex:1 1 auto;justify-content:center;text-align:center}
+}

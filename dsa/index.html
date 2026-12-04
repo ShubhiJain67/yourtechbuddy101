@@ -363,7 +363,7 @@
     YTB.markNav(`dsa/?c=${ch.key}`);
     // locked: only the title and the Premium box, nothing of the topic itself
     $('lockbox').hidden = !locked; $('tbody').hidden = locked; $('intent').hidden = false;
-    $('cat').textContent = t.cat; $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
+    $('cat').textContent = t.cat; $('cat').hidden = t.cat === ch.title; /* the page heading already says it */ $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
     document.title = `${t.name} — DSA — YourTechBuddy`;
     $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
     if (t.viz && !locked) showViz(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }

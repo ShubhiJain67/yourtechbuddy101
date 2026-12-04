@@ -172,6 +172,12 @@
   .st3 a{color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;padding:6px 0} .st3 a.sub{color:var(--muted);font-weight:500;font-size:13px;padding-top:0}
   @media (max-width:900px){ .hero2{grid-template-columns:minmax(0,1fr);padding:24px 20px} .h2-demo{transform:none;max-width:420px} .steps3{grid-template-columns:minmax(0,1fr)} }
   @media (max-width:640px){ .h2-a .btn{flex:1 1 100%} .hero2 h1{font-size:31px} .hero2 p{font-size:15px} }
+  .h2-short{display:none}
+  @media (max-width:640px){ .h2-long{display:none} .h2-short{display:inline} }
+  /* signed in: the hero becomes "continue where you left off" */
+  .h2-prog{display:flex;flex-direction:column;gap:6px;max-width:420px;font-size:13.5px;color:var(--muted)}
+  .h2-prog .progress{display:block;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden} .h2-prog .progress i{display:block;height:100%;background:var(--ok)}
+  body.returning .h2-kick,body.returning .h2-facts,body.returning #learn-h,body.returning .steps3{display:none}
 </style>
 </head>
 <body>
@@ -186,7 +192,8 @@
     <div class="h2-t">
       <span class="h2-kick">Hi, I'm Shubhi 👋 your tech buddy for interviews</span>
       <h1 id="hero-h">Don't memorise solutions. <em>Watch them run.</em></h1>
-      <p id="hero-p">I teach DSA, low level design and system design the way a senior explains it at work: every algorithm animated step by step, videos in Hindi and English, then practice rounds that score each step you take. <span id="hero-price">₹499 for a year.</span></p>
+      <p id="hero-p"><span class="h2-long">I teach DSA, low level design and system design the way a senior explains it at work: every algorithm animated step by step, videos in Hindi and English, then practice rounds that score each step you take.</span><span class="h2-short">Every algorithm animated step by step, in Hindi and English, plus mock interviews that score each step.</span></p>
+      <div class="h2-prog" id="h2-prog" hidden></div>
       <div class="h2-a"><a class="btn primary lg" id="cta" href="dsa/">Start with DSA, free</a><a class="btn lg" id="cta-path" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">Watch on YouTube ↗</a></div>
       <div class="h2-facts"><span><b>180+</b> step-by-step animations</span><span><b>हिंदी + English</b> videos</span><span>New videos <b>every Mon, Wed, Fri</b></span><span><b>Built at Blinkit</b>, taught by me</span></div>
     </div>
@@ -199,7 +206,7 @@
 
   <section class="panel who" id="who" hidden></section>
 
-  <div class="sec-h"><h2>How you learn here</h2></div>
+  <div class="sec-h" id="learn-h"><h2>How you learn here</h2></div>
   <div class="steps3">
     <div class="st3"><span class="n">01</span><b>Watch me explain it</b><p>One idea per video, in Hindi or English, with the intuition first and the code after. New videos go live every Monday, Wednesday and Friday. Every topic also has written notes, so you can revise without rewatching.</p><a href="dsa/">Start with DSA →</a></div>
     <div class="st3"><span class="n">02</span><b>See it run</b><p>Every algorithm moves on screen: the queue fills, pointers slide, the DP table fills cell by cell. With Premium, paste your own code in Python, Java, C++, C, Go, Rust or JavaScript and watch it run line by line.</p><a href="dryrun/">Try the dry run visualiser →</a></div>
@@ -366,8 +373,6 @@
   /* ================= Free vs Premium: hidden once you have Premium ================= */
   document.getElementById('pl-price').textContent = YTB.priceText();
   document.getElementById('pl-perks').innerHTML = YTB.perks().map((x) => `<li>${esc(x)}</li>`).join('');
-  // hero price: the sale price while it runs
-  { const hp = document.getElementById('hero-price'); if (hp) hp.textContent = YTB.saleLive() ? `${YTB.saleCfg().name}: ${YTB.nowPrice()} for a year (normally ${YTB.priceText()}).` : `${YTB.priceText()} for a year.`; }
   async function plans() {
     const a = YTB.session ? await YTB.access() : { unlocked: false };
     if (a.unlocked) { document.getElementById('plans').hidden = true; document.querySelector('.about-pass')?.remove(); return; }
@@ -419,8 +424,13 @@
     }).catch(() => {});
     if (YTB.user) {
       const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+      document.body.classList.add('returning');
       $('hero-h').textContent = firstName ? `${greet}, ${firstName}!` : `${greet}!`;
-      $('hero-p').textContent = c?.started ? `You're on ${c.track === 'dsa' ? 'DSA' : 'low level design'}. Pick up where you left off.` : 'New here? Start with DSA, or try a free mock interview.';
+      const tr = c && st[c.track], trName = c && c.track === 'lld' ? 'Low level design' : 'DSA';
+      if (c && !c.started) $('cta').textContent = `Start: ${c.name}`;
+      $('hero-p').textContent = c?.started ? `Pick up where you left off: ${c.name}.` : 'Your first topic is ready. One idea, a short video and a visual you can play.';
+      if (tr && tr.total) { $('h2-prog').hidden = false; $('h2-prog').innerHTML = `<span>${trName}: ${tr.done} of ${tr.total} topics read</span><span class="progress"><i style="width:${Math.round((tr.done / tr.total) * 100)}%"></i></span>`; }
+      const alt = $('cta-path'); alt.href = YTB.root + 'practice/'; alt.removeAttribute('target'); alt.textContent = 'Practise a mock interview';
       $('tracks-h').textContent = 'Your tracks';
     }
   });
