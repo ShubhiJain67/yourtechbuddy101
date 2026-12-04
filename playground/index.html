@@ -118,7 +118,7 @@
     <span class="sp"></span>
     <button class="btn" id="reset" title="Reset to starter code">Reset</button>
     <button class="btn" id="share" title="Copy a link to this code">Share</button>
-    <button class="btn" id="dryrun" title="Step through this Python code line by line" hidden>Dry run</button>
+    <button class="btn" id="dryrun" title="Step through this code line by line" hidden>Dry run</button>
     <button class="btn primary" id="run" title="Run (Ctrl/Cmd + Enter)">▶ Run <kbd class="hide-sm">⌘↵</kbd></button>
   </div>
 <main class="pg">
@@ -480,7 +480,7 @@ function updateLangUI() {
     l.runner === 'py' ? (pyVersion ? `Python ${pyVersion} · in browser` : 'Python · in browser') :
     (l.compiler ? l.compiler.display : 'Compiled on Wandbox');
   if (l.runner === 'py') warmPython();
-  $('dryrun').hidden = l.runner !== 'py';
+  $('dryrun').hidden = !DR_LANG[currentLang];
   // look the compiler up once, then redraw; redrawing must not trigger another lookup (that looped forever and froze the page)
   if (l.runner === 'wandbox' && !l.compiler) pickCompiler(l).then(updateLangUI).catch(() => {});
 }
@@ -499,6 +499,7 @@ $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); }
 // Python only: step through the code line by line in the dry run visualiser
 // Premium only: free users get the Premium box instead
 const dryrunLocked = (a) => !(a && (a.unlocked || a.admin));
+const DR_LANG = { python: 'py', javascript: 'js', java: 'java', cpp: 'cpp', c: 'c', go: 'go', rust: 'rust' };
 addEventListener('load', () => { // the site script (YTB) loads after this one
   if (!window.YTB) return;
   if (dryrunLocked(YTB.accessNow())) $('dryrun').textContent = 'Dry run 🔒';
@@ -513,7 +514,7 @@ $('dryrun').addEventListener('click', async () => {
     document.body.appendChild(d); return;
   }
   if (!window.YTBDryRun) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = '../assets/dryrun.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
-  YTBDryRun.open(editor.get(), { stdin: $('stdin').value, title: 'Dry run · main.py' });
+  YTBDryRun.open(editor.get(), { stdin: $('stdin').value, lang: DR_LANG[currentLang], title: 'Dry run · ' + LANGS[currentLang].file });
 });
 $('reset').addEventListener('click', () => {
   if (!confirmReset()) return;

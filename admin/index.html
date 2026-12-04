@@ -86,6 +86,7 @@
     .add .btn{justify-content:center}
     .side{padding:12px}
   }
+  .nf-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:120;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:calc(100vw - 32px);padding:12px 14px 12px 18px;background:var(--panel);border:2px solid var(--accent);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.25);font-size:14.5px}
 </style>
 </head>
 <body>
@@ -346,14 +347,30 @@
     }
   }
 
+  // after a save makes new videos live: "Notify everyone? / Skip". Notify opens the Notify page filled in, to check and send.
+  function offerNotify(course, fresh) {
+    document.querySelector('.nf-bar')?.remove();
+    const l = fresh[0], more = fresh.length - 1;
+    const q = new URLSearchParams({ title: `New video: ${l.title}`, body: `${course.title}${more ? ` · plus ${more} more new video${more === 1 ? '' : 's'}` : ''}`, url: `/courses/watch.html?c=${course.slug}&v=${l.youtube}`, yt: l.youtube });
+    const d = document.createElement('div');
+    d.className = 'nf-bar'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span>🔔 ${fresh.length === 1 ? `“${YTB.esc(l.title)}” is` : `${fresh.length} new videos are`} live. Notify everyone?</span><a class="btn primary" href="notify.html?${q}">Notify</a><button class="btn" data-skip>Skip</button>`;
+    d.querySelector('[data-skip]').onclick = () => d.remove();
+    document.body.appendChild(d);
+  }
   async function save() {
     if (busy) return;
     if (!cur.title.trim()) return YTB.toast('Add a course title first');
     if (!cur.slug.trim()) cur.slug = slugify(cur.title);
     busy = true; render();
+    // videos that are live on the site after this save but weren't before: offer to notify everyone about them
+    const liveIds = (c) => !c || !c.published ? new Set() : new Set((c.sections || []).flatMap((x) => x.lessons).filter((l) => l.status === 'published' && l.youtube).map((l) => l.youtube));
+    const before = liveIds(courses.find((c) => c.slug === (cur._orig || cur.slug)) && toEditable(courses.find((c) => c.slug === (cur._orig || cur.slug))));
     try {
       const { _orig, ...body } = cur;
       const { course } = await YTB.api('/api/admin/courses/' + encodeURIComponent(_orig || cur.slug), { method: 'PUT', body });
+      const fresh = course.published ? (course.sections || []).flatMap((x) => x.lessons).filter((l) => l.status === 'published' && l.youtube && !before.has(l.youtube)) : [];
+      if (fresh.length) setTimeout(() => offerNotify(course, fresh), 0);
       await loadList();
       cur = toEditable(course);
       setDirty(false);

@@ -295,7 +295,8 @@
   /* Signed-out readers can learn freely; the first time they tick something off, offer to keep it on their account.
      Shown once per browser. */
   function nudgeSignIn() {
-    if (!authOn || session || LS.get('ytb:nudged', false) || document.querySelector('.ytb-nudge')) return;
+    if (session || LS.get('ytb:nudged', false)) { askPush(); return; }
+    if (!authOn || document.querySelector('.ytb-nudge')) return;
     LS.set('ytb:nudged', true);
     const d = document.createElement('div');
     d.className = 'ytb-nudge'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Keep your progress');
@@ -304,6 +305,125 @@
     d.querySelector('.x').onclick = () => d.remove();
     renderGoogleButton(d.querySelector('.g'), { size: 'medium' }).catch(() => d.querySelector('.g').remove());
     track('sign-in-nudge', { page: location.pathname.replace(ROOT, '/') });
+  }
+
+  /* ---------------- Notifications: 🔔 bell listing new videos + browser pop-ups (per device, on/off) ----------------
+     The bell works for everyone (it only reads /api/notifications). Pop-ups need permission once per browser;
+     they come through /sw.js, and the 🔔 panel is where people turn them on or off. */
+  const NSEEN = 'ytb:notif-seen';
+  let notifs = null;
+  async function loadNotifs() {
+    if (!apiOn) return [];
+    if (notifs) return notifs;
+    try { const c = JSON.parse(sessionStorage.getItem('ytb:notifs') || 'null'); if (c && Date.now() - c.at < 5 * 60e3) return (notifs = c.v); } catch {}
+    try { notifs = (await api('/api/notifications')).items || []; } catch { notifs = []; }
+    try { sessionStorage.setItem('ytb:notifs', JSON.stringify({ at: Date.now(), v: notifs })); } catch {}
+    return notifs;
+  }
+  // first visit on this browser: what's already there isn't "new"
+  function seenId(items) { let s = LS.get(NSEEN, null); if (s === null) { s = items.length ? items[0].id : 0; LS.set(NSEEN, s); } return s; }
+  function paintBell() {
+    const b = document.querySelector('.ytb-bell'); if (!b || !notifs) return;
+    const n = notifs.filter((i) => i.id > seenId(notifs)).length, dot = b.querySelector('.dot');
+    dot.hidden = !n; dot.textContent = n > 9 ? '9+' : n;
+    b.setAttribute('aria-label', n ? `Notifications: ${n} new video${n === 1 ? '' : 's'}` : 'Notifications');
+  }
+  function mountBell() {
+    if (!apiOn || document.querySelector('.ytb-bell')) return;
+    const b = document.createElement('button');
+    b.className = 'theme-toggle ytb-bell'; b.title = 'New videos'; b.setAttribute('aria-label', 'Notifications'); b.setAttribute('aria-haspopup', 'dialog');
+    b.innerHTML = `${icon('bell')}<span class="dot" hidden></span>`;
+    const t = document.querySelector('.theme-toggle:not(.ytb-bell)');
+    if (t) t.parentNode.insertBefore(b, t); else document.querySelector('header')?.appendChild(b);
+    b.addEventListener('click', (e) => { e.stopPropagation(); document.querySelector('.ytb-npanel') ? closeBell() : openBell(b); });
+    loadNotifs().then(paintBell);
+  }
+  const agoText = (t) => { const m = Math.max(1, Math.floor((Date.now() / 1000 - t) / 60)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.floor(m / 1440)} days ago`; };
+  async function openBell(btn) {
+    const items = await loadNotifs(), seen = seenId(items);
+    const d = document.createElement('div');
+    d.className = 'ytb-npanel'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'New videos');
+    const link = (u) => (/^\//.test(u) ? ROOT + u.slice(1) : u);
+    d.innerHTML = `<div class="np-h"><b>New videos</b><button class="x" aria-label="Close">×</button></div>
+      <div class="np-list">${items.length ? items.slice(0, 12).map((i) => `<a class="np-it ${i.id > seen ? 'new' : ''}" href="${esc(link(i.url))}">
+        ${i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy">` : `<span class="np-ic">${icon('play')}</span>`}
+        <span><b>${esc(i.title)}</b>${i.body ? `<span>${esc(i.body)}</span>` : ''}<small>${agoText(i.at)}</small></span></a>`).join('')
+        : '<p class="np-empty">No new videos yet. When one goes live it shows up here.</p>'}</div>
+      <div class="np-push"><div><b>Pop-up when a new video is out</b><span class="np-st">Checking…</span></div><button class="np-sw" role="switch" aria-checked="false" disabled aria-label="Pop-up notifications on this device"><i></i></button></div>`;
+    document.body.appendChild(d);
+    const r = btn.getBoundingClientRect();
+    if (innerWidth > 640) { d.style.top = Math.min(r.bottom + 8, innerHeight - 420) + 'px'; d.style.left = Math.max(12, Math.min(r.left, innerWidth - 372)) + 'px'; if (r.top > innerHeight / 2) { d.style.top = 'auto'; d.style.bottom = (innerHeight - r.top + 8) + 'px'; } }
+    if (items.length) { LS.set(NSEEN, items[0].id); paintBell(); }
+    d.querySelector('.x').onclick = closeBell;
+    d.addEventListener('click', (e) => e.stopPropagation());
+    paintPush(d);
+    d.querySelector('.np-sw').onclick = async (e) => {
+      const sw = e.currentTarget; sw.disabled = true;
+      try { (await pushState()) === 'on' ? await pushOff() : await pushOn(); } catch (err) { d.querySelector('.np-st').textContent = err.message || 'That did not work. Try again.'; }
+      paintPush(d);
+    };
+    setTimeout(() => document.addEventListener('click', closeBell, { once: true }), 0);
+    document.addEventListener('keydown', escBell);
+  }
+  function escBell(e) { if (e.key === 'Escape') closeBell(); }
+  function closeBell() { document.querySelector('.ytb-npanel')?.remove(); document.removeEventListener('keydown', escBell); }
+
+  // browser pop-ups
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const iosBrowser = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+  async function pushState() {
+    if (iosBrowser() && !pushSupported()) return 'ios';
+    if (!pushSupported()) return 'unsupported';
+    if (Notification.permission === 'denied') return 'blocked';
+    const reg = await navigator.serviceWorker.getRegistration(ROOT || './');
+    const sub = reg && (await reg.pushManager.getSubscription());
+    return sub ? 'on' : 'off';
+  }
+  async function paintPush(panel) {
+    const st = panel.querySelector('.np-st'), sw = panel.querySelector('.np-sw');
+    const s = await pushState();
+    const text = {
+      on: 'On for this device. Turn it off any time here.',
+      off: 'Off. Turn it on to get a pop-up on this device, even when the site is closed.',
+      blocked: 'Blocked in your browser settings. Allow notifications for this site there, then come back.',
+      ios: 'On iPhone: tap Share → Add to Home Screen, open the site from there, then turn this on.',
+      unsupported: "This browser can't show pop-ups. The 🔔 still lists every new video.",
+    }[s];
+    st.textContent = text; sw.setAttribute('aria-checked', String(s === 'on')); sw.classList.toggle('on', s === 'on');
+    sw.disabled = !(s === 'on' || s === 'off');
+  }
+  const u8 = (b64) => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+  async function pushOn() {
+    const { key } = await api('/api/push/key');
+    if (!key) throw new Error('Pop-ups are not set up on the site yet.');
+    const reg = await navigator.serviceWorker.register(`${ROOT}sw.js?api=${encodeURIComponent(API)}`);
+    await navigator.serviceWorker.ready;
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) });
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+    LS.set('ytb:push-asked', true);
+    track('push-on', { page: location.pathname.replace(ROOT, '/') });
+  }
+  async function pushOff() {
+    const reg = await navigator.serviceWorker.getRegistration(ROOT || './');
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+    track('push-off', { page: location.pathname.replace(ROOT, '/') });
+  }
+  // asked once per browser, at a good moment (after finishing a topic), never on page load
+  async function askPush() {
+    if (!apiOn || LS.get('ytb:push-asked', false) || document.querySelector('.ytb-nudge') || (await pushState()) !== 'off' || Notification.permission !== 'default') return;
+    LS.set('ytb:push-asked', true);
+    const d = document.createElement('div');
+    d.className = 'ytb-nudge'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'New video pop-ups');
+    d.innerHTML = `<button class="x" aria-label="Close">×</button><b>Want a pop-up when the next video is out?</b><p>One small notification per new video. Turn it off any time from the 🔔.</p>
+      <div class="np-btns"><button class="btn primary sm" data-on>Turn on</button><button class="btn sm" data-no>Not now</button></div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector('.x').onclick = close; d.querySelector('[data-no]').onclick = close;
+    d.querySelector('[data-on]').onclick = async (e) => { e.target.disabled = true; try { await pushOn(); } catch {} close(); };
+    track('push-ask', { page: location.pathname.replace(ROOT, '/') });
   }
 
   /* "Book a 1:1" strip used on several pages: YTB.bookStrip({ title, text, cta }) */
@@ -405,6 +525,25 @@
     .ytb-sbar.mini{left:auto;right:18px;transform:none;padding:8px 10px 8px 14px}
     @media (max-width:900px){.ytb-sbar,body.shell .ytb-sbar{left:12px;right:12px;transform:none;bottom:72px;max-width:none;width:auto;gap:6px 10px}.ytb-sbar .sb-t{flex:1 1 100%}.ytb-sbar.mini{left:auto}.ytb-sbar.mini .sb-l{flex:none}}
     .pw-sale{display:block;font-size:13.5px;font-weight:600;color:var(--accent)} .pw-sale b{font-family:var(--mono)}
+    .ytb-bell{position:relative}
+    .ytb-bell .dot{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e5484d;color:#fff;font:700 10.5px/17px var(--sans);text-align:center;border:2px solid var(--panel)}
+    .ytb-npanel{position:fixed;z-index:130;width:360px;max-height:min(520px,calc(100vh - 24px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 18px 44px rgba(0,0,0,.28);overflow:hidden}
+    .ytb-npanel .np-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);font-size:15px}
+    .ytb-npanel .x{border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
+    .ytb-npanel .np-list{overflow:auto;flex:1}
+    .np-it{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none;font-size:13.5px;line-height:1.4}
+    .np-it:hover{background:var(--panel2)} .np-it.new{background:var(--accent-soft)}
+    .np-it img,.np-it .np-ic{flex:none;width:88px;height:50px;border-radius:6px;object-fit:cover;background:var(--panel2);display:grid;place-items:center;color:var(--muted)}
+    .np-it .np-ic svg{width:20px;height:20px}
+    .np-it > span{display:flex;flex-direction:column;gap:2px;min-width:0} .np-it b{font-size:14px} .np-it small{color:var(--muted);font-size:12px}
+    .np-empty{margin:0;padding:18px 14px;color:var(--muted);font-size:14px}
+    .np-push{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--border);background:var(--panel2)}
+    .np-push > div{flex:1;display:flex;flex-direction:column;gap:2px;font-size:13.5px} .np-push .np-st{color:var(--muted);font-size:12.5px;line-height:1.4}
+    .np-sw{flex:none;width:44px;height:26px;border-radius:99px;border:0;background:var(--border-strong);position:relative;cursor:pointer;padding:0}
+    .np-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+    .np-sw.on{background:var(--ok)} .np-sw.on i{left:21px} .np-sw:disabled{opacity:.5;cursor:default}
+    .ytb-nudge .np-btns{display:flex;gap:8px}
+    @media (max-width:640px){.ytb-npanel{left:8px;right:8px;top:62px;width:auto;max-height:calc(100vh - 150px)}}
     .ytb-nudge{position:fixed;right:20px;bottom:20px;z-index:90;width:min(340px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 12px 32px rgba(0,0,0,.22);padding:16px 18px;font-size:14px}
     .ytb-nudge b{display:block;padding-right:22px}.ytb-nudge p{margin:6px 0 12px;color:var(--muted);line-height:1.45}
     .ytb-nudge .x{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
@@ -489,6 +628,7 @@
   /* ---------------- App shell: sidebar, mobile tab bar, command palette ---------------- */
   const IC = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     courses: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
     practice: '<path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 6 21h12a1.6 1.6 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>',
@@ -575,7 +715,7 @@
       ${item('playground/', 'Playground', 'code')}
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
-      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/abandoned.html', 'Started buying', 'tag')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('admin/grants.html', 'Premium access', 'me')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/abandoned.html', 'Started buying', 'tag')}${item('admin/notify.html', 'Notify', 'bell')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('admin/grants.html', 'Premium access', 'me')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
@@ -660,13 +800,13 @@
       { g: 'Pages', t: 'System design notes', u: ROOT + 'hld/', ic: 'server' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
-      { g: 'Pages', t: 'Dry run visualiser (Python, step by step)', u: ROOT + 'dryrun/', ic: 'code' },
+      { g: 'Pages', t: 'Dry run visualiser (7 languages, step by step)', u: ROOT + 'dryrun/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' }, { g: 'Pages', t: 'My prep plan', s: 'A day-by-day calendar for your interview', u: ROOT + 'prep/', ic: 'cal' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Started buying, didn\'t pay', s: 'Opened the payment window but left', u: ROOT + 'admin/abandoned.html', ic: 'tag' }, { g: 'Studio', t: 'Premium access', s: 'Give Premium to people by email', u: ROOT + 'admin/grants.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Notify about a new video', s: 'Bell + pop-ups for a new video', u: ROOT + 'admin/notify.html', ic: 'bell' }, { g: 'Studio', t: 'Started buying, didn\'t pay', s: 'Opened the payment window but left', u: ROOT + 'admin/abandoned.html', ic: 'tag' }, { g: 'Studio', t: 'Premium access', s: 'Give Premium to people by email', u: ROOT + 'admin/grants.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
@@ -923,7 +1063,7 @@
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through any Python code line by line', 'Your own prep plan: a day-by-day calendar for your interview date'];
+    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 7 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
@@ -1084,7 +1224,8 @@
   }
   let fromCouponLink = false;
   function boot() {
-    loadStats(); captureSource(); buildShell(); mountThemeToggle(); renderAuth(document.getElementById('auth')); gate();
+    loadStats(); captureSource(); buildShell(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
+    if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)
     showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink); startSale();
     if (session) { access(); syncState(); }
   }

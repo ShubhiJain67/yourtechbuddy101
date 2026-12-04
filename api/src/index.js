@@ -63,7 +63,15 @@ async function route(req, env) {
   if (path === '/api/me' && m === 'GET') return json({ user: await requireUser(req, env) });
   if (path === '/api/me/source' && m === 'POST') { const u = await requireUser(req, env); await saveSource(env, u.id, (await readJSON(req)).src); return json({ ok: true }); }
 
+  if (path === '/api/dryrun/run' && m === 'POST') return dryrunRun(req, env);
   if (path === '/api/videos/links' && m === 'GET') return videoLinks(env, url.searchParams.get('ids') || '');
+
+  // website notifications for new videos: the bell's list, the latest one (for pop-ups), and turning pop-ups on/off per browser
+  if (path === '/api/notifications' && m === 'GET') return listNotifications(env);
+  if (path === '/api/notifications/latest' && m === 'GET') return latestNotification(env);
+  if (path === '/api/push/key' && m === 'GET') return json({ key: env.VAPID_PUBLIC_KEY || null });
+  if (path === '/api/push/subscribe' && m === 'POST') return pushSubscribe(req, env);
+  if (path === '/api/push/unsubscribe' && m === 'POST') return pushUnsubscribe(env, await readJSON(req));
 
   // creators: a visit through their link, and their shareable stats page (secret key per code)
   if (path === '/api/c/click' && m === 'POST') return creatorClick(env, await readJSON(req));
@@ -144,6 +152,9 @@ async function route(req, env) {
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
     if (path === '/api/admin/abandoned' && m === 'GET') return listAbandoned(env);
+    if (path === '/api/admin/notify' && m === 'GET') return notifyOverview(env);
+    if (path === '/api/admin/notify' && m === 'POST') return createNotification(env, await readJSON(req));
+    if ((mt = path.match(/^\/api\/admin\/notify\/(\d+)\/send$/)) && m === 'POST') return sendPushBatch(env, Number(mt[1]), await readJSON(req));
     if (path === '/api/admin/feedback' && m === 'GET') return listFeedback(env);
     if ((mt = path.match(/^\/api\/admin\/feedback\/(\d+)$/)) && m === 'PATCH') {
       const b = await readJSON(req), sets = [], binds = [];
@@ -186,8 +197,8 @@ async function route(req, env) {
 
 /* ------------------------------ helpers ------------------------------ */
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS } });
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
 }
 function httpError(status, message) {
   const e = new Error(message);
@@ -1084,6 +1095,83 @@ async function listUsers(env) {
   return json({ users: rows.map((r) => ({ ...r, isAdmin: admins.has(String(r.email).toLowerCase()) })) });
 }
 
+/* ---------- Website notifications (new videos) ----------
+   A browser pop-up is a Web Push with no payload: the push only says "something new", and the site's service
+   worker (/sw.js) fetches /api/notifications/latest to show it. That means nothing to encrypt, just a signed
+   VAPID header. Keys: VAPID_PUBLIC_KEY (wrangler.toml) + VAPID_PRIVATE_KEY (secret), made by api/scripts/vapid.mjs. */
+const notifRow = (r) => r && { id: r.id, title: r.title, body: r.body, url: r.url, image: r.image, at: r.created_at };
+async function listNotifications(env) {
+  const { results } = await env.DB.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 20').all();
+  return json({ items: results.map(notifRow) }, 200, { 'cache-control': 'public, max-age=60' });
+}
+async function latestNotification(env) {
+  return json({ item: notifRow(await env.DB.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 1').first()) });
+}
+const pushEndpointOk = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && u.length < 1000; } catch { return false; } };
+async function pushSubscribe(req, env) {
+  const b = await readJSON(req), endpoint = b.subscription?.endpoint || b.endpoint;
+  if (!pushEndpointOk(endpoint)) throw httpError(400, 'That browser subscription is not valid.');
+  const user = await optionalUser(req, env);
+  await env.DB.prepare('INSERT INTO push_subs (endpoint, user_id, created_at) VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET user_id = COALESCE(excluded.user_id, push_subs.user_id)')
+    .bind(endpoint, user?.id || null, now()).run();
+  return json({ ok: true });
+}
+async function pushUnsubscribe(env, b) {
+  if (b.endpoint) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(String(b.endpoint)).run();
+  return json({ ok: true });
+}
+async function notifyOverview(env) {
+  const devices = (await env.DB.prepare('SELECT COUNT(*) n FROM push_subs').first()).n;
+  const { results } = await env.DB.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 30').all();
+  return json({ devices, ready: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY), items: results.map((r) => ({ ...notifRow(r), sent: r.sent, failed: r.failed })) });
+}
+async function createNotification(env, b) {
+  const title = String(b.title || '').trim().slice(0, 80), body = String(b.body || '').trim().slice(0, 160);
+  let url = String(b.url || '/').trim();
+  if (!title) throw httpError(400, 'Add a title.');
+  if (!/^\/(?!\/)/.test(url) && !/^https:\/\/yourtechbuddy101\.com\//.test(url)) throw httpError(400, 'The link must be a page on the site, like /dsa/?t=merge-sort');
+  const image = /^https:\/\/i\.ytimg\.com\//.test(b.image || '') ? b.image : '';
+  const r = await env.DB.prepare('INSERT INTO notifications (title, body, url, image, created_at) VALUES (?, ?, ?, ?, ?)').bind(title, body, url, image, now()).run();
+  return json({ id: r.meta.last_row_id, devices: (await env.DB.prepare('SELECT COUNT(*) n FROM push_subs').first()).n });
+}
+// Sends pop-ups to the next batch of devices. The admin page calls this repeatedly (after = last endpoint seen)
+// so each request stays well inside Cloudflare's per-request limit on outgoing calls.
+async function sendPushBatch(env, id, b) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) throw httpError(503, 'Browser notifications are not set up yet: run api/scripts/vapid.mjs first.');
+  if (!(await env.DB.prepare('SELECT id FROM notifications WHERE id = ?').bind(id).first())) throw httpError(404, 'Notification not found.');
+  const size = 40, after = String(b.after || '');
+  const { results } = await env.DB.prepare('SELECT endpoint FROM push_subs WHERE endpoint > ? ORDER BY endpoint LIMIT ?').bind(after, size).all();
+  let sent = 0, gone = 0;
+  await Promise.all(results.map(async ({ endpoint }) => {
+    try {
+      const res = await webPush(env, endpoint);
+      if (res.status === 404 || res.status === 410) { gone++; await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(endpoint).run(); }
+      else if (res.ok) { sent++; await env.DB.prepare('UPDATE push_subs SET last_ok = ? WHERE endpoint = ?').bind(now(), endpoint).run(); }
+    } catch {}
+  }));
+  await env.DB.prepare('UPDATE notifications SET sent = sent + ?, failed = failed + ? WHERE id = ?').bind(sent, gone, id).run();
+  return json({ sent, gone, next: results.length === size ? results[results.length - 1].endpoint : null });
+}
+// VAPID (RFC 8292): a short-lived ES256 token proving the push comes from this site
+const vapidJwtCache = new Map();
+async function vapidJwt(env, aud) {
+  const hit = vapidJwtCache.get(aud);
+  if (hit && hit.exp - 600 > now()) return hit.jwt;
+  const pub = b64u.dec(env.VAPID_PUBLIC_KEY); // 65 bytes: 0x04 | x | y
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: env.VAPID_PRIVATE_KEY, x: b64u.enc(pub.slice(1, 33)), y: b64u.enc(pub.slice(33, 65)), ext: true },
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const exp = now() + 12 * 3600;
+  const data = `${b64u.encStr(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))}.${b64u.encStr(JSON.stringify({ aud, exp, sub: env.VAPID_SUBJECT || 'https://yourtechbuddy101.com' }))}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(data));
+  const jwt = `${data}.${b64u.enc(sig)}`;
+  vapidJwtCache.set(aud, { jwt, exp });
+  return jwt;
+}
+async function webPush(env, endpoint) {
+  const jwt = await vapidJwt(env, new URL(endpoint).origin);
+  return fetch(endpoint, { method: 'POST', headers: { Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}`, TTL: '86400', Urgency: 'normal', 'Content-Length': '0' } });
+}
+
 /* ---------- Started buying but didn't pay ----------
    A purchases row is created (status 'created') the moment someone opens the Razorpay payment window.
    Anyone with such a row and no payment since then started checkout and left. */
@@ -1940,4 +2028,42 @@ async function planRoutes(req, env, path, m) {
   }
   if (path === '/api/plan/reschedule' && m === 'POST') return reschedulePlan(env, user, await readJSON(req));
   return null;
+}
+
+
+/* ---------- Dry run for Java / C / C++ / Go / Rust / JavaScript (Premium) ----------
+   Python runs in the browser (Pyodide). The other languages are traced on our sandbox server
+   (DRYRUN_URL, shared secret DRYRUN_KEY); this route checks Premium and a daily limit first. */
+const DRYRUN_LANGS = new Set(['java', 'c', 'cpp', 'go', 'rust', 'js']);
+const dryrunDay = () => 'dryrun:' + dayKey();
+const dryrunLimit = (env, user) => user.isAdmin ? 1000 : (Number(env.DRYRUN_DAILY_LIMIT) || 150);
+async function dryrunRun(req, env) {
+  const user = await requireUser(req, env);
+  if (!user.isAdmin && !(await passExpiry(env, user))) throw httpError(402, 'The dry run visualiser is part of Premium.');
+  if (!env.DRYRUN_URL || !env.DRYRUN_KEY) throw httpError(503, 'Dry run for this language is not switched on yet.');
+  const b = await readJSON(req, 64_000);
+  const lang = String(b.lang || '');
+  if (!DRYRUN_LANGS.has(lang)) throw httpError(400, 'Unsupported language');
+  const code = String(b.code || ''), stdin = String(b.stdin || '');
+  if (!code.trim() || code.length > 20000) throw httpError(400, 'Code must be 1 to 20,000 characters');
+  if (stdin.length > 10000) throw httpError(400, 'Input must be under 10,000 characters');
+  const row = await env.DB.prepare(
+    'INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 RETURNING count'
+  ).bind(user.id, dryrunDay()).first();
+  const refund = () => env.DB.prepare('UPDATE ai_usage SET count = MAX(count - 1, 0) WHERE user_id = ? AND day = ?').bind(user.id, dryrunDay()).run();
+  if (row.count > dryrunLimit(env, user)) { await refund(); throw httpError(429, `You've used today's ${dryrunLimit(env, user)} dry runs. They reset at 5:30 AM IST.`); }
+  let r;
+  try {
+    r = await fetch(env.DRYRUN_URL.replace(/\/+$/, '') + '/run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-dr-key': env.DRYRUN_KEY },
+      body: JSON.stringify({ lang, code, stdin }),
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch {
+    await refund(); throw httpError(503, 'The dry run server is not reachable right now. Try again in a minute.');
+  }
+  if (r.status === 429) { await refund(); throw httpError(429, 'Lots of people are running code right now. Try again in a few seconds.'); }
+  if (!r.ok) { await refund(); throw httpError(502, 'The dry run server had a problem. Try again.'); }
+  return new Response(r.body, { status: 200, headers: { 'content-type': 'application/json' } });
 }

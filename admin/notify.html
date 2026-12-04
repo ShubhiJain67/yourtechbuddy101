@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notify — YourTechBuddy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+  .tile{padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .tile b{display:block;font:600 24px var(--mono)}
+  .tile span{font-size:13px;color:var(--muted)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .bar input{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);font-size:14px}
+  .bar input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{font:600 12.5px var(--sans);color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+  th[aria-sort]::after{content:" ▾";color:var(--accent)} th[aria-sort="ascending"]::after{content:" ▴"}
+  td.n,th.n{text-align:right} td.n{font-family:var(--mono)}
+  td .em{color:var(--muted);font-size:13px}
+  td .adm{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 6px;margin-left:6px}
+  tr:last-child td{border-bottom:0}
+  .copy{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+  .note{font-size:13px;color:var(--muted);margin-top:12px}
+
+  .nf{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+  .nf form{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .nf label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600}
+  .nf label small{font-weight:400;color:var(--muted)}
+  .nf input,.nf textarea{font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg);color:var(--text)}
+  .nf textarea{min-height:64px;resize:vertical}
+  .pv{position:sticky;top:16px;display:flex;flex-direction:column;gap:8px}
+  .pv h3{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+  .pop{display:flex;gap:10px;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.15)}
+  .pop img.ic{width:36px;height:36px;border-radius:8px;flex:none}
+  .pop b{display:block;font-size:14px} .pop span{font-size:13px;color:var(--muted)} .pop small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:2px}
+  .pop .th{display:block;width:100%;border-radius:8px;margin-top:8px}
+  .warn{padding:12px 14px;border:1px solid #d9a441;border-radius:10px;background:rgba(217,164,65,.12);font-size:14px;line-height:1.5;margin-bottom:14px}
+  .warn code{font-family:var(--mono);font-size:12.5px}
+  .prog{font-size:14px;color:var(--muted)}
+  @media (max-width:900px){ .nf{grid-template-columns:minmax(0,1fr)} .pv{position:static} }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  /* Send a "new video" notification: it appears in everyone's 🔔 on the site, and as a pop-up on every device
+     that turned pop-ups on. Opened from Courses admin (filled in) or directly. */
+  const { esc } = YTB, app = document.getElementById('app'), $ = (id) => document.getElementById(id);
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  const q = new URLSearchParams(location.search);
+  const fmt = (t) => new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const ytId = (v) => { const m = String(v || '').match(/(?:v=|youtu\.be\/|embed\/|shorts\/)?([A-Za-z0-9_-]{11})(?:\b|$)/); return m ? m[1] : ''; };
+  let data = null, sending = false;
+
+  function preview() {
+    const id = ytId($('f-yt').value);
+    $('pv').innerHTML = `<div class="pop"><img class="ic" src="../assets/apple-touch-icon.png" alt=""><div style="flex:1;min-width:0"><small>yourtechbuddy101.com · now</small><b>${esc($('f-title').value || 'Title')}</b><span>${esc($('f-body').value)}</span>${id ? `<img class="th" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="">` : ''}</div></div>`;
+  }
+  function draw() {
+    const d = data;
+    app.innerHTML = `<div class="head"><h1>Notify about a new video</h1><span class="note">${d.devices} device${d.devices === 1 ? '' : 's'} have pop-ups on</span></div>
+      ${d.ready ? '' : `<div class="warn"><b>Pop-ups aren't set up yet.</b> The 🔔 on the site still works. To send pop-ups, run this once in Terminal:<br><code>cd ~/Desktop/yourtechbuddy101/api && node scripts/vapid.mjs && npx wrangler deploy</code></div>`}
+      <div class="nf"><form id="form">
+        <label>Title <small>Shown in bold. Keep it short, under about 50 characters.</small><input id="f-title" maxlength="80" required value="${esc(q.get('title') || 'New video: ')}"></label>
+        <label>Short text <small>One line under the title.</small><textarea id="f-body" maxlength="160">${esc(q.get('body') || '')}</textarea></label>
+        <label>Opens <small>The page on the site to open, e.g. /dsa/?t=merge-sort or /courses/watch.html?c=lld&amp;v=VIDEO_ID</small><input id="f-url" required value="${esc(q.get('url') || '/')}"></label>
+        <label>YouTube video (optional) <small>Video ID or link. Its thumbnail goes in the 🔔 list and in pop-ups that can show images.</small><input id="f-yt" value="${esc(q.get('yt') || '')}"></label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="send">Send to everyone</button><span class="prog" id="prog"></span></div>
+      </form>
+      <div class="pv"><h3>Pop-up preview</h3><div id="pv"></div><p class="note" style="margin:0">Each phone and browser draws it a little differently.</p></div></div>
+      <h2 style="margin:28px 0 10px;font-size:17px">Sent before</h2>
+      <div class="tw">${d.items.length ? `<table><thead><tr><th>When</th><th>Title</th><th>Opens</th><th class="n">Pop-ups sent</th><th class="n">Turned off</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${fmt(i.at)}</td><td><b>${esc(i.title)}</b><br><span class="em">${esc(i.body)}</span></td><td><a href="..${esc(i.url)}" target="_blank" rel="noopener">${esc(i.url)}</a></td><td class="n">${i.sent}</td><td class="n">${i.failed}</td></tr>`).join('')}</tbody></table>` : '<p style="padding:16px;color:var(--muted)">Nothing sent yet.</p>'}</div>
+      <p class="note">"Turned off" counts devices that had blocked or removed notifications since; they're dropped from the list automatically.</p>`;
+    ['f-title', 'f-body', 'f-yt'].forEach((id) => ($(id).oninput = preview));
+    preview();
+    $('form').onsubmit = send;
+  }
+  async function send(e) {
+    e.preventDefault();
+    if (sending) return;
+    const id = ytId($('f-yt').value), btn = $('send'), prog = $('prog');
+    sending = true; btn.disabled = true; prog.textContent = 'Adding to the 🔔…';
+    try {
+      const n = await YTB.api('/api/admin/notify', { method: 'POST', body: { title: $('f-title').value, body: $('f-body').value, url: $('f-url').value, image: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '' } });
+      let sent = 0, gone = 0, after = '';
+      if (data.ready && n.devices) {
+        do {
+          prog.textContent = `Sending pop-ups… ${sent} of about ${n.devices}`;
+          const r = await YTB.api(`/api/admin/notify/${n.id}/send`, { method: 'POST', body: { after } });
+          sent += r.sent; gone += r.gone; after = r.next;
+        } while (after);
+      }
+      prog.textContent = '';
+      YTB.toast(data.ready && n.devices ? `Sent: in the 🔔 for everyone, pop-ups to ${sent} device${sent === 1 ? '' : 's'}${gone ? ` (${gone} had turned them off)` : ''}` : 'Added to the 🔔 on the site');
+      data = await YTB.api('/api/admin/notify'); history.replaceState(null, '', location.pathname); draw();
+    } catch (err) { prog.textContent = err.message; btn.disabled = false; }
+    sending = false;
+  }
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return;
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    gate('Loading…');
+    try { data = await YTB.api('/api/admin/notify'); } catch (e) { return gate(`<b>Couldn't load</b><span>${esc(e.message)}${e.status === 404 ? ' — deploy the API first (npx wrangler deploy).' : ''}</span>`); }
+    draw();
+  })();
+</script>
+</body>
+</html>

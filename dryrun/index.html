@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="YourTechBuddy: crack your DSA, LLD and system design interviews">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://yourtechbuddy101.com/assets/og.jpg">
-<meta name="description" content="Paste Python code and watch it run line by line: every variable, array pointer, function call and print, step by step. Free, in your browser.">
+<meta name="description" content="Paste code in Python, Java, C++, C, Go, Rust or JavaScript and watch it run line by line: every variable, array pointer, function call and print.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,11 +41,11 @@
   <div id="auth"></div>
 </header>
 <main class="page">
-  <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste Python code and step through it line by line. See every variable change, which index each pointer is on, every function call and every print. Part of Premium.</p></div></div>
+  <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste code in Python, Java, C++, C, Go, Rust or JavaScript and step through it line by line. See every variable change, which index each pointer is on, every function call and every print. Part of Premium.</p></div></div>
   <div id="lock" hidden></div>
   <div class="dr-ex" id="ex" role="group" aria-label="Examples" hidden></div>
   <div id="dr"></div>
-  <p class="dr-tips">Tips: use small inputs, so the run stays short and readable. Keyboard: ← and → step back and forward; Ctrl/⌘ + Enter runs. Variables named i, j, lo, hi, mid, left, right, slow or fast are drawn under the array they point into. Your code runs only in your browser.</p>
+  <p class="dr-tips">Tips: use small inputs, so the run stays short and readable. Keyboard: ← and → step back and forward; Ctrl/⌘ + Enter runs. Variables named i, j, lo, hi, mid, left, right, slow or fast are drawn under the array they point into. Python runs in your browser. Other languages run in a locked-down sandbox on our server and are not stored. A program must have a main function and finish within a few seconds.</p>
 </main>
 <footer></footer>
 <script src="../assets/config.js"></script>
@@ -62,8 +62,42 @@
 "BFS on a graph": "from collections import deque\n\ngraph = {'A': ['B', 'C'], 'B': ['D'], 'C': ['D', 'E'], 'D': ['F'], 'E': ['F'], 'F': []}\ndist = {'A': 0}\nq = deque(['A'])\nwhile q:\n    node = q.popleft()\n    for nb in graph[node]:\n        if nb not in dist:\n            dist[nb] = dist[node] + 1\n            q.append(nb)\nprint(dist)",
 "DP: climbing stairs": "def climb(n):\n    dp = [0] * (n + 1)\n    dp[0] = dp[1] = 1\n    for i in range(2, n + 1):\n        dp[i] = dp[i - 1] + dp[i - 2]\n    return dp[n]\n\nprint(climb(6))"
 };
-  const names = Object.keys(EX);
-  const fromLink = new URLSearchParams(location.hash.slice(1)).get('code');
+  const EXL = {
+ "java": {
+  "Binary search": "public class Main {\n    static int search(int[] nums, int target) {\n        int lo = 0, hi = nums.length - 1;\n        while (lo <= hi) {\n            int mid = (lo + hi) / 2;\n            if (nums[mid] == target) return mid;\n            if (nums[mid] < target) lo = mid + 1;\n            else hi = mid - 1;\n        }\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        int[] nums = {2, 5, 8, 12, 16, 23, 37, 56};\n        System.out.println(search(nums, 23));\n    }\n}",
+  "Two Sum (HashMap)": "import java.util.*;\n\npublic class Main {\n    static int[] twoSum(int[] nums, int target) {\n        Map<Integer, Integer> seen = new HashMap<>();\n        for (int i = 0; i < nums.length; i++) {\n            int need = target - nums[i];\n            if (seen.containsKey(need)) return new int[]{seen.get(need), i};\n            seen.put(nums[i], i);\n        }\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        int[] nums = {2, 7, 11, 15};\n        System.out.println(Arrays.toString(twoSum(nums, 18)));\n    }\n}",
+  "Recursion (factorial)": "public class Main {\n    static int fact(int n) {\n        if (n <= 1) return 1;\n        return n * fact(n - 1);\n    }\n\n    public static void main(String[] args) {\n        System.out.println(fact(4));\n    }\n}"
+ },
+ "cpp": {
+  "Binary search": "#include <bits/stdc++.h>\nusing namespace std;\n\nint search(vector<int>& nums, int target) {\n    int lo = 0, hi = nums.size() - 1;\n    while (lo <= hi) {\n        int mid = (lo + hi) / 2;\n        if (nums[mid] == target) return mid;\n        if (nums[mid] < target) lo = mid + 1;\n        else hi = mid - 1;\n    }\n    return -1;\n}\n\nint main() {\n    vector<int> nums = {2, 5, 8, 12, 16, 23, 37, 56};\n    cout << search(nums, 23) << endl;\n}",
+  "Two Sum (unordered_map)": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    vector<int> nums = {2, 7, 11, 15};\n    int target = 18;\n    unordered_map<int, int> seen;\n    for (int i = 0; i < (int)nums.size(); i++) {\n        int need = target - nums[i];\n        if (seen.count(need)) {\n            cout << seen[need] << \" \" << i << endl;\n            break;\n        }\n        seen[nums[i]] = i;\n    }\n}",
+  "Reverse linked list": "#include <bits/stdc++.h>\nusing namespace std;\n\nstruct Node {\n    int val;\n    Node* next;\n    Node(int v) : val(v), next(nullptr) {}\n};\n\nNode* reverse(Node* head) {\n    Node* prev = nullptr;\n    Node* cur = head;\n    while (cur) {\n        Node* nxt = cur->next;\n        cur->next = prev;\n        prev = cur;\n        cur = nxt;\n    }\n    return prev;\n}\n\nint main() {\n    Node* head = new Node(1);\n    head->next = new Node(2);\n    head->next->next = new Node(3);\n    head = reverse(head);\n    cout << head->val << endl;\n}"
+ },
+ "c": {
+  "Bubble sort": "#include <stdio.h>\n\nint main() {\n    int a[5] = {5, 1, 4, 2, 3};\n    int n = 5;\n    for (int i = 0; i < n - 1; i++) {\n        for (int j = 0; j < n - 1 - i; j++) {\n            if (a[j] > a[j + 1]) {\n                int t = a[j];\n                a[j] = a[j + 1];\n                a[j + 1] = t;\n            }\n        }\n    }\n    printf(\"%d %d\\n\", a[0], a[4]);\n    return 0;\n}",
+  "Recursion (factorial)": "#include <stdio.h>\n\nint fact(int n) {\n    if (n <= 1) return 1;\n    return n * fact(n - 1);\n}\n\nint main() {\n    printf(\"%d\\n\", fact(4));\n    return 0;\n}"
+ },
+ "go": {
+  "Binary search": "package main\n\nimport \"fmt\"\n\nfunc search(nums []int, target int) int {\n\tlo, hi := 0, len(nums)-1\n\tfor lo <= hi {\n\t\tmid := (lo + hi) / 2\n\t\tif nums[mid] == target {\n\t\t\treturn mid\n\t\t}\n\t\tif nums[mid] < target {\n\t\t\tlo = mid + 1\n\t\t} else {\n\t\t\thi = mid - 1\n\t\t}\n\t}\n\treturn -1\n}\n\nfunc main() {\n\tnums := []int{2, 5, 8, 12, 16, 23, 37, 56}\n\tfmt.Println(search(nums, 23))\n}",
+  "Sliding window": "package main\n\nimport \"fmt\"\n\nfunc maxSum(a []int, k int) int {\n\tsum := 0\n\tfor i := 0; i < k; i++ {\n\t\tsum += a[i]\n\t}\n\tbest := sum\n\tfor right := k; right < len(a); right++ {\n\t\tleft := right - k\n\t\tsum += a[right] - a[left]\n\t\tif sum > best {\n\t\t\tbest = sum\n\t\t}\n\t}\n\treturn best\n}\n\nfunc main() {\n\tfmt.Println(maxSum([]int{2, 1, 5, 1, 3, 2}, 3))\n}"
+ },
+ "rust": {
+  "Binary search": "fn search(nums: &[i32], target: i32) -> i32 {\n    let (mut lo, mut hi) = (0i32, nums.len() as i32 - 1);\n    while lo <= hi {\n        let mid = (lo + hi) / 2;\n        if nums[mid as usize] == target {\n            return mid;\n        }\n        if nums[mid as usize] < target {\n            lo = mid + 1;\n        } else {\n            hi = mid - 1;\n        }\n    }\n    -1\n}\n\nfn main() {\n    let nums = vec![2, 5, 8, 12, 16, 23, 37, 56];\n    println!(\"{}\", search(&nums, 23));\n}",
+  "Two Sum (HashMap)": "use std::collections::HashMap;\n\nfn main() {\n    let nums = vec![2, 7, 11, 15];\n    let target = 18;\n    let mut seen: HashMap<i32, usize> = HashMap::new();\n    for i in 0..nums.len() {\n        let need = target - nums[i];\n        if let Some(&j) = seen.get(&need) {\n            println!(\"{} {}\", j, i);\n            break;\n        }\n        seen.insert(nums[i], i);\n    }\n}"
+ },
+ "js": {
+  "Binary search": "function search(nums, target) {\n  let lo = 0, hi = nums.length - 1;\n  while (lo <= hi) {\n    const mid = Math.floor((lo + hi) / 2);\n    if (nums[mid] === target) return mid;\n    if (nums[mid] < target) lo = mid + 1;\n    else hi = mid - 1;\n  }\n  return -1;\n}\n\nconst nums = [2, 5, 8, 12, 16, 23, 37, 56];\nconsole.log(search(nums, 23));",
+  "Two Sum (Map)": "function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}\n\nconsole.log(twoSum([2, 7, 11, 15], 18));",
+  "Reverse linked list": "class ListNode {\n  constructor(val, next = null) { this.val = val; this.next = next; }\n}\n\nfunction reverse(head) {\n  let prev = null, cur = head;\n  while (cur) {\n    const nxt = cur.next;\n    cur.next = prev;\n    prev = cur;\n    cur = nxt;\n  }\n  return prev;\n}\n\nconst head = new ListNode(1, new ListNode(2, new ListNode(3)));\nconsole.log(reverse(head).val);"
+ }
+};
+  EXL.py = EX;
+  const LANGS = ['py', 'java', 'cpp', 'c', 'go', 'rust', 'js'];
+  let lang = 'py';
+  let names = Object.keys(EX);
+  const hp = new URLSearchParams(location.hash.slice(1));
+  const fromLink = hp.get('code');
+  if (LANGS.includes(hp.get('lang'))) { lang = hp.get('lang'); names = Object.keys(EXL[lang]); }
   let pick = fromLink ? null : names[0];
   const box = document.getElementById('ex');
   const unb64 = (s) => { try { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } catch { return ''; } };
@@ -72,8 +106,11 @@
   function start() {
     if (dr) return;
     document.getElementById('lock').hidden = true; box.hidden = false; draw();
-    dr = YTBDryRun.mount(document.getElementById('dr'), { code: (fromLink && unb64(fromLink)) || EX[names[0]], title: 'Your code (Python)' });
-    box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.textContent; draw(); dr.setCode(EX[pick]); dr.run(); });
+    dr = YTBDryRun.mount(document.getElementById('dr'), {
+      code: (fromLink && unb64(fromLink)) || EXL[lang][names[0]], lang, langs: LANGS,
+      onLang(l) { lang = l; names = Object.keys(EXL[l]); pick = names[0]; draw(); dr.setLang(l); dr.setCode(EXL[l][pick]); },
+    });
+    box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.textContent; draw(); dr.setCode(EXL[lang][pick]); dr.run(); });
   }
   // Premium only: everyone else sees what it looks like and the Premium box
   const PREVIEW = `<div class="panel" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px">
@@ -81,12 +118,12 @@
     <pre style="margin:0;padding:10px 12px;border-radius:10px;background:var(--bg);font:13px/1.6 var(--mono);overflow:auto"><span style="color:var(--faint)">3 </span>    while lo <= hi:
 <span style="display:block;background:rgba(20,120,140,.16);border-left:3px solid var(--accent)"><span style="color:var(--faint)">4 </span>        mid = (lo + hi) // 2</span><span style="color:var(--faint)">5 </span>        if nums[mid] == target:</pre>
     <div style="display:flex;gap:4px;flex-wrap:wrap;font:600 13px var(--mono)">${[2, 5, 8, 12, 16, 23, 37, 56].map((v, i) => `<span style="position:relative;min-width:30px;padding:6px 6px 18px;text-align:center;border:1px solid ${[4, 5, 7].includes(i) ? 'var(--accent)' : 'var(--border)'};border-radius:6px">${v}<small style="position:absolute;bottom:2px;left:0;right:0;font-size:10px;color:var(--accent)">${{ 4: 'lo', 5: 'mid', 7: 'hi' }[i] || ''}</small></span>`).join('')}</div>
-    <p class="fine" style="margin:0">The line running now, every variable, where each pointer sits, and every function call: step forward and back through any Python code.</p></div>`;
+    <p class="fine" style="margin:0">The line running now, every variable, where each pointer sits, and every function call: step forward and back through code in 7 languages.</p></div>`;
   function gate(a) {
     if (a && (a.unlocked || a.admin)) return start();
     if (dr) return;
     const lock = document.getElementById('lock'); lock.hidden = false;
-    lock.innerHTML = `<div class="dr-lock">${PREVIEW}${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through your own Python code line by line. It is part of Premium, with everything else on the site.' })}</div>`;
+    lock.innerHTML = `<div class="dr-lock">${PREVIEW}${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through your own code line by line, in Python, Java, C++, C, Go, Rust or JavaScript. It is part of Premium, with everything else on the site.' })}</div>`;
   }
   const known = YTB.accessNow();
   if (known) gate(known);

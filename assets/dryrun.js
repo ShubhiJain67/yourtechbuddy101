@@ -1,4 +1,6 @@
-/* YourTechBuddy dry-run visualiser: run Python step by step and watch every line, variable and call.
+/* YourTechBuddy dry-run visualiser: run code step by step and watch every line, variable and call.
+   Python runs in the browser (Pyodide). Java, C, C++, Go, Rust and JavaScript are traced on our sandbox server
+   through the site API (Premium): pass { lang: 'java' | 'c' | 'cpp' | 'go' | 'rust' | 'js' }.
    Drop it anywhere:
      <div data-dryrun><script type="text/plain">nums = [3, 1, 2]
    print(sorted(nums))</script></div>
@@ -99,7 +101,17 @@ self.onmessage = async (e) => {
 };`;
   let worker = null, workerReady = false;
   const newWorker = () => { worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); workerReady = false; return worker; };
-  function trace(code, stdin) {
+  const LANG_NAMES = { py: 'Python', java: 'Java', c: 'C', cpp: 'C++', go: 'Go', rust: 'Rust', js: 'JavaScript' };
+  async function remoteTrace(code, stdin, lang) {
+    if (!window.YTB || !YTB.api) return { fatal: 'Sign in to use the dry run for ' + LANG_NAMES[lang] + '.' };
+    try { return await YTB.api('/api/dryrun/run', { method: 'POST', body: { lang, code, stdin } }); }
+    catch (e) {
+      if (e.status === 401) return { fatal: 'Please sign in to use the dry run.' };
+      return { fatal: e.message || 'Could not reach the dry run server. Try again.' };
+    }
+  }
+  function trace(code, stdin, lang) {
+    if (lang && lang !== 'py') return remoteTrace(code, stdin || '', lang);
     if (!worker) newWorker();
     return new Promise((resolve) => {
       const w = worker;
@@ -119,6 +131,8 @@ self.onmessage = async (e) => {
 .ytb-dr button{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--border-strong,#bbb);background:var(--panel,#fff);color:var(--text,#111);border-radius:9px;padding:7px 12px;min-height:36px;cursor:pointer}
 .ytb-dr button.pri{background:var(--accent,#127);border-color:var(--accent,#127);color:var(--on-accent,#fff)}
 .ytb-dr button:disabled{opacity:.45;cursor:default}
+.ytb-dr select.dr-lang{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--border-strong,#bbb);background:var(--panel,#fff);color:var(--text,#111);border-radius:9px;padding:6px 10px;min-height:36px}
+.ytb-dr pre.dr-cmp{margin:0;padding:10px 12px;max-height:220px;overflow:auto;font:12.5px/1.5 var(--mono,ui-monospace,monospace);white-space:pre-wrap;background:var(--bg,#fafafa);border-top:1px solid var(--border,#ddd)}
 .ytb-dr .dr-ed{position:relative;display:flex;font:13.5px/1.55 var(--mono,ui-monospace,monospace);background:var(--bg,#fafafa)}
 .ytb-dr .dr-gut{padding:10px 8px 10px 10px;text-align:right;color:var(--faint,#999);user-select:none;white-space:pre}
 .ytb-dr textarea{flex:1;min-height:220px;border:0;outline:0;resize:vertical;padding:10px 12px 10px 4px;background:transparent;color:inherit;font:inherit;white-space:pre;overflow:auto;tab-size:4}
@@ -207,13 +221,16 @@ self.onmessage = async (e) => {
     el.innerHTML = '';
     const root = document.createElement('div'); root.className = 'ytb-dr'; el.appendChild(root);
     let code = code0, steps = [], cur = 0, timer = null, result = null;
-    const title = opt.title || 'Dry run (Python)';
+    let lang = LANG_NAMES[opt.lang] ? opt.lang : 'py';
+    const langs = Array.isArray(opt.langs) ? opt.langs.filter((l) => LANG_NAMES[l]) : null;
+    const titleOf = () => opt.title || 'Dry run (' + LANG_NAMES[lang] + ')';
+    const picker = () => langs && langs.length > 1 ? `<select class="dr-lang" aria-label="Language">${langs.map((l) => `<option value="${l}"${l === lang ? ' selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}</select>` : '';
 
     function editView() {
       stop();
       const lines = code.split('\n').length;
-      root.innerHTML = `<div class="dr-bar"><b>${esc(title)}</b>${opt.onClose ? '<button class="dr-x">Close</button>' : ''}<button class="pri dr-go">▶ Visualise</button></div>
-        <div class="dr-ed"><div class="dr-gut">${Array.from({ length: Math.max(lines, 10) }, (_, i) => i + 1).join('\n')}</div><textarea spellcheck="false" aria-label="Python code">${esc(code)}</textarea></div>
+      root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b>${picker()}${opt.onClose ? '<button class="dr-x">Close</button>' : ''}<button class="pri dr-go">▶ Visualise</button></div>
+        <div class="dr-ed"><div class="dr-gut">${Array.from({ length: Math.max(lines, 10) }, (_, i) => i + 1).join('\n')}</div><textarea spellcheck="false" aria-label="${LANG_NAMES[lang]} code">${esc(code)}</textarea></div>
         <pre class="dr-out"></pre>`;
       const ta = root.querySelector('textarea'), gut = root.querySelector('.dr-gut');
       const sync = () => { code = ta.value; const n = Math.max(code.split('\n').length, 10); gut.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); ta.rows = n; };
@@ -225,27 +242,33 @@ self.onmessage = async (e) => {
       sync();
       root.querySelector('.dr-go').onclick = run;
       if (opt.onClose) root.querySelector('.dr-x').onclick = opt.onClose;
+      bindLang();
+    }
+    function bindLang() {
+      const sel = root.querySelector('.dr-lang');
+      if (sel) sel.onchange = () => { const prev = lang; lang = sel.value; if (opt.onLang) opt.onLang(lang, prev); else editView(); };
     }
 
     async function run() {
       stop();
-      root.innerHTML = `<div class="dr-bar"><b>${esc(title)}</b></div><div class="dr-load">Running your code step by step…<br><small>The first run loads Python (about 10 MB, a few seconds).</small></div>`;
-      result = await trace(code, opt.stdin || '');
+      root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b></div><div class="dr-load">Running your code step by step…<br><small>${lang === 'py' ? 'The first run loads Python (about 10 MB, a few seconds).' : 'Compiling and tracing on our server. This takes a second or two.'}</small></div>`;
+      result = await trace(code, opt.stdin || '', lang);
       steps = (result && result.steps) || []; cur = 0;
       runView();
     }
 
     function runView() {
       const lines = code.split('\n');
-      root.innerHTML = `<div class="dr-bar"><b>${esc(title)}</b><button class="dr-edit">✎ Edit code</button>${opt.onClose ? '<button class="dr-x">Close</button>' : ''}</div>
+      root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b>${picker()}<button class="dr-edit">✎ Edit code</button>${opt.onClose ? '<button class="dr-x">Close</button>' : ''}</div>
         ${result.fatal ? `<div class="dr-err">${esc(result.fatal)}</div>` : ''}
         <div class="dr-run"><div class="dr-code">${lines.map((l, i) => `<div class="dr-ln" data-l="${i + 1}"><i>${i + 1}</i>${esc(l) || ' '}</div>`).join('')}</div><div class="dr-state"></div></div>
         <pre class="dr-out"></pre>
         <div class="dr-ctl"><button class="dr-first" aria-label="First step">⏮</button><button class="dr-prev">◀ Back</button><button class="pri dr-play">▶ Play</button><button class="dr-next">Next ▶</button><button class="dr-last" aria-label="Last step">⏭</button>
           <input type="range" min="0" max="${Math.max(0, steps.length - 1)}" value="0" aria-label="Step"><small></small></div>
-        ${result.error ? `<div class="dr-err">Line ${result.error.line}: ${esc(result.error.msg)}</div>` : ''}${result.cut ? `<div class="dr-err">Stopped after ${MAX_STEPS} steps. Use a smaller input to see the whole run.</div>` : ''}`;
+        ${result.error ? `<div class="dr-err">${result.error.line ? 'Line ' + result.error.line + ': ' : ''}${esc(result.error.msg)}</div>` : ''}${result.compile ? `<pre class="dr-cmp">${esc(result.compile)}</pre>` : ''}${result.cut && !result.error ? `<div class="dr-err">Stopped after ${MAX_STEPS} steps. Use a smaller input to see the whole run.</div>` : ''}`;
       const $ = (s) => root.querySelector(s);
       $('.dr-edit').onclick = editView;
+      bindLang();
       if (opt.onClose) $('.dr-x').onclick = opt.onClose;
       $('.dr-first').onclick = () => go(0); $('.dr-last').onclick = () => go(steps.length - 1);
       $('.dr-prev').onclick = () => go(cur - 1); $('.dr-next').onclick = () => go(cur + 1);
@@ -293,7 +316,7 @@ self.onmessage = async (e) => {
     function stop() { clearTimeout(timer); timer = null; const b = root.querySelector('.dr-play'); if (b) b.textContent = '▶ Play'; }
 
     if (opt.autorun && code.trim()) run(); else editView();
-    return { run, edit: editView, setCode(c) { code = c; editView(); }, get code() { return code; } };
+    return { run, edit: editView, setCode(c) { code = c; editView(); }, setLang(l) { if (LANG_NAMES[l]) lang = l; }, get code() { return code; }, get lang() { return lang; } };
   }
 
   function open(code, opt = {}) {
@@ -311,9 +334,9 @@ self.onmessage = async (e) => {
       el.setAttribute('data-dr-done', '');
       const src = el.querySelector('script[type="text/plain"], textarea');
       const code = el.getAttribute('data-code') || (src ? src.textContent : el.textContent);
-      mount(el, { code, title: el.getAttribute('data-title') || undefined, autorun: el.hasAttribute('data-autorun') });
+      mount(el, { code, lang: el.getAttribute('data-lang') || 'py', title: el.getAttribute('data-title') || undefined, autorun: el.hasAttribute('data-autorun') });
     });
   }
-  window.YTBDryRun = { mount, open, trace, scan: auto };
+  window.YTBDryRun = { mount, open, trace, scan: auto, LANGS: LANG_NAMES };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', auto); else auto();
 })();

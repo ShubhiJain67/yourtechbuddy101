@@ -23,6 +23,8 @@ SALE_NAME = "Year-end sale"
 SALE_PRICE_INR = "299"
 SALE_ENDS = "2026-12-31T23:59:59+05:30"
 COURSE_ACCESS_DAYS = "365"
+# Dry runs (Java/C/C++/Go/Rust/JS) per Premium user per day
+DRYRUN_DAILY_LIMIT = "150"
 
 # Secrets (NOT in this file — set with `npx wrangler secret put NAME`):
 #   SESSION_SECRET   random string used to sign login sessions
@@ -30,6 +32,8 @@ COURSE_ACCESS_DAYS = "365"
 #   YOUTUBE_API_KEY  YouTube Data API v3 key (for playlist import + durations)
 #   RESEND_API_KEY   Resend API key (free plan) for emailing resume review requests
 #   RAZORPAY_KEY_SECRET      Razorpay Key Secret (Dashboard → Account & Settings → API keys), pairs with RAZORPAY_KEY_ID above
+#   DRYRUN_URL   https://dryrun.yourtechbuddy101.com (your dry-run server)
+#   DRYRUN_KEY   shared secret printed by dryrun-server/server/setup.sh
 #   RAZORPAY_WEBHOOK_SECRET  secret you choose when adding the webhook (…/api/pay/webhook, events: order.paid)
 
 [[d1_databases]]
