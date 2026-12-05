@@ -191,7 +191,7 @@
       ] },
     ],
     // this site's own pages for some DSA items
-    site: { 'Sort Colors': 'dsa/?t=sort-012', 'Merge K Sorted Lists': 'dsa/?t=merge-two-sorted-lists', 'Kth Largest Element': 'dsa/?t=quick-sort' },
+    site: { 'Sort Colors': 'dsa/sort-012/', 'Merge K Sorted Lists': 'dsa/merge-two-sorted-lists/', 'Kth Largest Element': 'dsa/quick-sort/' },
   };
 
 

@@ -1129,7 +1129,7 @@ async function createNotification(env, b) {
   const title = String(b.title || '').trim().slice(0, 80), body = String(b.body || '').trim().slice(0, 160);
   let url = String(b.url || '/').trim();
   if (!title) throw httpError(400, 'Add a title.');
-  if (!/^\/(?!\/)/.test(url) && !/^https:\/\/yourtechbuddy101\.com\//.test(url)) throw httpError(400, 'The link must be a page on the site, like /dsa/?t=merge-sort');
+  if (!/^\/(?!\/)/.test(url) && !/^https:\/\/yourtechbuddy101\.com\//.test(url)) throw httpError(400, 'The link must be a page on the site, like /dsa/merge-sort/');
   const image = /^https:\/\/i\.ytimg\.com\//.test(b.image || '') ? b.image : '';
   const r = await env.DB.prepare('INSERT INTO notifications (title, body, url, image, created_at) VALUES (?, ?, ?, ?, ?)').bind(title, body, url, image, now()).run();
   return json({ id: r.meta.last_row_id, devices: (await env.DB.prepare('SELECT COUNT(*) n FROM push_subs').first()).n });

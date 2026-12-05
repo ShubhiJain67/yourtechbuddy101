@@ -19,7 +19,7 @@
 <script>
   // design patterns now live with the other LLD notes; keep old links (?p=strategy) working
   var p = new URLSearchParams(location.search).get('p');
-  location.replace('../lld/?t=patterns' + (p ? '&p=' + encodeURIComponent(p) : ''));
+  location.replace(p ? '../lld/' + encodeURIComponent(p) + '/' : '../lld/?t=patterns');
 </script>
 <link rel="canonical" href="../lld/?t=patterns">
 </head>

@@ -1,28 +1,34 @@
 # Usage:  make ship m="what you changed"
-# Commits everything, pushes to GitHub, and GitHub Pages puts it live on yourtechbuddy101.com (~1 min).
+# Builds once to check nothing is broken, commits everything, pushes to GitHub. GitHub Actions then builds the site
+# again and publishes it on yourtechbuddy101.com (~1–2 min; progress in the repo's Actions tab).
 
-.PHONY: ship status dev test api-deploy api-schema api-logs
+.PHONY: ship status build dev test api-deploy api-schema api-logs
 
 ship:
 ifndef m
 	$(error Add a message:  make ship m="what you changed")
 endif
-	node tools/build-data.mjs
+	node tools/build.mjs
 	git add -A
 	git diff --cached --quiet && echo "Nothing to ship." || git commit -m "$(m)"
 	git fetch origin main
 	git rebase origin/main
 	git push origin main
 	@echo ""
-	@echo "🚀 Shipped. Live on https://yourtechbuddy101.com in about a minute."
+	@echo "🚀 Shipped. Live on https://yourtechbuddy101.com in 1–2 minutes (watch it in the repo's Actions tab)."
 
 status:
 	@git status -sb
 
-# Preview the site locally at http://localhost:8000 (Ctrl+C to stop)
-dev:
+# Build the published site into _site/ (topic pages, sitemap, split data, versioned files)
+build:
+	node tools/build.mjs
+
+# Build, then preview the site exactly as it will be published at http://localhost:8000 (Ctrl+C to stop).
+# After editing a file, run make dev again (the build takes under a second).
+dev: build
 	@echo "Open http://localhost:8000  (Ctrl+C to stop)"
-	@python3 -m http.server 8000
+	@python3 -m http.server 8000 --directory _site
 
 # Run the API tests (plain Node, no installs; never touches the live API)
 test:

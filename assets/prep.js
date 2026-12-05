@@ -36,13 +36,13 @@
       D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat)).forEach((t) => {
         if (!D.cats.includes(t.cat)) return; // e.g. rate limiters: not interview DSA
         out.push({ id: `dsa:${t.key}`, track: 'dsa', kind: 'learn', chapter: t.cat, title: t.name, min: 30 + 20 * Math.min(3, (t.links || []).length),
-          href: `dsa/?t=${t.key}`, links: (t.links || []).slice(0, 3) });
+          href: `dsa/${t.key}/`, links: (t.links || []).slice(0, 3) });
       });
     }
     if (want.has('lld') && T) {
-      const sec = (k, min) => (T.get(k)?.items || []).forEach((it) => out.push({ id: `lld:${k}:${it.key}`, track: 'lld', kind: 'learn', chapter: T.get(k).title, title: it.name, min, href: `lld/?t=${k}&p=${it.key}` }));
+      const sec = (k, min) => (T.get(k)?.items || []).forEach((it) => out.push({ id: `lld:${k}:${it.key}`, track: 'lld', kind: 'learn', chapter: T.get(k).title, title: it.name, min, href: `lld/${it.key}/` }));
       sec('oop', 35); sec('principles', 35);
-      if (P) P.list.slice().sort((a, b) => P.cats.indexOf(a.cat) - P.cats.indexOf(b.cat)).forEach((p) => out.push({ id: `lld:patterns:${p.key}`, track: 'lld', kind: 'learn', chapter: `Design patterns: ${p.cat}`, title: p.name, min: 45, href: `lld/?t=patterns&p=${p.key}` }));
+      if (P) P.list.slice().sort((a, b) => P.cats.indexOf(a.cat) - P.cats.indexOf(b.cat)).forEach((p) => out.push({ id: `lld:patterns:${p.key}`, track: 'lld', kind: 'learn', chapter: `Design patterns: ${p.cat}`, title: p.name, min: 45, href: `lld/${p.key}/` }));
       sec('concurrency', 50);
     }
     if (want.has('lp') && C) {

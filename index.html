@@ -309,7 +309,7 @@
   const explorer = PX.mount({ svg: document.getElementById('dg'), info: document.getElementById('dg-info'), onShow: async (p) => {
     document.querySelectorAll('.ptabs [data-pat]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pat === p.key)));
     document.getElementById('dg-run').href = `playground/#lang=python&code=${PX.b64url(p.code)}`;
-    document.getElementById('dg-all').href = `lld/?t=patterns&p=${p.key}`;
+    document.getElementById('dg-all').href = YTB.topicUrl('lld', p.key);
     const w = document.getElementById('dg-watch'), v = await PX.videoFor(p);
     if (explorer.current !== p) return;
     w.hidden = !v; if (v) w.href = `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`;
@@ -327,7 +327,7 @@
   // the sorting engine is fetched only when this demo scrolls into view (on phones: when its tab is picked)
   const sxBox = document.getElementById('sx-bars').closest('.explorer');
   const sxIO = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; sxIO.disconnect();
-    YTB.loadScript('assets/gen/dsa-core.js?v=913a936235').then(initSort).catch(() => {}); }, { rootMargin: '300px' });
+    YTB.loadScript(YTB.root + 'assets/gen/dsa-core.js').then(initSort).catch(() => {}); }, { rootMargin: '300px' });
   sxIO.observe(sxBox);
   function initSort() {
   const SX = YTBDSA.player({ bars: document.getElementById('sx-bars'), note: document.getElementById('sx-note'),
@@ -335,7 +335,7 @@
   function showSort(key) {
     const t = YTBDSA.get(key);
     document.querySelectorAll('.sxtabs [data-sx]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sx === key)));
-    document.getElementById('sx-all').href = `dsa/?t=${key}`;
+    document.getElementById('sx-all').href = YTB.topicUrl('dsa', key);
     const lang = YTB.LS.get('ytb:lang', 'hi'), id = t.videos[lang] || Object.values(t.videos)[0];
     document.getElementById('sx-watch').href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
     SX.load(t);

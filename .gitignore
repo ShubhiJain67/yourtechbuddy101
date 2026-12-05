@@ -11,3 +11,10 @@ secrets/
 
 # files waiting to be deleted by hand
 _to_delete/
+
+# made by tools/build.mjs (make build / make dev); GitHub Actions builds the published copy
+_site/
+assets/gen/
+
+# scratch patch files (git am / git apply input)
+*.patch

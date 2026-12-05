@@ -2,9 +2,9 @@
 <html lang="en" data-public>
 <head>
 <meta charset="utf-8">
-<link rel="icon" type="image/png" href="../assets/favicon.png">
-<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<script src="../assets/theme.js"></script>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Low level design notes — YourTechBuddy</title>
 <!-- link previews (WhatsApp, LinkedIn, X, Instagram DMs) -->
@@ -20,146 +20,16 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://yourtechbuddy101.com/assets/og.jpg">
 <meta name="description" content="OOP fundamentals, SOLID design principles, all 23 design patterns and concurrency for low level design, with runnable Java examples and practice questions.">
+<link rel="canonical" href="https://yourtechbuddy101.com/lld/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="../courses/courses.css">
-<style>
-  .pl{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
-  /* chapter list, same look as the video course */
-  .plist{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;padding:0}
-  .plist .ph2{padding:14px 16px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1;background:var(--panel)}
-  .plist .ph2 b{font-size:15px} .plist .ph2 span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
-  .sec{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;background:none;border:0;border-top:1px solid var(--border);font:600 13px var(--mono);color:var(--text);cursor:pointer;text-align:left;text-decoration:none}
-  .grp:first-of-type .sec{border-top:0}
-  .sec:hover{background:var(--panel2)}
-  .sec .chev{flex:none;width:12px;color:var(--accent);transition:transform .15s}
-  .grp:not(.open) .sec .chev{transform:rotate(-90deg)}
-  .sec .st{flex:1;min-width:0} .sec .cnt{flex:none;font-weight:500;font-size:12px;color:var(--muted)}
-
-  .grp:not(.open) .kids{display:none}
-  .kids{padding-bottom:6px}
-  .topic{display:flex;gap:10px;align-items:flex-start;width:100%;padding:8px 16px;border:0;border-left:3px solid transparent;background:none;text-align:left;font-size:14px;color:var(--text);cursor:pointer}
-  .topic:hover{background:var(--panel2)}
-  .topic.current{background:var(--panel2);border-left-color:var(--accent);font-weight:600}
-  .topic .n{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);border:1px solid var(--border);color:var(--muted)}
-  .topic.done .n{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
-
-  .markrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)}
-  .markrow .ok{color:var(--ok);font-weight:600}
-  .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:13.5px;text-decoration:underline;padding:0}
-  /* the lesson video plays right in the topic */
-  .vid{display:flex;flex-direction:column;gap:8px}
-  /* locked topic: a faded taste of the notes, then what's inside, then the Premium box */
-  .pv{position:relative;display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
-  .pv .pv-body{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent);max-height:230px;overflow:hidden;pointer-events:none;user-select:none}
-  .pv .pv-body h3{margin:0 0 8px;font:600 15px var(--sans)} .pv .pv-body ol,.pv .pv-body ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
-  .pv-inside{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:var(--muted)} .pv-inside span{padding:4px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--border);color:var(--text)}
-  .vid[hidden],.lockbox[hidden],.tbody[hidden]{display:none}
-  .vframe{position:relative;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden;background:#000}
-  .vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .selfdone{display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:14px;font-weight:500;cursor:pointer}
-  .selfdone input{width:18px;height:18px;margin:0;accent-color:var(--ok);cursor:pointer}
-  @media (max-width:900px){ .selfdone{min-height:44px;padding:0 4px} .selfdone input{width:22px;height:22px} }
-  .swipe{display:none;margin:0 0 6px;font-size:13px;color:var(--muted)}
-  @media (max-width:640px){ .swipe{display:block} }
-  .self.solved{border-color:var(--ok)}
-  .vthumb{display:block;width:100%;padding:0;border:1px solid var(--border);cursor:pointer}
-  .vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.88;transition:opacity .15s}
-  .vthumb:hover img{opacity:1}
-  .vthumb .play{position:absolute;left:50%;top:50%;width:68px;height:48px;margin:-24px 0 0 -34px;border-radius:12px;background:#f00}
-  .vthumb .play::after{content:"";position:absolute;left:27px;top:14px;border-style:solid;border-width:10px 0 10px 17px;border-color:transparent transparent transparent #fff}
-  .vcap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
-  .vcap a{color:var(--muted)}
-  .vlock{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border:1.5px dashed var(--accent);border-radius:var(--r);background:var(--accent-soft)}
-  .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
-  .tbody{display:flex;flex-direction:column;gap:16px}
-  .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
-  .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
-  .plist .kids{padding:4px 0 8px}
-  .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
-  .vh{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
-  .vh h2{margin:0;font:600 24px/1.2 var(--sans);letter-spacing:-.01em}
-  .vh p{margin:6px 0 0;color:var(--muted);font-size:15.5px;max-width:62ch}
-  .vh .sp{flex:1} .vh > div:first-child{flex:1 1 360px;min-width:0}
-  .vh .nav{display:flex;gap:6px}
-  .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.55;max-width:75ch}
-  .tip{display:flex;gap:12px;padding:12px 16px;border-radius:var(--r-sm);background:var(--panel2);font-size:14.5px;line-height:1.55}
-  .tip b{flex:none;font-weight:600}
-  details.code{border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
-  details.code summary{padding:10px 14px;font-size:14px;font-weight:500;background:var(--panel2);list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
-  details.code summary::before{content:"▸";color:var(--faint);transition:transform .15s}
-  details.code[open] summary::before{transform:rotate(90deg)}
-  details.code pre{margin:0;padding:14px 16px;font:13px/1.6 var(--mono);overflow:auto;max-height:480px;background:var(--bg)}
-  .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .vid{display:flex;flex-direction:column;gap:10px}
-  .vid > b{font-weight:600}
-
-  .self{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
-  .self b{font-weight:600} .self p{margin:0;line-height:1.55;max-width:70ch}
-
-  /* design patterns: interactive class diagram */
-  .chip{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font:600 12px var(--mono);margin-bottom:8px}
-  .chip[hidden]{display:none}
-  .pat{display:flex;flex-direction:column;gap:10px}
-  .pat[hidden]{display:none}
-  .dgwrap{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:14px;overflow-x:auto}
-  .dgwrap svg{display:block;width:100%;min-width:560px;height:auto}
-  .info{min-height:46px;padding:10px 14px;background:var(--panel2);border-radius:var(--r-sm);font-size:14.5px;line-height:1.5}
-  .info b{font:600 14px var(--mono);color:var(--accent)}
-  .info .tip{color:var(--muted);background:none;padding:0;display:inline}
-  .when{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.55}
-  .when b{flex:none;font-weight:600}
-  .when span{color:var(--muted)}
-  .pts b{font-family:var(--mono);font-weight:600;font-size:13.5px}
-  .self-out[hidden]{display:none}
-  .self-out span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-  .self-out pre{margin:0;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel);border:1px solid var(--border);font:13px/1.55 var(--mono);white-space:pre-wrap}
-  .java{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
-  .java[hidden]{display:none}
-  .java b{font-weight:600}
-  @media (max-width:900px){
-    .pl{grid-template-columns:minmax(0,1fr)}
-    .plist{position:static;max-height:none;order:2}   /* chapters go below the topic on phones, like the course */
-    .view{padding:16px}
-    .vh .nav{width:100%} .vh .nav .btn{flex:1}
-
-  }
-
-  /* first visit on this device: a loading skeleton until we know what this visitor can open */
-  .pl.loading{position:relative;min-height:520px}
-  .pl.loading > *{visibility:hidden}
-  .pl.loading::before,.pl.loading::after{content:"";position:absolute;top:0;border-radius:var(--r);background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));background-size:200% 100%;animation:skel 1.2s infinite}
-  .pl.loading::before{left:0;width:250px;height:420px}
-  .pl.loading::after{left:272px;right:0;height:520px}
-  @media (max-width:900px){ .pl.loading::before{display:none} .pl.loading::after{left:0} }
-  @media (prefers-reduced-motion:reduce){ .pl.loading::before,.pl.loading::after{animation:none} }
-  #tbody.preview .code,#tbody.preview .acts,#tbody.preview .tip,#tbody.preview .self,#tbody.preview .markrow{display:none}
-  #tbody.preview .pts{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);max-height:220px;overflow:hidden}
-
-  /* ---------- LLD roadmap: every step opens the next unread topic in it ---------- */
-  .rm{position:relative;padding:20px 18px 22px;margin-bottom:18px}
-  .rm-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 4px 16px} .rm-h h2{margin:0;font:700 18px var(--sans)} .rm-h p{margin:0;font-size:13.5px;color:var(--muted)}
-  .rm-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-  .rm-lines path{fill:none;stroke:var(--border-strong);stroke-width:1.6}
-  .rm-lines path.on{stroke:var(--ok)}
-  .rm-rows{position:relative;display:flex;flex-direction:column;gap:30px}
-  .rm-row{display:flex;justify-content:center;gap:14px;flex-wrap:nowrap}
-  .rm-n{position:relative;flex:0 1 210px;min-width:0;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1.5px solid var(--border-strong);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:transform .12s,border-color .12s}
-  .rm-n:hover{transform:translateY(-2px);border-color:var(--accent)}
-  .rm-n b{font:600 14px var(--sans);line-height:1.25}
-  .rm-n small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rm-n .ov-bar{height:4px}
-  .rm-n.done{border-color:var(--ok);background:var(--ok-soft)}
-  .rm-n.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-  .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
-  .rm-n.prac{border-style:dashed}
-  @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
-</style>
+<link rel="stylesheet" href="/courses/courses.css">
+<link rel="stylesheet" href="/assets/pages/lld.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <a class="brand" href="/"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
   <div id="auth"></div>
 </header>
 
@@ -183,10 +53,10 @@
       </div>
       <ul class="pts" id="pts"></ul>
       <details class="code" open><summary id="code-t"></summary><pre id="code"></pre></details>
-      <div class="acts"><a class="btn primary" id="run" href="../playground/">▶ Run this code</a><span class="java" id="java" hidden><b>Java on GitHub:</b><span id="java-links"></span></span></div>
+      <div class="acts"><a class="btn primary" id="run" href="/playground/">▶ Run this code</a><span class="java" id="java" hidden><b>Java on GitHub:</b><span id="java-links"></span></span></div>
       <div class="tip"><b>Interviewers look for</b><span id="tip"></span></div>
       <div class="self"><b>Practise it yourself</b><p id="practice"></p><div class="self-out" id="self-out" hidden><span>Aim for output like</span><pre id="self-e"></pre></div>
-        <div class="acts"><a class="btn primary" id="self-go" href="../playground/">Solve it in the playground</a><label class="selfdone"><input type="checkbox" id="self-done"> I've solved it</label></div></div>
+        <div class="acts"><a class="btn primary" id="self-go" href="/playground/">Solve it in the playground</a><label class="selfdone"><input type="checkbox" id="self-done"> I've solved it</label></div></div>
       <div class="markrow" id="markrow"></div>
       </div>
       <div class="lockbox" id="lockbox" hidden></div>
@@ -196,256 +66,11 @@
 
 <footer></footer>
 
-<script src="../assets/config.js"></script>
-<script src="../assets/ytb.js"></script>
-<script src="../assets/lldtopics.js"></script>
-<script src="../assets/patterns.js"></script>
-<script src="../assets/lldcode.js"></script>
-<script>
-  const T = YTBLLDTopics, PX = YTBPatterns, $ = (id) => document.getElementById(id), esc = YTB.esc;
-  const q = new URLSearchParams(location.search);
-  // all 23 patterns as a chapter, grouped Creational → Structural → Behavioral
-  const PATTERNS = {
-    key: 'patterns', title: 'Design patterns', lesson: [],
-    intro: 'All 23 Gang of Four patterns. Hover a class in the diagram to see its role, then run the code.',
-    items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name))
-      .map((p) => ({ key: p.key, name: p.name, line: p.intent, pattern: p })),
-  };
-  // chapters in the same order as the LLD video course
-  const CHAPTERS = [T.get('oop'), T.get('principles'), PATTERNS, T.get('concurrency')];
-  const getCh = (k) => CHAPTERS.find((c) => c.key === k) || null;
-  let sec = getCh(q.get('t')) || CHAPTERS[0];
-  let idx = Math.max(0, sec.items.findIndex((x) => x.key === q.get('p')));
-  const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
-  // the first few topics of each chapter are free; the rest are part of the Premium pass
-  const FREE = 1; // only the first topic of each chapter is free
-  let acc = { unlocked: false, admin: false };
-  const isLocked = (i) => !acc.unlocked && i >= FREE;
-  const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
-  const openCh = new Set([sec.key]);
-  const b64 = (s) => YTB.b64url ? YTB.b64url(s) : btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  // what a locked topic shows: the first lines of its notes, faded, and a list of what Premium adds for it
-  function preview(title, lines, inside) {
-    return `<div class="pv"><div class="pv-body"><h3>${YTB.esc(title)}</h3><ul>${lines.map((x) => `<li>${YTB.esc(x)}</li>`).join('')}</ul></div>`
-      + `<div class="pv-inside"><b style="color:var(--text)">Inside this topic:</b>${inside.filter(Boolean).map((x) => `<span>${YTB.esc(x)}</span>`).join('')}</div></div>`;
-  }
-  function heading() { $('title').textContent = sec.title; $('intro').textContent = sec.intro; }
-
-  // matching course lesson: first by the topic's own name, then by the section (e.g. any "SOLID" lesson)
-  let lessons = null;
-  async function lessonFor(it) {
-    if (!lessons) {
-      lessons = [];
-      try {
-        (await YTB.getCourses()).forEach((c) => { let n = 0; (c.sections || []).forEach((s) => s.lessons.forEach((l) => {
-          // paid: only sent to the admin; owned: the viewer bought this course (so nothing shows as locked for them)
-          n++; if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, paid: l.paid === true, owned: !!(c.access && c.access.unlocked && !c.access.admin), admin: !!(c.access && c.access.admin), course: c.title, url: `../courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
-        })); });
-      } catch {}
-    }
-    const t = (x) => x.toLowerCase();
-    if (it.pattern) return lessons.find((l) => YTB.match(l.title, PX.list, (x) => [x.name, ...(x.aliases || [])]) === it.pattern) || null;
-    const own = t(it.name.replace(/\(.*?\)/g, '').trim());
-    return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
-  }
-
-  // the sidebar lists only the chapter you're in (picked from the main menu); Next carries on into the next chapter
-  function drawList() {
-    const r = read(), c = sec, done = (it) => !!r[c.key + ':' + it.key];
-    const nDone = c.items.filter(done).length;
-    let lastCat = null;
-    $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${nDone} of ${c.items.length} topics read</span></div><div class="kids">`
-      + c.items.map((it, i) => {
-        const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
-        return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
-      }).join('') + '</div>';
-    const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
-    if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
-  }
-  async function show(i) {
-    // past the last topic of a chapter, carry on into the next chapter (like the course)
-    const chs = CHAPTERS;
-    if (i >= sec.items.length || i < 0) {
-      const ci = chs.indexOf(sec), next = chs[(ci + (i < 0 ? -1 : 1) + chs.length) % chs.length];
-      sec = next; i = i < 0 ? sec.items.length - 1 : 0; openCh.add(sec.key);
-    }
-    idx = i; heading();
-    YTB.markNav(`lld/?t=${sec.key}`);
-    const it = sec.items[idx];
-    const locked = isLocked(idx);
-    // locked: only the title and the Premium box, nothing of the topic itself
-    $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
-    if (locked) $('lockbox').innerHTML = (it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
-      : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
-    drawMark();
-    $('name').textContent = it.name; $('line').textContent = it.line;
-    const p = it.pattern;
-    $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
-    if (p) {
-      // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
-      $('cat').textContent = p.cat;
-      board.show(p.key);
-      $('when').textContent = p.when;
-      $('pts').innerHTML = Object.values(p.boxes).map((b) => `<li><b>${esc(b.name)}</b> ${esc(b.info || '')}</li>`).join('');
-      $('code-t').textContent = `Python: the ${p.name} pattern in code`; $('code').textContent = p.code;
-      $('run').href = `../playground/#lang=python&code=${b64(p.code)}`;
-      $('tip').textContent = p.tip;
-      const s = PX.practiceFor(p);
-      $('practice').textContent = s ? `${s.title}: ${s.ask}` : `Use the ${p.name} pattern in a small example of your own.`;
-      $('self-out').hidden = !s; if (s) $('self-e').textContent = s.expect.join('\n');
-      $('self-go').href = `../playground/#lang=python&code=${b64(PX.practiceCode(p) || `# Practise the ${p.name} pattern\n`)}`;
-      window.LLDCode && LLDCode.forPattern(p).then((jv) => {
-        if (sec.items[idx] !== it || !jv) return;
-        $('java-links').innerHTML = jv.variants.map((x) => `<a class="btn sm" href="${LLDCode.github(x.path || jv.path)}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join(' ');
-        $('java').hidden = false;
-      }).catch(() => {});
-    } else {
-      $('pts').innerHTML = it.points.map((p) => `<li>${esc(p)}</li>`).join('');
-      $('code-t').textContent = `Java: ${it.code.title}`; $('code').textContent = it.code.java;
-      $('run').href = `../playground/#lang=java&code=${b64(it.code.java)}`;
-      $('tip').textContent = it.tip; $('practice').textContent = it.practice; $('self-out').hidden = true;
-      const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
-      $('self-go').href = `../playground/#lang=java&code=${b64(starter)}`;
-    }
-    $('self-done').checked = YTB.solved.has('lld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
-    document.title = `${it.name} — ${sec.title} — YourTechBuddy`;
-    history.replaceState(null, '', `?t=${sec.key}&p=${it.key}`);
-    drawList();
-    $('vid').hidden = true; $('vid').innerHTML = '';
-    if (locked) return; // locked: only the title and the Premium box, so no video either
-    const v = await lessonFor(it);
-    if (sec.items[idx] !== it || !v) return;
-    // the lesson's video plays here, above the notes
-    if (v.id) {
-      // a thumbnail until clicked: YouTube's player is heavy, so it only loads when someone wants to watch
-      $('vid').innerHTML = `<button type="button" class="vframe vthumb" data-yt="${esc(v.id)}" aria-label="Play video: ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"></span></button>
-        <div class="vcap"><span>▶ ${esc(v.title)}</span>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
-    } else {
-      $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the Premium package</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Buy premium package</button></div>`;
-    }
-    $('vid').hidden = false;
-  }
-  $('self-done').addEventListener('change', (e) => { YTB.solved.set('lld:' + keyOf(), e.target.checked); e.target.closest('.self').classList.toggle('solved', e.target.checked); });
-  $('vid').addEventListener('click', (e) => {
-    const t = e.target.closest('[data-yt]'); if (!t) return;
-    t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
-  });
-  // reading progress only changes when the reader says so
-  const keyOf = () => sec.key + ':' + sec.items[idx].key;
-  function drawMark() {
-    const done = !!read()[keyOf()];
-    $('markrow').innerHTML = done
-      ? `<span class="ok">✓ You've read this</span><button class="btn" data-mark="next">Next topic →</button><button class="linkbtn" data-mark="undo">Mark as unread</button>`
-      : `<button class="btn primary" data-mark="read">✓ Mark as read and continue</button>`;
-  }
-  $('markrow').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-mark]'); if (!b) return;
-    const r = read(), k = keyOf(), a = b.dataset.mark;
-    if (a === 'undo') delete r[k]; else if (a !== 'next') r[k] = Date.now();
-    YTB.LS.set(READ, r);
-    if (a === 'read') YTB.nudgeSignIn();
-    if (a === 'read' || a === 'next') { show(idx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    else { drawMark(); drawList(); }
-  });
-  $('plist').addEventListener('click', (e) => {
-    const ch = e.target.closest('[data-ch]');
-    if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
-    const b = e.target.closest('[data-i]'); if (!b) return;
-    sec = getCh(b.dataset.c) || sec; openCh.add(sec.key);
-    show(+b.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  $('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
-  document.addEventListener('keydown', (e) => {
-    if (overviewOn || e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
-  });
-  // no chapter in the link: the Low level design overview, every chapter as a card
-  const BLURB = {
-    oop: 'Classes, the four pillars, interfaces vs abstract classes, and how objects relate.',
-    principles: 'SOLID, DRY, KISS, YAGNI and the Law of Demeter, with before and after code.',
-    patterns: 'All 23 Gang of Four patterns as interactive class diagrams with runnable code.',
-    concurrency: 'Threads, locks, atomics, deadlocks and the patterns that keep shared data safe.',
-  };
-  let overviewOn = false;
-
-  /* ---------- the roadmap: OOP → principles → the three pattern families → concurrency → mock interviews ---------- */
-  const RM_NODES = {
-    oop: { title: 'OOP fundamentals', ch: 'oop' },
-    principles: { title: 'Design principles', ch: 'principles' },
-    creational: { title: 'Creational patterns', ch: 'patterns', cat: 'Creational' },
-    structural: { title: 'Structural patterns', ch: 'patterns', cat: 'Structural' },
-    behavioral: { title: 'Behavioural patterns', ch: 'patterns', cat: 'Behavioral' },
-    concurrency: { title: 'Concurrency', ch: 'concurrency' },
-    mocks: { title: 'Mock interviews', href: '../practice/?track=lld', sub: 'Practise with AI review' },
-  };
-  const RM_ROWS = [['oop'], ['principles'], ['creational', 'structural', 'behavioral'], ['concurrency'], ['mocks']];
-  const RM_EDGES = [['oop', 'principles'], ['principles', 'creational'], ['principles', 'structural'], ['principles', 'behavioral'],
-    ['creational', 'concurrency'], ['structural', 'concurrency'], ['behavioral', 'concurrency'], ['concurrency', 'mocks']];
-  function roadmap() {
-    const r = read();
-    const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.cat || it.pattern?.cat === n.cat).map((it) => ({ c, it })) : []; };
-    const learn = RM_ROWS.flat().filter((k) => RM_NODES[k].ch);
-    const nextK = learn.find((k) => items(RM_NODES[k]).some((x) => !r[x.c.key + ':' + x.it.key]));   // first step not finished
-    const node = (k) => {
-      const n = RM_NODES[k];
-      if (!n.ch) return `<a class="rm-n prac ${!nextK ? 'next' : ''}" data-rm="${k}" href="${n.href}"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small><div class="ov-bar"><i style="width:0"></i></div></a>`;
-      const xs = items(n), d = xs.filter((x) => r[x.c.key + ':' + x.it.key]).length, nx = xs.find((x) => !r[x.c.key + ':' + x.it.key]);
-      const state = d === xs.length ? 'done' : k === nextK ? 'next' : d ? 'started' : '';
-      // lands on what to do next: the first unread topic of this step (or the chapter once all are read)
-      const href = nx ? `?t=${nx.c.key}&p=${nx.it.key}` : `?t=${n.ch}`;
-      return `<a class="rm-n ${state}" data-rm="${k}" href="${href}" title="${nx ? `Next: ${esc(nx.it.name)}` : 'All read'}">
-        <b>${esc(n.title)}</b><small>${nx ? (d ? `Next: ${esc(nx.it.name)}` : `${xs.length} topics`) : '✓ All read'}</small>
-        <div class="ov-bar"><i style="width:${xs.length ? Math.round(d / xs.length * 100) : 0}%"></i></div></a>`;
-    };
-    return `<section class="panel rm" id="rm"><div class="rm-h"><h2>LLD roadmap</h2><p>Follow it top to bottom. Click any step to open the next topic to read in it.</p></div>
-      <svg class="rm-lines" aria-hidden="true"></svg><div class="rm-rows">${RM_ROWS.map((row) => `<div class="rm-row">${row.map(node).join('')}</div>`).join('')}</div></section>`;
-  }
-  function drawRmLines() {
-    const box = $('rm'); if (!box) return;
-    const svg = box.querySelector('.rm-lines'), b = box.getBoundingClientRect(), pos = {};
-    box.querySelectorAll('[data-rm]').forEach((n) => { const r = n.getBoundingClientRect(); pos[n.dataset.rm] = { x: r.left - b.left + r.width / 2, top: r.top - b.top, bot: r.bottom - b.top, done: n.classList.contains('done') }; });
-    svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
-    svg.innerHTML = RM_EDGES.filter(([a, z]) => pos[a] && pos[z]).map(([a, z]) => {
-      const p = pos[a], q2 = pos[z], my = (p.bot + q2.top) / 2;
-      return `<path class="${p.done ? 'on' : ''}" d="M${p.x},${p.bot} C${p.x},${my} ${q2.x},${my} ${q2.x},${q2.top}"/>`;
-    }).join('');
-  }
-  new ResizeObserver(() => drawRmLines()).observe(document.getElementById('ov'));
-  function drawOverview() {
-    overviewOn = true;
-    $('pl').hidden = true; $('ov').hidden = false;
-    $('title').textContent = 'Low level design';
-    $('intro').textContent = 'Everything you need for LLD rounds: OOP, design principles, all 23 design patterns and concurrency, then practise with mock interviews.';
-    document.title = 'Low level design notes — YourTechBuddy';
-    const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it, i) => ({ c, it, i, k: c.key + ':' + it.key })));
-    const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
-    const li = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
-    const next = flat.slice(li + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
-    $('ov').innerHTML = roadmap() + YTB.overview({
-      chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: `?t=${c.key}`, items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
-      cont: next && { href: `?t=${next.c.key}&p=${next.it.key}`, label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
-    });
-    requestAnimationFrame(drawRmLines);
-  }
-  // drawn from the address; sidebar chapters and overview cards switch in place (YTB.inPage), no reload
-  function route() {
-    const u = new URLSearchParams(location.search);
-    if (!u.get('t') && !u.get('p')) { $('vid').innerHTML = ''; YTB.markNav('lld/'); drawOverview(); return; }
-    overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
-    sec = getCh(u.get('t')) || CHAPTERS[0];
-    return show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
-  }
-  YTB.inPage(route);
-  window.addEventListener('ytb:synced', () => route()); // progress arrived from another device
-  // draw straight away from what we remember about this visitor's access; check with the server in the
-  // background and redraw only if it changed (first visit on a device shows a loading skeleton instead)
-  const known = YTB.accessNow();
-  if (known) { acc = known; route(); } else $('pl').classList.add('loading');
-  YTB.access().then((a) => {
-    const changed = !known || !!known.unlocked !== !!a.unlocked || !!known.admin !== !!a.admin;
-    acc = a || acc; $('pl').classList.remove('loading');
-    if (changed) route();
-  });
-</script>
+<script src="/assets/config.js"></script>
+<script src="/assets/ytb.js"></script>
+<script src="/assets/lldtopics.js"></script>
+<script src="/assets/patterns.js"></script>
+<script src="/assets/lldcode.js"></script>
+<script src="/assets/pages/lld.js"></script>
 </body>
 </html>

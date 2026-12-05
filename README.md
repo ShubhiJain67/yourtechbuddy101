@@ -13,17 +13,27 @@ The site is live at **https://yourtechbuddy101.com**.
 ## Everyday commands
 
 ```bash
-make dev                         # preview locally at http://localhost:8000
-make ship m="what you changed"   # commit and push; GitHub Pages is live in about a minute
+make dev                         # build, then preview locally at http://localhost:8000
+make ship m="what you changed"   # check the build, commit and push; live in 1–2 minutes
 make api-deploy                  # deploy backend changes (api/src/index.js)
 make api-logs                    # live backend logs
 ```
 
 ## How it fits together
 
-- **Frontend:** static files on GitHub Pages, served from the `main` branch of this repo. DNS is at GoDaddy: four A records for `@` pointing to 185.199.108–111.153, and a CNAME for `www` pointing to `shubhijain67.github.io`.
+- **Frontend:** a static site on GitHub Pages. Every push to `main` runs `.github/workflows/pages.yml`, which builds the site with `node tools/build.mjs` into `_site/` and publishes that (Settings → Pages → Source must be "GitHub Actions"). DNS is at GoDaddy: four A records for `@` pointing to 185.199.108–111.153, and a CNAME for `www` pointing to `shubhijain67.github.io`.
 - **Backend:** a Cloudflare Worker (`api/`) with a D1 database. It handles Google sign-in, per-user progress, admin course editing and YouTube import.
 - **Without the backend:** if `assets/config.js` is empty, the site still works. Courses come from `courses/courses.js`, and progress is saved in the browser only.
+
+## The build (tools/build.mjs)
+
+You edit the source files; the build makes the site that's published. Never edit `_site/` or `assets/gen/`: they're rebuilt every time and aren't in git.
+
+- **Topic data is split per chapter.** `assets/dsa.js` and `assets/hldtopics.js` are the sources. The build cuts them into `assets/gen/` so a page downloads only the chapter it shows, and checks the pieces add up to exactly the source.
+- **Every topic has its own page.** `/dsa/<topic>/`, `/lld/<topic>/`, `/hld/<topic>/` are made from `dsa/index.html`, `lld/index.html` and `hld/index.html` with the topic's own title, description, canonical link, structured data and a plain copy of the topic for search engines (Premium topics carry only their public preview). The page script (`assets/pages/<track>.js`) then draws the interactive topic, and links inside a track switch in place without a reload. The topic key is the address, so keep keys stable; old `?c= / ?t= / ?p=` links still open the right topic.
+- **`sitemap.xml` and `robots.txt`** list every public page and topic page. Submit `https://yourtechbuddy101.com/sitemap.xml` once in Google Search Console.
+- **Cache busting.** Every script and stylesheet reference gets `?v=<content hash>`, so a deploy reaches visitors at once.
+- **A new topic** needs nothing extra: add it to the source file and ship. A key that's reused or not a valid web address stops the build with the reason, and nothing is published.
 
 ## One-time backend setup (about 10 minutes)
 

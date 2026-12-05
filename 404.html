@@ -107,7 +107,7 @@
     document.getElementById('nf-path').textContent = path;
     document.getElementById('nf-url').textContent = location.host + path;
     // a near miss on a known section gets pointed at it
-    const known = [['course', '/dsa/', 'DSA'], ['lesson', '/dsa/', 'DSA'], ['dsa', '/dsa/', 'DSA'], ['lld', '/lld/', 'Low level design'], ['pattern', '/lld/?t=patterns', 'Design patterns'],
+    const known = [['course', '/dsa/', 'DSA'], ['lesson', '/dsa/', 'DSA'], ['dsa', '/dsa/', 'DSA'], ['lld', '/lld/', 'Low level design'], ['pattern', '/lld/', 'Design patterns'], ['hld', '/hld/', 'System design'], ['system', '/hld/', 'System design'],
       ['practi', '/practice/', 'Mock interviews'], ['interview', '/practice/', 'Mock interviews'], ['playground', '/playground/', 'Playground'], ['code', '/playground/', 'Playground']];
     const hit = known.find(([w]) => path.toLowerCase().includes(w));
     if (hit) {

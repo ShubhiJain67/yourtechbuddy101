@@ -85,7 +85,7 @@
       <div class="nf"><form id="form">
         <label>Title <small>Shown in bold. Keep it short, under about 50 characters.</small><input id="f-title" maxlength="80" required value="${esc(q.get('title') || 'New video: ')}"></label>
         <label>Short text <small>One line under the title.</small><textarea id="f-body" maxlength="160">${esc(q.get('body') || '')}</textarea></label>
-        <label>Opens <small>The page on the site to open, e.g. /dsa/?t=merge-sort or /courses/watch.html?c=lld&amp;v=VIDEO_ID</small><input id="f-url" required value="${esc(q.get('url') || '/')}"></label>
+        <label>Opens <small>The page on the site to open, e.g. /dsa/merge-sort/ or /courses/watch.html?c=lld&amp;v=VIDEO_ID</small><input id="f-url" required value="${esc(q.get('url') || '/')}"></label>
         <label>YouTube video (optional) <small>Video ID or link. Its thumbnail goes in the 🔔 list and in pop-ups that can show images.</small><input id="f-yt" value="${esc(q.get('yt') || '')}"></label>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" id="send">Send to everyone</button><span class="prog" id="prog"></span></div>
       </form>

@@ -8,6 +8,31 @@
   const apiOn = !!API;
   const authOn = apiOn && !!CFG.googleClientId;
   const ROOT = new URL('../', document.currentScript.src).pathname; // site root, e.g. "/"
+  /* ---- topic addresses: every DSA / LLD / system design topic has its own page, /dsa/<topic>/, /lld/<topic>/, /hld/<topic>/ ---- */
+  // chapters of each track for the sidebar: [chapter key, title, first topic]. tools/build.mjs fills this in from the topic files.
+  const NAV = /*BUILD:NAV*/{ dsa: [], lld: [], hld: [] }/*END:NAV*/;
+  // a topic page's title and search description. tools/build.mjs runs this same code for the generated pages, so they always agree.
+  /*BUILD:META*/const TRACK_NAMES = { dsa: 'DSA', lld: 'Low level design', hld: 'System design' };
+  const topicMeta = (track, name, intro) => {
+    const d = String(intro || '').replace(/\s+/g, ' ').trim();
+    return { title: `${name} — ${TRACK_NAMES[track]} | YourTechBuddy`, desc: d.length > 158 ? d.slice(0, 155).replace(/[\s,;:]+\S*$/, '') + '…' : d };
+  };/*END:META*/
+  const chapterUrl = (track, ch) => topicUrl(track, (NAV[track].find((c) => c[0] === ch) || [])[2]); // its first topic
+  const topicUrl = (track, key) => `${ROOT}${track}/${key ? encodeURIComponent(key) + '/' : ''}`;
+  // the topic in the address of a track page, '' on the track's overview
+  const pathTopic = (track) => {
+    const base = ROOT + track + '/', p = location.pathname.replace(/index\.html$/, '');
+    return p.startsWith(base) ? decodeURIComponent(p.slice(base.length).split('/')[0] || '') : '';
+  };
+  // title, description and canonical address, kept in step when a page switches topics in place
+  const showTopic = (track, key, name, intro) => setMeta({ ...topicMeta(track, name, intro), path: topicUrl(track, key) });
+  function setMeta({ title, desc, path }) {
+    if (title) document.title = title;
+    const set = (sel, attr, val) => { const el = document.head.querySelector(sel); if (el && val != null) el.setAttribute(attr, val); };
+    if (desc) { set('meta[name="description"]', 'content', desc); set('meta[property="og:description"]', 'content', desc); }
+    if (title) set('meta[property="og:title"]', 'content', title);
+    if (path) { const u = 'https://yourtechbuddy101.com' + path; set('link[rel="canonical"]', 'href', u); set('meta[property="og:url"]', 'content', u); }
+  }
 
   // learner progress that follows the account: topics read, solved problems, quiz ratings, company ticks
   const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz'];
@@ -682,27 +707,18 @@
     const item = (path, label, ic, extra = '') => `<a class="sn-item ${isOn(path) ? 'on' : ''}" href="${ROOT}${path}" title="${label}">${icon(ic)}<span>${label}</span>${extra}</a>`;
     const pr = isOn('practice/');
     const qs = new URLSearchParams(location.search);
-    const chSlug = (c) => c.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const courseOn = (slug) => here === ROOT + 'courses/watch.html' && qs.get('c') === slug;
     const kid = (href, label, on) => `<a class="sn-item sn-sub ${on ? 'on' : ''}" href="${ROOT}${href}">${label}</a>`;
+    const chapters = (track, alsoOn = () => false) => NAV[track].map(([k, title, first]) =>
+      kid(`${track}/${first}/`, esc(title), (isOn(track + '/') && document.body.dataset.ch === k) || alsoOn(k))).join('');
     // Topic sections: each has its own learning resources and mock interviews. Add a topic here.
     const SECTIONS = [
-      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
-        // chapters, like Low level design: each opens the notes with its videos inside
-        kids: () => {
-          const D = window.YTBDSA || window.YTBDSAIndex, cats = D ? D.cats : ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'];
-          const t = D && D.list.find((x) => x.key === qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : '') : '';
-          return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
-        } },
+      // each track lists its chapters; a chapter opens its first topic. The page marks the chapter you're in (body data-ch).
+      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'), kids: () => chapters('dsa') },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
-        // same order as the LLD course: OOP → principles → patterns → concurrency, then mock interviews
-        kids: () => { const t = isOn('lld/') ? qs.get('t') || '' : '';
-          return kid('lld/?t=oop', 'OOP fundamentals', t === 'oop') + kid('lld/?t=principles', 'Design principles', t === 'principles')
-            + kid('lld/?t=patterns', 'Design patterns', t === 'patterns' || isOn('patterns/')) + kid('lld/?t=concurrency', 'Concurrency', t === 'concurrency') + sub('lld', 'Mock interviews'); } },
+        kids: () => chapters('lld', (k) => k === 'patterns' && isOn('patterns/')) + sub('lld', 'Mock interviews') },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
-        kids: () => { const t = isOn('hld/') ? qs.get('t') || '' : '';
-          return [['basics', 'Foundations'], ['traffic', 'Networking and traffic'], ['data', 'Storing data'], ['distributed', 'Distributed systems'], ['async', 'Async and real-time'], ['architecture', 'Architecture patterns'], ['ai', 'AI and ML systems'], ['reliability', 'Reliability and security'], ['designs', 'Real designs']]
-            .map(([k, l]) => kid(`hld/?t=${k}`, l, t === k)).join('') + sub('hld', 'Mock interviews'); } },
+        kids: () => chapters('hld') + sub('hld', 'Mock interviews') },
     ];
     // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
     const section = (s) => {
@@ -710,9 +726,9 @@
       const on = /class="[^"]*\bon\b/.test(kids) || courseOn(s.course) || (pr && trackParam === s.key) || (s.on && s.on());
       const secOpen = { [s.key]: !!on };
       // the DSA overview already shows every chapter as a roadmap, so the sidebar doesn't list all 20 again
-      if (s.key === 'dsa' && isOn('dsa/') && !qs.get('c') && !qs.get('t')) secOpen.dsa = false;
+      if (s.key === 'dsa' && here === ROOT + 'dsa/' && !qs.get('c') && !qs.get('t')) secOpen.dsa = false;
       return `<div class="sn-sec ${secOpen[s.key] !== false ? 'open' : ''} ${on ? 'has-on' : ''}" data-sec="${s.key}">
-        <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
+        <div class="sn-grp-row"><a class="sn-item sn-sec-a ${s.on && s.on() && !/class="[^"]*\bon\b/.test(kids) && here === ROOT + s.href && location.search.length < 2 ? 'on' : ''}" href="${ROOT}${s.href}" title="${s.full}">${icon(s.ic)}<span>${s.label}</span></a>
           <button class="sn-grp-tog" data-sec-toggle="${s.key}" aria-label="Show ${s.label}" aria-expanded="${secOpen[s.key] !== false}">${icon('chev')}</button></div>
         <div class="sn-kids">${kids}</div></div>`;
     };
@@ -774,7 +790,7 @@
 
   /* ---------------- where the learner is: DSA + LLD reading progress and the next topic ---------------- */
   async function learnState() {
-    const need = [[window.YTBDSA ? 'YTBDSA' : 'YTBDSAIndex', 'assets/gen/dsa-index.js?v=4a01cb2148'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
+    const need = [[window.YTBDSA ? 'YTBDSA' : 'YTBDSAIndex', 'assets/gen/dsa-index.js'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
     await Promise.all(need.filter(([g]) => !window[g]).map(([, f]) => loadScript(ROOT + f).catch(() => {})));
     const track = (flat, r) => {
       const last = Object.entries(r).sort((a, b) => b[1] - a[1])[0];
@@ -786,13 +802,13 @@
     const D = window.YTBDSA || window.YTBDSAIndex; // names and chapters are all this needs
     if (D) {
       const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
-      out.dsa = track(list.map((t) => ({ k: t.key, name: t.name, href: `${ROOT}dsa/?t=${t.key}` })), LS.get('ytb:dsa-done', {}));
+      out.dsa = track(list.map((t) => ({ k: t.key, name: t.name, href: topicUrl('dsa', t.key) })), LS.get('ytb:dsa-done', {}));
     }
     const T = window.YTBLLDTopics, PX = window.YTBPatterns;
     if (T && PX) {
       const pats = { key: 'patterns', items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name)) };
       const flat = [T.get('oop'), T.get('principles'), pats, T.get('concurrency')].filter(Boolean)
-        .flatMap((c) => c.items.map((it) => ({ k: `${c.key}:${it.key}`, name: it.name, href: `${ROOT}lld/?t=${c.key}&p=${it.key}` })));
+        .flatMap((c) => c.items.map((it) => ({ k: `${c.key}:${it.key}`, name: it.name, href: topicUrl('lld', it.key) })));
       out.lld = track(flat, LS.get('ytb:lld-done', {}));
     }
     // the one thing to do next: the track touched most recently, else the start of DSA
@@ -807,10 +823,10 @@
     const items = [
       { g: 'Pages', t: 'Home', u: ROOT, ic: 'home' },
       { g: 'Pages', t: 'Send feedback', s: 'Report a bug or suggest something', u: ROOT + 'feedback/', ic: 'chat' },
-      { g: 'Pages', t: 'OOP fundamentals', u: ROOT + 'lld/?t=oop', ic: 'layers' },
-      { g: 'Pages', t: 'Design principles (SOLID)', u: ROOT + 'lld/?t=principles', ic: 'layers' },
-      { g: 'Pages', t: 'Design patterns (all 23)', u: ROOT + 'lld/?t=patterns', ic: 'pattern' },
-      { g: 'Pages', t: 'Concurrency', u: ROOT + 'lld/?t=concurrency', ic: 'layers' },
+      { g: 'Pages', t: 'OOP fundamentals', u: chapterUrl('lld', 'oop'), ic: 'layers' },
+      { g: 'Pages', t: 'Design principles (SOLID)', u: chapterUrl('lld', 'principles'), ic: 'layers' },
+      { g: 'Pages', t: 'Design patterns (all 23)', u: chapterUrl('lld', 'patterns'), ic: 'pattern' },
+      { g: 'Pages', t: 'Concurrency', u: chapterUrl('lld', 'concurrency'), ic: 'layers' },
       { g: 'Pages', t: 'DSA: patterns and algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
       { g: 'Pages', t: 'LLD mock interviews', u: ROOT + 'practice/?track=lld', ic: 'layers' },
@@ -826,15 +842,15 @@
     if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Notify about a new video', s: 'Bell + pop-ups for a new video', u: ROOT + 'admin/notify.html', ic: 'bell' }, { g: 'Studio', t: 'Started buying, didn\'t pay', s: 'Opened the payment window but left', u: ROOT + 'admin/abandoned.html', ic: 'tag' }, { g: 'Studio', t: 'Premium access', s: 'Give Premium to people by email', u: ROOT + 'admin/grants.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
-    (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
-    if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js?v=b6af1bd307').catch(() => {});
-    (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: `${ROOT}hld/?t=${s.key}&p=${it.key}`, ic: 'server' })));
-    (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}lld/?t=patterns&p=${p.key}`, ic: 'pattern' }));
+    (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: topicUrl('lld', it.key), ic: 'layers' })));
+    if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js').catch(() => {});
+    (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: topicUrl('hld', it.key), ic: 'server' })));
+    (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: topicUrl('lld', p.key), ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
     (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} ${(c.lpLabel || 'leadership principles').toLowerCase()}`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
-    if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js?v=4a01cb2148').catch(() => {});
-    ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: `${ROOT}dsa/?t=${t.key}`, ic: 'bars' }));
+    if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js').catch(() => {});
+    ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: topicUrl('dsa', t.key), ic: 'bars' }));
     const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
     probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
     return (cmdkItems = items);
@@ -921,7 +937,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
-    learnState, inPage, syncState, track, nudgeSignIn, perks, solved, creatorLine, nowPrice, saleLive, saleCfg, saleLeft, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
+    learnState, inPage, topicUrl, chapterUrl, topicMeta, showTopic, pathTopic, setMeta, syncState, track, nudgeSignIn, perks, solved, creatorLine, nowPrice, saleLive, saleCfg, saleLeft, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, icon, thumb,
   };
@@ -979,12 +995,15 @@
   /* pages that change chapter in place (DSA, LLD notes) move the sidebar highlight with this */
   /* In-page navigation: links to this same page (sidebar chapters, overview cards) swap the content in place
      instead of reloading. route() redraws the page from location; back and forward work too. */
-  function inPage(route) {
+  // pages that draw themselves from the address (DSA, LLD, system design, companies) switch in place on links inside their
+  // own folder: no reload, the address and history still change. scope: the folder, e.g. ROOT + 'dsa/' (default: this page only)
+  function inPage(route, scope) {
+    const mine = (u) => (scope ? u.pathname.startsWith(scope) : u.pathname === location.pathname);
     document.addEventListener('click', (e) => {
       const a = e.target.closest('a[href]');
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
       const u = new URL(a.href, location.href);
-      if (u.origin !== location.origin || u.pathname !== location.pathname || (u.hash && u.search === location.search)) return;
+      if (u.origin !== location.origin || !mine(u) || (u.hash && u.pathname === location.pathname && u.search === location.search)) return;
       e.preventDefault();
       if (u.pathname + u.search !== location.pathname + location.search) history.pushState(null, '', u.pathname + u.search);
       swap(route);
@@ -993,7 +1012,9 @@
   }
   function swap(route) {
     const go = () => { const r = route(); window.scrollTo({ top: 0 }); return r; };
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(go); else go();
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
+    const vt = document.startViewTransition(go); // a quick second click cancels the animation, not the switch
+    vt.ready.catch(() => {}); vt.finished.catch(() => {});
   }
   function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
   /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */

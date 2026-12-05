@@ -1060,7 +1060,7 @@ print("GST:     ", sum(i.accept(GstVisitor()) for i in cart))
           (c.sections || []).forEach((s) => s.lessons.forEach((l) => {
             n++;
             if (l.youtube || l.locked) lessons.push({ id: l.youtube, title: l.title, locked: !!l.locked, course: c.title,
-              url: `courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
+              url: `${window.YTB ? YTB.root : "/"}courses/watch.html?c=${encodeURIComponent(c.slug)}&${l.youtube ? 'v=' + l.youtube : 'l=' + n}` });
           }));
         });
       } catch {}

@@ -26,11 +26,13 @@
   }
 })();
 
-/* Topic links (?t=… on DSA / LLD / HLD) first paint the chapter overview, then redraw as the topic once the
-   page script (and, for signed-in visitors, the access check) has run, so the page jumped. Keep the content
-   hidden until that first draw: shown when #pl is no longer "loading", or after 2.5 s whatever happens. */
+/* Topic pages (/dsa/<topic>/, /lld/<topic>/, /hld/<topic>/, and old ?t=… links) carry a plain copy of the topic for
+   search engines; the page script then draws the real thing (after the access check for signed-in visitors). Keep the
+   content hidden until that first draw so nothing jumps: shown when #pl is no longer "loading", or after 2.5 s whatever
+   happens (then the plain copy is what you see). */
 (function () {
-  if (!/\/(dsa|lld|hld)\/(index\.html)?$/.test(location.pathname) || !/[?&][tp]=/.test(location.search)) return;
+  var p = location.pathname;
+  if (!(/\/(dsa|lld|hld)\/[^/]+\/?$/.test(p) && !/index\.html$/.test(p)) && !(/\/(dsa|lld|hld)\/(index\.html)?$/.test(p) && /[?&][tpc]=/.test(location.search))) return;
   var root = document.documentElement, st = document.createElement('style');
   st.textContent = 'html.ytb-boot main.page,html.ytb-boot body>footer{visibility:hidden}';
   document.head.appendChild(st);
