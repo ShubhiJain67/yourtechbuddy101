@@ -223,7 +223,7 @@
 
 <script src="../assets/config.js"></script>
 <script src="../assets/ytb.js"></script>
-<script src="../assets/hldtopics.js"></script>
+<script src="../assets/gen/hld.js?v=b6af1bd307"></script>
 <script>
   const T = YTBHLDTopics, $ = (id) => document.getElementById(id), esc = YTB.esc;
   // learn the building blocks first, then the full designs
@@ -278,7 +278,25 @@
     const pl = $('plist'), cur = pl.querySelector('.topic.current');
     if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
   }
+  // each chapter's full content comes in its own small file, fetched the first time the chapter opens
+  let showSeq = 0;
   function show(i) {
+    let s = sec;
+    if (i >= s.items.length || i < 0) { const ci = CHAPTERS.indexOf(s); s = CHAPTERS[(ci + (i < 0 ? -1 : 1) + CHAPTERS.length) % CHAPTERS.length]; i = i < 0 ? s.items.length - 1 : 0; }
+    const my = ++showSeq;
+    if (T.loaded(s.key)) { sec = s; showNow(i); prefetch(); return Promise.resolve(); }
+    $('pl').classList.add('loading');
+    return T.load(s.key).catch(() => YTB.toast("Couldn't load this chapter. Check your connection and try again.")).then(() => {
+      if (my !== showSeq) return; $('pl').classList.remove('loading'); sec = s;
+      if (T.loaded(s.key)) { showNow(i); prefetch(); } else { $('pl').hidden = true; $('ov').hidden = false; drawOverview(); }
+    });
+  }
+  // get the next chapter ready while the reader is on this one
+  function prefetch() {
+    const nx = CHAPTERS[CHAPTERS.indexOf(sec) + 1], idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    if (nx && !T.loaded(nx.key)) idle(() => T.load(nx.key).catch(() => {}));
+  }
+  function showNow(i) {
     // past the last topic of a chapter, carry on into the next chapter
     if (i >= sec.items.length || i < 0) {
       const ci = CHAPTERS.indexOf(sec);
@@ -521,8 +539,9 @@
     if (!u.get('t') && !u.get('p')) { $('vid').innerHTML = ''; YTB.markNav('hld/'); drawOverview(); return; }
     overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
     sec = getCh(u.get('t')) || CHAPTERS[0];
-    show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p'))));
-    if (u.get('s') === 'quiz' && steps.length) { step = steps.findIndex(([n]) => n === 'Quiz'); drawStep(); }
+    show(Math.max(0, sec.items.findIndex((x) => x.key === u.get('p')))).then(() => {
+      if (u.get('s') === 'quiz' && steps.length) { step = steps.findIndex(([n]) => n === 'Quiz'); drawStep(); }
+    });
   }
   YTB.inPage(route);
   window.addEventListener('ytb:synced', () => { if (overviewOn) route(); else { drawList(); drawMark(); } }); // progress arrived from another device
@@ -530,7 +549,7 @@
   if (known) { acc = known; route(); } else $('pl').classList.add('loading');
   YTB.access().then((a) => {
     const changed = !known || !!known.unlocked !== !!a.unlocked || !!known.admin !== !!a.admin;
-    acc = a || acc; $('pl').classList.remove('loading');
+    acc = a || acc; if (T.loaded(sec.key) || overviewOn) $('pl').classList.remove('loading'); // a chapter may still be loading
     if (changed) route();
   });
 </script>

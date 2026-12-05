@@ -690,8 +690,8 @@
       { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'),
         // chapters, like Low level design: each opens the notes with its videos inside
         kids: () => {
-          const D = window.YTBDSA, cats = D ? D.cats : ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'];
-          const t = D && D.get(qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : '') : '';
+          const D = window.YTBDSA || window.YTBDSAIndex, cats = D ? D.cats : ['Getting started', 'Sorting', 'Searching', 'Building blocks', 'Two pointers', 'Sliding window', 'Matrix', 'Linked lists', 'Stacks & queues', 'Recursion & backtracking', 'Trees', 'Heaps', 'Graphs', 'Greedy', 'Dynamic programming', 'Strings', 'Design', 'Bit manipulation', 'Math', 'Advanced', 'Rate limiters'];
+          const t = D && D.list.find((x) => x.key === qs.get('t')), c = isOn('dsa/') ? qs.get('c') || (t ? chSlug(t.cat) : '') : '';
           return cats.map((x) => kid(`dsa/?c=${chSlug(x)}`, x, c === chSlug(x))).join('');
         } },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
@@ -774,7 +774,7 @@
 
   /* ---------------- where the learner is: DSA + LLD reading progress and the next topic ---------------- */
   async function learnState() {
-    const need = [['YTBDSA', 'assets/dsa.js'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
+    const need = [[window.YTBDSA ? 'YTBDSA' : 'YTBDSAIndex', 'assets/gen/dsa-index.js?v=4a01cb2148'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
     await Promise.all(need.filter(([g]) => !window[g]).map(([, f]) => loadScript(ROOT + f).catch(() => {})));
     const track = (flat, r) => {
       const last = Object.entries(r).sort((a, b) => b[1] - a[1])[0];
@@ -783,7 +783,7 @@
       return { done: flat.filter((x) => r[x.k]).length, total: flat.length, next, lastAt: last ? last[1] : 0 };
     };
     const out = {};
-    const D = window.YTBDSA;
+    const D = window.YTBDSA || window.YTBDSAIndex; // names and chapters are all this needs
     if (D) {
       const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
       out.dsa = track(list.map((t) => ({ k: t.key, name: t.name, href: `${ROOT}dsa/?t=${t.key}` })), LS.get('ytb:dsa-done', {}));
@@ -827,14 +827,14 @@
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: `${ROOT}lld/?t=${s.key}&p=${it.key}`, ic: 'layers' })));
-    await loadScript(ROOT + 'assets/hldtopics.js').catch(() => {});
+    if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js?v=b6af1bd307').catch(() => {});
     (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: `${ROOT}hld/?t=${s.key}&p=${it.key}`, ic: 'server' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: `${ROOT}lld/?t=patterns&p=${p.key}`, ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
     (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} ${(c.lpLabel || 'leadership principles').toLowerCase()}`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
-    await loadScript(ROOT + 'assets/dsa.js').catch(() => {});
-    (window.YTBDSA?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: `${ROOT}dsa/?t=${t.key}`, ic: 'bars' }));
+    if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js?v=4a01cb2148').catch(() => {});
+    ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: `${ROOT}dsa/?t=${t.key}`, ic: 'bars' }));
     const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
     probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
     return (cmdkItems = items);
@@ -1090,7 +1090,7 @@
   /* The paywall box: paywall({ title, text }) returns HTML. Its buttons work anywhere on the page. */
   // what Premium adds, in numbers when the page has the data loaded
   function perks() {
-    const D = window.YTBDSA, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
+    const D = window.YTBDSA || window.YTBDSAIndex, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
     const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';

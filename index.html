@@ -303,7 +303,7 @@
 <script>
   const esc = YTB.esc;
   /* ================= Pattern explorer (engine + all 23 patterns in assets/patterns.js) ================= */
-  // the live demos need patterns.js and dsa.js (~500 KB): loaded after the page is up, so phones on slow networks see the page first
+  // the live demos run after the page is up, so phones on slow networks see the page first
   function initLive() {
   const PX = YTBPatterns;
   const explorer = PX.mount({ svg: document.getElementById('dg'), info: document.getElementById('dg-info'), onShow: async (p) => {
@@ -323,7 +323,13 @@
   });
   explorer.show('strategy');
 
-  /* ================= Sorting explorer (topics + player in assets/dsa.js) ================= */
+  /* ================= Sorting explorer (player from the generated DSA core file) ================= */
+  // the sorting engine is fetched only when this demo scrolls into view (on phones: when its tab is picked)
+  const sxBox = document.getElementById('sx-bars').closest('.explorer');
+  const sxIO = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; sxIO.disconnect();
+    YTB.loadScript('assets/gen/dsa-core.js?v=913a936235').then(initSort).catch(() => {}); }, { rootMargin: '300px' });
+  sxIO.observe(sxBox);
+  function initSort() {
   const SX = YTBDSA.player({ bars: document.getElementById('sx-bars'), note: document.getElementById('sx-note'),
     play: document.getElementById('sx-play'), step: document.getElementById('sx-step'), shuffle: document.getElementById('sx-new') }, { size: () => (innerWidth < 640 ? 8 : 14) });
   function showSort(key) {
@@ -336,6 +342,7 @@
   }
   document.querySelector('.sxtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sx]'); if (b) showSort(b.dataset.sx); });
   showSort('bubble-sort');
+  }
   }
 
   /* ================= hero: a small BFS that loops (static for reduced motion) ================= */

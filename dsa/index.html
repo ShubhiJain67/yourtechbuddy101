@@ -249,7 +249,7 @@
 
 <script src="../assets/config.js"></script>
 <script src="../assets/ytb.js"></script>
-<script src="../assets/dsa.js"></script>
+<script src="../assets/gen/dsa-core.js?v=913a936235"></script>
 <script src="../assets/codeview.js"></script>
 <script>
   const D = YTBDSA, esc = YTB.esc, $ = (id) => document.getElementById(id);
@@ -442,7 +442,22 @@
     if (a === 'read' || a === 'next') { move(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else { drawMark(); drawList(); }
   });
-  function go(key) { show(key); history.replaceState(null, '', `?c=${chOf(cur).key}&t=${cur.key}`); }
+  // each chapter's notes, code and practice come in their own small file, fetched the first time the chapter opens
+  let want = null;
+  const draw = (key) => { show(key); history.replaceState(null, '', `?c=${chOf(cur).key}&t=${cur.key}`); };
+  function go(key) {
+    const t = D.get(key); want = key;
+    if (t && !D.loaded(t.cat)) {
+      $('pl').classList.add('loading');
+      D.load(t.cat).catch(() => YTB.toast("Couldn't load this chapter. Check your connection and try again."))
+        .then(() => { if (want !== key) return; $('pl').classList.remove('loading'); if (D.loaded(t.cat)) go(key); else draw(key); });
+      return;
+    }
+    draw(key);
+    // get the next chapter ready while the reader is on this one
+    const nx = list[list.indexOf(cur) + 1], idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    if (nx && !D.loaded(nx.cat)) idle(() => D.load(nx.cat).catch(() => {}));
+  }
   const move = (d) => { const i = list.indexOf(cur); go(list[(i + d + list.length) % list.length].key); };
   $('plist').addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]'); if (b) { go(b.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -555,7 +570,7 @@
   if (known) { acc = known; route(); } else $('pl').classList.add('loading');
   YTB.access().then((a) => {
     const changed = !known || !!known.unlocked !== !!a.unlocked || !!known.admin !== !!a.admin;
-    acc = a || acc; $('pl').classList.remove('loading');
+    acc = a || acc; if (!want || D.loaded(D.get(want).cat)) $('pl').classList.remove('loading'); // a chapter may still be loading
     if (changed) route();
   });
 </script>

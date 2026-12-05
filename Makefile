@@ -7,6 +7,7 @@ ship:
 ifndef m
 	$(error Add a message:  make ship m="what you changed")
 endif
+	node tools/build-data.mjs
 	git add -A
 	git diff --cached --quiet && echo "Nothing to ship." || git commit -m "$(m)"
 	git fetch origin main
