@@ -213,7 +213,7 @@
       </div>
       <div id="list"></div>
       <div class="tips" id="lp-tips" hidden><b>How to practise these questions</b><ul><li>Write one real story per section in STAR form. Say "I", not "we", and end with a number.</li><li>The same story can cover two sections, but have at least 6 to 8 different ones ready.</li><li>AI feedback uses your daily AI reviews, shared with mock interviews. Answers are saved in this browser only.</li></ul></div>
-      <div class="tips" id="gen-tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed, one LLD and one HLD a day. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
+      <div class="tips" id="gen-tips"><b>How to use this list</b><ul>${co.tips.map((t) => `<li>${esc(t)}</li>`).join('')}<li>Mock interviews here are AI-reviewed: one LLD and one system design interview free, unlimited with Premium. <a href="${esc(YTB.config.topmate)}" target="_blank" rel="noopener">Book a 1:1 mock ↗</a> for a real interviewer.</li></ul></div>`;
     document.getElementById('b-star').onclick = (e) => { starOnly = !starOnly; YTB.LS.set(starKey(), starOnly); e.target.setAttribute('aria-pressed', starOnly); e.target.textContent = starOnly ? 'Show all' : '⭐ only'; document.body.classList.toggle('staronly', starOnly); };
     document.getElementById('b-fold').onclick = (e) => {
       const ds = [...document.querySelectorAll('details.sec')], open = !ds.some((d) => d.open);

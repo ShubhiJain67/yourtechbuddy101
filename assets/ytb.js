@@ -1116,7 +1116,7 @@
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return ['3 LLD and 3 system design mock interviews a day, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 7 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
+    return ['Unlimited LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 7 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
@@ -1206,7 +1206,7 @@
     d.className = 'ytb-modal';
     d.innerHTML = `<div class="ytb-modal-box welcome" role="dialog" aria-modal="true" aria-labelledby="ytb-w-h"><button class="x" aria-label="Close">×</button>
       <h2 id="ytb-w-h">You have Premium 🎉</h2><p>Everything on the site is open for the next year. Good places to start:</p>
-      <a class="wl" href="${ROOT}practice/"><b>Take a mock interview</b><span>An AI interviewer scores every step. 3 of each type, every day.</span></a>
+      <a class="wl" href="${ROOT}practice/"><b>Take a mock interview</b><span>An AI interviewer scores every step. As many as you like.</span></a>
       <a class="wl" href="${ROOT}companies/"><b>Open your company checklist</b><span>The must-do questions for the company you're interviewing with.</span></a>
       <a class="wl" href="${ROOT}dsa/"><b>Carry on with DSA</b><span>Every topic and video is unlocked.</span></a></div>`;
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });

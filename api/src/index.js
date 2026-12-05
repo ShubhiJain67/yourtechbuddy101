@@ -756,7 +756,8 @@ async function practiceRoutes(req, env, path, m, url) {
   if (path === '/api/practice/usage' && m === 'GET') {
     const user = await requireUser(req, env);
     const row = await env.DB.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(user.id, dayKey()).first();
-    return json({ used: row ? row.count : 0, limit: dailyLimit(env, user), startedToday: await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: !!user.isAdmin });
+    const paid = await isPaid(env, user);
+    return json({ used: row ? row.count : 0, limit: await dailyLimit(env, user), startedToday: paid ? {} : await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: paid, admin: !!user.isAdmin });
   }
   if (path === '/api/practice/attempts') {
     const user = await requireUser(req, env);
@@ -785,10 +786,11 @@ async function practiceRoutes(req, env, path, m, url) {
       if (!user.isAdmin) {
         const acc = (await mockAccess(env, user))[tr];
         const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${currentPrice(env)} for a year, access to the full website`;
-        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Every ${L} interview (${mocksPerDay(env)} a day) unlocks with ${pass}.`);
+        if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Unlimited ${L} interviews unlock with ${pass}.`);
         if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
-      if (!user.isAdmin && (await startedToday(env, user))[tr]) {
+      // Premium has no daily interview limit (only the fair-use cap on AI reviews, see dailyLimit)
+      if (!(await isPaid(env, user)) && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've started ${mocksPerDay(env)} ${SharedTracks.get(tr).label} interviews today, the daily limit. More unlock at 5:30 AM IST. You can keep working on the ones you started.`);
       }
       const t = now();
@@ -934,7 +936,8 @@ async function saveAttempt(env, id, data, step, status) {
     .bind(body, step, status, now(), id).first();
 }
 
-// One new LLD and one new HLD interview per person per day (the day resets at 00:00 UTC = 5:30 AM IST).
+// Daily interview starts for people without Premium (they also get only one free interview of each type, ever).
+// Premium has no interview limit. The day resets at 00:00 UTC = 5:30 AM IST.
 const mocksPerDay = (env) => Math.max(1, Number(env.MOCKS_PER_DAY) || 3);
 // how many interviews of each type were started today (removing one later doesn't give it back)
 async function startsToday(env, user) {
@@ -953,18 +956,22 @@ async function startedToday(env, user) {
   const n = await startsToday(env, user), lim = mocksPerDay(env);
   return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v >= lim]));
 }
-function dailyLimit(env, user) {
-  const base = Number(env.PRACTICE_DAILY_LIMIT) || 40; // ~6 steps × 3 interviews × 2 types, plus retries
-  return user.isAdmin ? Math.max(base, 50) : base;
+const isPaid = async (env, user) => user.isAdmin || !!(await passExpiry(env, user));
+// AI reviews a person can use per day. Premium mock interviews are unlimited; this fair-use cap (about 15 full interviews)
+// only stops one account or a script from using up the AI allowance the whole site shares. Stated in terms.html.
+async function dailyLimit(env, user) {
+  const free = Number(env.PRACTICE_DAILY_LIMIT) || 40;
+  if (user.isAdmin) return Math.max(free, 200);
+  return (await passExpiry(env, user)) ? Number(env.PREMIUM_DAILY_REVIEWS) || 100 : free;
 }
 async function spendQuota(env, user) {
-  const limit = dailyLimit(env, user);
+  const limit = await dailyLimit(env, user);
   const row = await env.DB.prepare(
     'INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 RETURNING count'
   ).bind(user.id, dayKey()).first();
   if (row.count > limit) {
     await refundQuota(env, user);
-    throw httpError(429, `You've used all ${limit} free AI reviews for today. They reset at 5:30 AM IST — your answers are saved.`);
+    throw httpError(429, `You've used today's ${limit} AI reviews, the daily fair-use limit. They reset at 5:30 AM IST — your answers are saved.`);
   }
 }
 async function refundQuota(env, user) {

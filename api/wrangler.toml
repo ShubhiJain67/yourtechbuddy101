@@ -7,7 +7,8 @@ preview_urls = false
 [vars]
 # AI reviews per person per day (admins get 50)
 PRACTICE_DAILY_LIMIT = "40"
-MOCKS_PER_DAY = "3"
+MOCKS_PER_DAY = "3"            # interviews a day without Premium (free users only get one of each type anyway)
+PREMIUM_DAILY_REVIEWS = "100"  # fair-use cap on AI reviews for Premium (unlimited interviews); stated in terms.html
 # Sites allowed to call this API (comma-separated).
 ALLOWED_ORIGINS = "https://yourtechbuddy101.com,https://www.yourtechbuddy101.com,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:5501"
 # Google OAuth Web Client ID (public, safe to commit). Paste yours here.

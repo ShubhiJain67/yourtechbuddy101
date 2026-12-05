@@ -120,7 +120,12 @@
   .sec-h .more{white-space:nowrap}
   .sx .sbars{flex:1;height:auto;min-height:200px;margin-top:4px}
   .sx .acts{justify-content:flex-start}
-  .sx .acts #sx-watch{margin-left:auto}
+  .sx .acts #sx-open{margin-left:auto}
+  .sx-ch{font-size:13px;color:var(--muted)}
+  .sx .vds{margin-top:10px}
+  .sx .sbars:empty{display:none}  /* visuals that are only a data structure (heaps, stacks) */
+  .sx .info small{display:block;margin-top:2px}
+  @media (max-width:640px){ .sx .top h3{flex-basis:100%} .sx .top .more-all{padding-top:4px;padding-bottom:4px} }
   .info{min-height:44px;margin:6px 0 12px;padding:0;font-size:14px;line-height:1.5;color:var(--muted)}
   .info b{font:600 13.5px var(--mono);color:var(--accent)}
   .info .tip{color:var(--muted)}
@@ -251,7 +256,7 @@
   </section>
 
   <div id="live" hidden>
-  <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Sorting</button></div></div>
+  <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Algorithms</button></div></div>
   <div class="live-row">
     <section class="panel explorer" aria-label="Design patterns">
       <div class="top">
@@ -270,23 +275,19 @@
         <a class="btn sm primary" id="dg-run" href="playground/">Run this code</a>
       </div>
     </section>
-    <section class="panel explorer sx" aria-label="Sorting algorithms">
+    <section class="panel explorer sx" aria-label="Algorithms, visualised">
       <div class="top">
-        <h3>Sorting algorithms</h3><a class="more-all" id="sx-all" href="dsa/">All algorithms →</a>
-        <div class="tabs sxtabs" role="tablist" aria-label="Choose a sorting algorithm">
-          <button role="tab" data-sx="bubble-sort" aria-selected="true">Bubble</button>
-          <button role="tab" data-sx="insertion-sort" aria-selected="false">Insertion</button>
-          <button role="tab" data-sx="merge-sort" aria-selected="false">Merge</button>
-          <button role="tab" data-sx="quick-sort" aria-selected="false">Quick</button>
-        </div>
+        <h3 id="sx-name">Algorithms, visualised</h3><span class="sx-ch" id="sx-ch"></span><a class="more-all" href="dsa/">All algorithms →</a>
       </div>
-      <div class="sbars" id="sx-bars" role="img" aria-label="Array being sorted"></div>
+      <div class="sbars" id="sx-bars" role="img" aria-label="An algorithm running step by step"></div>
+      <div class="vds" id="sx-ds" hidden></div>
       <div class="info" id="sx-note" aria-live="polite"></div>
       <div class="acts">
         <button class="btn sm primary" id="sx-play">▶ Play</button>
         <button class="btn sm" id="sx-step">Step</button>
         <button class="btn sm" id="sx-new">New array</button>
-        <a class="btn sm" id="sx-watch" target="_blank" rel="noopener">Video ↗</a>
+        <button class="btn sm" id="sx-next">Another algorithm</button>
+        <a class="btn sm" id="sx-open" href="dsa/">Open topic</a>
       </div>
     </section>
   </div>
@@ -329,19 +330,22 @@
   const sxIO = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; sxIO.disconnect();
     YTB.loadScript(YTB.root + 'assets/gen/dsa-core.js').then(initSort).catch(() => {}); }, { rootMargin: '300px' });
   sxIO.observe(sxBox);
+  // every DSA topic that has a step-by-step visual, one at random each visit; "Another algorithm" picks a different one
   function initSort() {
-  const SX = YTBDSA.player({ bars: document.getElementById('sx-bars'), note: document.getElementById('sx-note'),
+  const SX = YTBDSA.player({ bars: document.getElementById('sx-bars'), ds: document.getElementById('sx-ds'), note: document.getElementById('sx-note'),
     play: document.getElementById('sx-play'), step: document.getElementById('sx-step'), shuffle: document.getElementById('sx-new') }, { size: () => (innerWidth < 640 ? 8 : 14) });
-  function showSort(key) {
-    const t = YTBDSA.get(key);
-    document.querySelectorAll('.sxtabs [data-sx]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sx === key)));
-    document.getElementById('sx-all').href = YTB.topicUrl('dsa', key);
-    const lang = YTB.LS.get('ytb:lang', 'hi'), id = t.videos[lang] || Object.values(t.videos)[0];
-    document.getElementById('sx-watch').href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
-    SX.load(t);
+  const pool = YTBDSA.list.filter((t) => t.viz);
+  let cur = null;
+  function showAlgo() {
+    const rest = pool.filter((t) => t !== cur);
+    cur = rest[Math.floor(Math.random() * rest.length)];
+    document.getElementById('sx-name').textContent = cur.name;
+    document.getElementById('sx-ch').textContent = cur.cat;
+    document.getElementById('sx-open').href = YTB.topicUrl('dsa', cur.key);
+    SX.load(cur);
   }
-  document.querySelector('.sxtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sx]'); if (b) showSort(b.dataset.sx); });
-  showSort('bubble-sort');
+  document.getElementById('sx-next').addEventListener('click', showAlgo);
+  showAlgo();
   }
   }
 
