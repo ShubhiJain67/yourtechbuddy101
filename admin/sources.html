@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="../assets/favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<script src="../assets/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where buyers come from — YourTechBuddy</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="../courses/courses.css">
+<style>
+  .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{font:700 28px/1.2 var(--sans);letter-spacing:-.02em;margin:0;margin-right:auto}
+  h2{font:600 18px var(--sans);margin:28px 0 10px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+  .tile{padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .tile b{display:block;font:600 24px var(--mono)}
+  .tile span{font-size:13px;color:var(--muted)}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .bar label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  select,input[type=text]{padding:8px 10px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--panel);font:14px var(--sans);color:var(--text)}
+  .tw{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{font:600 12.5px var(--sans);color:var(--muted);background:var(--panel)}
+  td.n,th.n{text-align:right} td.n{font-family:var(--mono)}
+  tr.sub td:first-child{padding-left:28px} tr.sub td{color:var(--muted)}
+  tr:last-child td{border-bottom:0}
+  td .em{color:var(--muted);font-size:13px}
+  .builder{padding:16px 18px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+  .builder .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+  .builder .row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .out{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .out code{flex:1;min-width:240px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--bg);font:13px var(--mono);word-break:break-all}
+  .tip{font-size:13px;color:var(--muted);margin:10px 0 0}
+  .gate{max-width:480px;margin:60px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+  .gate b{color:var(--text);font-size:18px}
+  .note{font-size:13px;color:var(--muted);margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
+  <div id="auth"></div>
+</header>
+<main class="page" id="app"></main>
+<footer></footer>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/ytb.js"></script>
+<script>
+  /* Where Premium buyers (and sign-ups) came from: platform → placement → name, from tagged links and referrers.
+     Data: /api/admin/sources. Each visit's origin is captured in assets/ytb.js (captureSource). */
+  const { esc } = YTB, app = document.getElementById('app');
+  const gate = (h) => { app.innerHTML = `<div class="gate">${h}</div>`; };
+  const SITE = 'https://yourtechbuddy101.com';
+  const NAMES = { instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', telegram: 'Telegram', x: 'X (Twitter)', facebook: 'Facebook',
+    email: 'Email', creator: 'Creator link', google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yahoo: 'Yahoo', reddit: 'Reddit', github: 'GitHub', topmate: 'Topmate', 'in-app': 'An app’s browser', direct: 'Direct / unknown' };
+  const PLACES = {
+    instagram: ['bio', 'reel', 'story', 'post', 'comment', 'dm', 'broadcast'],
+    youtube: ['description', 'pinned-comment', 'community', 'shorts', 'channel-about'],
+    linkedin: ['post', 'profile', 'comment', 'dm', 'newsletter'],
+    whatsapp: ['group', 'channel', 'status', 'dm'],
+    telegram: ['channel', 'group', 'dm'],
+    x: ['post', 'bio', 'dm'],
+    facebook: ['post', 'group', 'page'],
+    email: ['newsletter', 'personal'],
+    other: [],
+  };
+  const PAGES = [['/', 'Home'], ['/dsa/', 'DSA'], ['/hld/', 'System design'], ['/lld/', 'Low level design'], ['/practice/', 'Mock interviews'], ['/dryrun/', 'Dry run visualiser'], ['/#plans', 'Premium (price box)'], ['custom', 'Another page…']];
+  const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  const label = (s) => NAMES[s] || s;
+  const rupees = (p) => '₹' + Math.round((p || 0) / 100).toLocaleString('en-IN');
+  const fmt = (t) => t ? new Date(t * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+
+  // "instagram|reel|dsa-roadmap" → parts; older accounts only have users.source ("youtube:video" or "creator:CODE")
+  function parts(touch, legacy) {
+    if (touch) { const [s, m = '', c = ''] = touch.split('|'); return { s, m, c }; }
+    if (legacy) { const [s, ...rest] = legacy.split(':'); return { s, m: s === 'youtube' ? 'description' : s === 'creator' ? 'link' : '', c: rest.join(':') }; }
+    return { s: 'direct', m: '', c: '' };
+  }
+
+  /* ---------- link builder ---------- */
+  function builder() {
+    return `<div class="builder">
+      <div class="row">
+        <label>Platform<select id="b-s">${Object.keys(PLACES).map((k) => `<option value="${k}">${k === 'other' ? 'Other…' : esc(label(k))}</option>`).join('')}</select></label>
+        <label>Where on it<select id="b-m"></select><input type="text" id="b-m2" placeholder="e.g. podcast" hidden></label>
+        <label>Name (reel, video, post)<input type="text" id="b-c" placeholder="e.g. dsa-roadmap or the video title"></label>
+        <label>Opens<select id="b-p">${PAGES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select><input type="text" id="b-p2" placeholder="/dsa/dijkstra/" hidden></label>
+        <label>Coupon (optional)<input type="text" id="b-k" placeholder="e.g. AKASH20"></label>
+      </div>
+      <label class="tip" id="b-s2w" hidden>Platform name <input type="text" id="b-s2" placeholder="e.g. discord"></label>
+      <div class="out"><code id="b-out"></code><button class="btn primary sm" id="b-copy">Copy link</button></div>
+      <p class="tip" id="b-tip"></p>
+    </div>`;
+  }
+  const TIPS = {
+    instagram: 'Reels and posts can’t hold clickable links: people tap the link in your bio. Make one link per placement (bio, story, DM…). To see which reel sold, change the bio link’s name to the reel you’re pushing that week, or send each reel’s link by DM/story.',
+    youtube: 'Use a different name for every video (its topic or title), so you can see exactly which video brought buyers.',
+  };
+  function wireBuilder() {
+    const $ = (id) => document.getElementById(id);
+    const sync = () => {
+      const s = $('b-s').value, places = PLACES[s];
+      $('b-s2w').hidden = s !== 'other';
+      if ($('b-m').dataset.for !== s) { $('b-m').innerHTML = places.map((p) => `<option>${p}</option>`).join('') + '<option value="other">other…</option>'; $('b-m').dataset.for = s; }
+      $('b-m2').hidden = $('b-m').value !== 'other';
+      $('b-p2').hidden = $('b-p').value !== 'custom';
+      const src = s === 'other' ? slug($('b-s2').value) : s, med = $('b-m').value === 'other' ? slug($('b-m2').value) : $('b-m').value;
+      let page = $('b-p').value === 'custom' ? ($('b-p2').value.trim() || '/') : $('b-p').value;
+      if (!page.startsWith('/')) page = '/' + page;
+      const [path, hash] = page.split('#');
+      const u = new URL(SITE + path);
+      if (src) u.searchParams.set('utm_source', src);
+      if (med) u.searchParams.set('utm_medium', med);
+      if (slug($('b-c').value)) u.searchParams.set('utm_campaign', slug($('b-c').value));
+      const k = $('b-k').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (k) u.searchParams.set('coupon', k);
+      $('b-out').textContent = u.href + (hash ? '#' + hash : '');
+      $('b-tip').textContent = TIPS[s] || '';
+    };
+    ['b-s', 'b-m', 'b-m2', 'b-c', 'b-p', 'b-p2', 'b-k', 'b-s2'].forEach((id) => $(id).addEventListener('input', sync));
+    $('b-copy').onclick = async (e) => { try { await navigator.clipboard.writeText($('b-out').textContent); e.target.textContent = 'Copied'; } catch { prompt('Copy this link:', $('b-out').textContent); } setTimeout(() => (e.target.textContent = 'Copy link'), 1500); };
+    sync();
+  }
+
+  /* ---------- report ---------- */
+  let data = null, days = 30, credit = 'first', depth = 2;
+  function groups() {
+    const by = new Map();
+    const key = (p) => [p.s, depth > 1 ? p.m : '', depth > 2 ? p.c : ''];
+    const add = (p, f) => { const k = key(p), id = k.join('|'); if (!by.has(id)) by.set(id, { k, signups: 0, sales: 0, revenue: 0 }); f(by.get(id)); };
+    for (const u of data.signups) add(parts(u.first_touch, u.legacy), (g) => g.signups++);
+    for (const s of data.sales) {
+      const p = credit === 'last' ? parts(s.last_touch || s.first_touch || s.user_first, s.legacy) : parts(s.first_touch || s.user_first, s.legacy);
+      add(p, (g) => { g.sales++; g.revenue += s.amount || 0; });
+    }
+    return [...by.values()].sort((a, b) => b.revenue - a.revenue || b.sales - a.sales || b.signups - a.signups);
+  }
+  function drawReport() {
+    const sales = data.sales, revenue = sales.reduce((n, s) => n + (s.amount || 0), 0);
+    const tagged = sales.filter((s) => s.first_touch || s.user_first || s.legacy).length;
+    const rows = groups();
+    document.getElementById('report').innerHTML = `
+      <div class="tiles"><div class="tile"><b>${sales.length}</b><span>Premium sales</span></div><div class="tile"><b>${rupees(revenue)}</b><span>revenue</span></div>
+        <div class="tile"><b>${data.signups.length}</b><span>sign-ups</span></div><div class="tile"><b>${sales.length ? Math.round((tagged / sales.length) * 100) : 0}%</b><span>of sales with a known origin</span></div></div>
+      <div class="tw"><table><thead><tr><th>Came from</th><th class="n">Sign-ups</th><th class="n">Sales</th><th class="n">Revenue</th><th class="n">Sign-up → sale</th></tr></thead><tbody>
+        ${rows.length ? rows.map((g) => `<tr><td><b>${esc(label(g.k[0]))}</b>${g.k[1] ? ` · ${esc(g.k[1])}` : ''}${g.k[2] ? ` · <span class="em">${esc(g.k[2])}</span>` : ''}</td>
+          <td class="n">${g.signups}</td><td class="n">${g.sales}</td><td class="n">${rupees(g.revenue)}</td><td class="n">${g.signups ? Math.round((g.sales / g.signups) * 100) + '%' : '—'}</td></tr>`).join('')
+        : '<tr><td colspan="5" style="color:var(--muted)">No sign-ups or sales in this period.</td></tr>'}
+      </tbody></table></div>
+      <h2>Recent sales</h2>
+      <div class="tw"><table><thead><tr><th>When</th><th class="n">Paid</th><th>First came from</th><th>Last came from (before paying)</th><th>Coupon / offer</th></tr></thead><tbody>
+        ${sales.slice(0, 50).map((s) => { const f = parts(s.first_touch || s.user_first, s.legacy), l = s.last_touch ? parts(s.last_touch) : null; const t = (p) => [label(p.s), p.m, p.c].filter(Boolean).map(esc).join(' · ');
+          return `<tr><td>${esc(fmt(s.paid_at))}</td><td class="n">${rupees(s.amount)}</td><td>${t(f)}</td><td>${l ? t(l) : '<span class="em">—</span>'}</td><td>${esc([s.coupon, s.offer === 'sale' ? 'sale price' : ''].filter(Boolean).join(' · ') || '—')}</td></tr>`; }).join('')
+        || '<tr><td colspan="5" style="color:var(--muted)">No sales in this period.</td></tr>'}
+      </tbody></table></div>
+      <p class="note">"First came from" is where the person first arrived from, ever. "Last" is their most recent arrival in the 30 days before paying. Sales before this tracking started only show the older "came from" (YouTube video or creator code), or Direct / unknown. Direct / unknown also covers typed-in visits and apps that hide where a click came from (WhatsApp often does).</p>`;
+  }
+  async function load() {
+    document.getElementById('report').innerHTML = '<div class="skel" style="height:240px"></div>';
+    try { data = await YTB.api('/api/admin/sources?days=' + days); }
+    catch (e) { document.getElementById('report').innerHTML = `<p class="note">Couldn't load: ${esc(e.message)}${e.status === 404 ? ' — deploy the API first (make api-deploy).' : ''}</p>`; return; }
+    drawReport();
+  }
+  function draw() {
+    app.innerHTML = `<div class="head"><h1>Where buyers come from</h1><a class="btn" href="people.html">All people</a></div>
+      <h2 style="margin-top:0">Make a tracked link</h2>${builder()}
+      <h2>Results</h2>
+      <div class="bar">
+        <label>Period <select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">All time</option></select></label>
+        <label>Credit the sale to <select id="credit"><option value="first">where they first came from</option><option value="last">where they came from last, before paying</option></select></label>
+        <label>Group by <select id="depth"><option value="1">Platform</option><option value="2" selected>Platform + where on it</option><option value="3">Every link (with names)</option></select></label>
+      </div>
+      <div id="report"></div>`;
+    wireBuilder();
+    document.getElementById('days').onchange = (e) => { days = Number(e.target.value); load(); };
+    document.getElementById('credit').onchange = (e) => { credit = e.target.value; drawReport(); };
+    document.getElementById('depth').onchange = (e) => { depth = Number(e.target.value); drawReport(); };
+    load();
+  }
+
+  (async () => {
+    if (!YTB.apiOn || !YTB.authOn) return gate('<b>Needs the API</b>');
+    if (!YTB.user) return;
+    if (!YTB.isAdmin) return gate('<b>Not authorised</b><span>This page is only for the site owner.</span>');
+    draw();
+  })();
+</script>
+</body>
+</html>

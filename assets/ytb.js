@@ -235,7 +235,7 @@
   }
   async function onCredential(resp) {
     try {
-      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential, src: LS.get('ytb:src', null) } });
+      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential, src: LS.get('ytb:src', null), first: LS.get('ytb:ft', null) } });
       session = r;
       LS.set('ytb:session', r);
       await mergeLocalProgress();
@@ -751,7 +751,7 @@
       ${item('playground/', 'Playground', 'code')}
       ${item('resume/', 'Resume review', 'doc')}
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
-      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/abandoned.html', 'Started buying', 'tag')}${item('admin/notify.html', 'Notify', 'bell')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('admin/grants.html', 'Premium access', 'me')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
+      ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/abandoned.html', 'Started buying', 'tag')}${item('admin/sources.html', 'Where buyers come from', 'bars')}${item('admin/notify.html', 'Notify', 'bell')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('admin/grants.html', 'Premium access', 'me')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
         <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
       </div>`;
@@ -842,7 +842,7 @@
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
     ];
     if (session) items.push({ g: 'Pages', t: 'My learning', u: ROOT + 'me/', ic: 'me' }, { g: 'Pages', t: 'My prep plan', s: 'A day-by-day calendar for your interview', u: ROOT + 'prep/', ic: 'cal' });
-    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Notify about a new video', s: 'Bell + pop-ups for a new video', u: ROOT + 'admin/notify.html', ic: 'bell' }, { g: 'Studio', t: 'Started buying, didn\'t pay', s: 'Opened the payment window but left', u: ROOT + 'admin/abandoned.html', ic: 'tag' }, { g: 'Studio', t: 'Premium access', s: 'Give Premium to people by email', u: ROOT + 'admin/grants.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
+    if (session && session.user.isAdmin) items.push({ g: 'Studio', t: 'People', s: 'Who signed in · emails · CSV', u: ROOT + 'admin/people.html', ic: 'me' }, { g: 'Studio', t: 'Notify about a new video', s: 'Bell + pop-ups for a new video', u: ROOT + 'admin/notify.html', ic: 'bell' }, { g: 'Studio', t: 'Started buying, didn\'t pay', s: 'Opened the payment window but left', u: ROOT + 'admin/abandoned.html', ic: 'tag' }, { g: 'Studio', t: 'Where buyers come from', s: 'Sales by Instagram reel, YouTube video… · tracked links', u: ROOT + 'admin/sources.html', ic: 'bars' }, { g: 'Studio', t: 'Premium access', s: 'Give Premium to people by email', u: ROOT + 'admin/grants.html', ic: 'me' }, { g: 'Studio', t: 'Coupons', s: 'Codes for influencers', u: ROOT + 'admin/coupons.html', ic: 'tag' }, { g: 'Studio', t: 'Feedback', s: 'What people sent from the feedback page', u: ROOT + 'admin/feedback.html', ic: 'chat' }, { g: 'Studio', t: 'Ideas', u: ROOT + 'ideas/', ic: 'idea' }, { g: 'Studio', t: 'Interview problems', u: ROOT + 'admin/problems.html', ic: 'puzzle' }, { g: 'Studio', t: 'Courses admin', u: ROOT + 'admin/', ic: 'admin' });
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: topicUrl('lld', it.key), ic: 'layers' })));
@@ -971,7 +971,7 @@
     const slug = 'pass';
     if (!session) { alertBox('Sign in first, then buy the Premium package.'); return false; }
     const code = coupon === undefined ? LS.get('ytb:coupon', '') : coupon;
-    const o = await api('/api/pay/order', { method: 'POST', body: { coupon: code || '' } });
+    const o = await api('/api/pay/order', { method: 'POST', body: { coupon: code || '', first: LS.get('ytb:ft', null), last: lastTouch() } });
     if (o.free) { forgetAccess(); track('purchase', { course: slug, coupon: code || '', free: true }); return true; } // 100% coupon: unlocked, no payment
     await loadScript(CFG.razorpayCheckout || 'https://checkout.razorpay.com/v1/checkout.js');
     track('checkout-open', { course: slug });
@@ -1256,9 +1256,43 @@
   }
   /* Which YouTube video sent this visitor: links in video descriptions carry ?utm_source=youtube&utm_campaign=<video>.
      The first one is remembered and saved to the account at sign-in (Umami reports the UTM tags on its own). */
+  /* Where a visit came from, for the admin "Where buyers come from" page: { s: platform, m: placement, c: name }.
+     Tagged links say it outright: ?utm_source=instagram&utm_medium=reel&utm_campaign=dsa-roadmap (make them on admin/sources.html).
+     Untagged visits fall back to the referring site (google → search) or the app's own browser (Instagram, LinkedIn…).
+     The first one is kept forever (ytb:ft, saved to the account); the latest one (ytb:lt, 30 days) is sent with a purchase. */
+  const REFERRERS = [[/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'], [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'],
+    [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'linkedin'], [/(^|\.)(t\.co|twitter\.com|x\.com)$/, 'x'], [/(^|\.)(t\.me|telegram\.org)$/, 'telegram'], [/(^|\.)(wa\.me|whatsapp\.com)$/, 'whatsapp'],
+    [/(^|\.)reddit\.com$/, 'reddit'], [/(^|\.)github\.com$/, 'github'], [/(^|\.)topmate\.io$/, 'topmate']];
+  const SEARCH = /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|yandex\.[a-z]+|ecosia\.org)$/;
+  function visitTouch(q, cp) {
+    const tag = (k) => (q.get(k) || '').trim().slice(0, 80);
+    if (tag('utm_source')) return { s: tag('utm_source'), m: tag('utm_medium'), c: tag('utm_campaign') };
+    if (q.get('yt')) return { s: 'youtube', m: 'description', c: tag('yt') };
+    if (cp) return { s: 'creator', m: 'link', c: cp };
+    let host = ''; try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch {}
+    if (host && host !== location.hostname) {
+      if (SEARCH.test(host)) return { s: (host.match(/google|bing|duckduckgo|yahoo|yandex|ecosia/) || ['search'])[0], m: 'search', c: '' };
+      const hit = REFERRERS.find(([re]) => re.test(host));
+      return { s: hit ? hit[1] : host, m: hit ? 'unknown' : 'referral', c: '' };
+    }
+    if (IN_APP) return { s: appName === 'this app' ? 'in-app' : appName.toLowerCase(), m: 'unknown', c: '' };
+    return null; // typed in, bookmark, or no information: doesn't replace an earlier origin
+  }
+  const lastTouch = () => { const t = LS.get('ytb:lt', null); return t && Date.now() - t.at < 30 * 86400e3 ? t : null; };
   function captureSource() {
     try {
       const q = new URLSearchParams(location.search);
+      const cpTag = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
+      // count each arrival once (in-app browsers keep the tags on every page of the visit)
+      let seen = ''; try { seen = sessionStorage.getItem('ytb:touch-seen') || ''; } catch {}
+      const t = visitTouch(q, cpTag), sig = t ? [t.s, t.m, t.c].join('|') : '';
+      if (t && seen !== sig) {
+        const touch = { ...t, page: location.pathname.replace(ROOT, '/'), at: Date.now() };
+        try { sessionStorage.setItem('ytb:touch-seen', sig); } catch {}
+        LS.set('ytb:lt', touch);
+        if (!LS.get('ytb:ft', null)) LS.set('ytb:ft', touch);
+        if (session) api('/api/me/source', { method: 'POST', body: { first: LS.get('ytb:ft', null) } }).catch(() => {});
+      }
       // influencer links: ?coupon=CODE is remembered and filled in at checkout
       const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
       if (cp) {

@@ -61,7 +61,7 @@ async function route(req, env) {
   if (path === '/api/health') return json({ ok: true });
   if (path === '/api/auth/google' && m === 'POST') return authGoogle(req, env);
   if (path === '/api/me' && m === 'GET') return json({ user: await requireUser(req, env) });
-  if (path === '/api/me/source' && m === 'POST') { const u = await requireUser(req, env); await saveSource(env, u.id, (await readJSON(req)).src); return json({ ok: true }); }
+  if (path === '/api/me/source' && m === 'POST') { const u = await requireUser(req, env), b = await readJSON(req); await saveSource(env, u.id, b.src); await saveFirstTouch(env, u.id, b.first); return json({ ok: true }); }
 
   if (path === '/api/dryrun/run' && m === 'POST') return dryrunRun(req, env);
   if (path === '/api/videos/links' && m === 'GET') return videoLinks(env, url.searchParams.get('ids') || '');
@@ -152,6 +152,7 @@ async function route(req, env) {
     }
     if (path === '/api/admin/users' && m === 'GET') return listUsers(env);
     if (path === '/api/admin/abandoned' && m === 'GET') return listAbandoned(env);
+    if (path === '/api/admin/sources' && m === 'GET') return listSources(env, url);
     if (path === '/api/admin/notify' && m === 'GET') return notifyOverview(env);
     if (path === '/api/admin/notify' && m === 'POST') return createNotification(env, await readJSON(req));
     if ((mt = path.match(/^\/api\/admin\/notify\/(\d+)\/send$/)) && m === 'POST') return sendPushBatch(env, Number(mt[1]), await readJSON(req));
@@ -242,10 +243,31 @@ async function saveSource(env, userId, src) {
   catch {} // source column not added yet (migration 0008)
 }
 
+// a visit's origin as "platform|placement|name" (e.g. "instagram|reel|dsa-roadmap"); see captureSource in assets/ytb.js
+const touchPart = (v, n) => String(v || '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, n);
+function touchStr(t) {
+  if (!t || typeof t !== 'object') return '';
+  const s = touchPart(t.s, 24); if (!s) return '';
+  return [s, touchPart(t.m, 24), touchPart(t.c, 80)].join('|');
+}
+// the first place a person came from, kept forever (only set once)
+async function saveFirstTouch(env, userId, t) {
+  const v = touchStr(t); if (!v) return;
+  try { await env.DB.prepare("UPDATE users SET first_touch = ? WHERE id = ? AND first_touch = ''").bind(v, userId).run(); }
+  catch {} // column not added yet (migration 0021)
+}
+// stored separately from the order row so a missing migration can never block a payment
+async function saveOrderTouches(env, orderId, user, b) {
+  try {
+    const first = touchStr(b.first) || (await env.DB.prepare('SELECT first_touch FROM users WHERE id = ?').bind(user.id).first())?.first_touch || '';
+    await env.DB.prepare('UPDATE purchases SET first_touch = ?, last_touch = ? WHERE razorpay_order_id = ?').bind(first, touchStr(b.last), orderId).run();
+  } catch {} // columns not added yet (migration 0021)
+}
+
 const adminList = (env) => (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
 async function authGoogle(req, env) {
-  const { credential, src } = await readJSON(req);
+  const { credential, src, first } = await readJSON(req);
   if (!credential) throw httpError(400, 'Missing credential');
   const g = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
   const t = now();
@@ -257,6 +279,7 @@ async function authGoogle(req, env) {
   ).bind(g.sub, g.email, g.name || '', g.picture || '', t, t).first();
 
   await saveSource(env, row.id, src);
+  await saveFirstTouch(env, row.id, first);
   const user = {
     id: row.id,
     email: g.email,
@@ -1199,6 +1222,24 @@ async function listAbandoned(env) {
   return json({ people: left, came_back, started: rows.length });
 }
 
+/* ---------- Where paying users came from (admin/sources.html) ---------- */
+async function listSources(env, url) {
+  const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 0, 0), 3650), since = days ? now() - days * 86400 : 0;
+  const admins = new Set(adminList(env));
+  const pcols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('purchases')").all()).results.map((r) => r.name));
+  const ucols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('users')").all()).results.map((r) => r.name));
+  const uft = ucols.has('first_touch') ? 'u.first_touch' : "''", usrc = ucols.has('source') ? 'u.source' : "''";
+  const sales = (await env.DB.prepare(`SELECT p.id, p.amount, p.paid_at, p.coupon_code AS coupon, p.offer,
+      ${pcols.has('first_touch') ? 'p.first_touch' : "''"} AS first_touch, ${pcols.has('last_touch') ? 'p.last_touch' : "''"} AS last_touch,
+      ${uft} AS user_first, ${usrc} AS legacy, u.email, u.name
+    FROM purchases p JOIN users u ON u.id = p.user_id
+    WHERE p.status = 'paid' AND p.paid_at >= ? ORDER BY p.paid_at DESC LIMIT 5000`).bind(since).all()).results
+    .filter((r) => !admins.has(String(r.email).toLowerCase()));
+  const signups = (await env.DB.prepare(`SELECT ${uft} AS first_touch, ${usrc} AS legacy, u.email, u.created_at FROM users u WHERE u.created_at >= ? LIMIT 20000`).bind(since).all()).results
+    .filter((r) => !admins.has(String(r.email).toLowerCase())).map(({ first_touch, legacy, created_at }) => ({ first_touch, legacy, created_at }));
+  return json({ days, sales, signups });
+}
+
 /* ---------- Clarifying questions (mock interview chat) ---------- */
 const CHAT_PER_ATTEMPT = 20;
 const CHAT_SCHEMA = {
@@ -1494,6 +1535,7 @@ async function payRoutes(req, env, path, m) {
       const id = 'free_' + crypto.randomUUID();
       await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount) VALUES (?, ?, 0, 'INR', ?, 'created', ?, ?, ?)")
         .bind(user.id, course.slug, id, now(), q.coupon, q.discount).run();
+      await saveOrderTouches(env, id, user, b);
       const done = await markPaid(env, id, '');
       return json({ free: true, course: course.title, expires_at: done.expires_at });
     }
@@ -1513,6 +1555,7 @@ async function payRoutes(req, env, path, m) {
     }
     await env.DB.prepare("INSERT INTO purchases (user_id, course_slug, amount, currency, razorpay_order_id, status, created_at, coupon_code, discount, offer) VALUES (?, ?, ?, 'INR', ?, 'created', ?, ?, ?, ?)")
       .bind(user.id, course.slug, amount, o.id, now(), q.coupon, q.discount, q.saleWon ? 'sale' : null).run();
+    await saveOrderTouches(env, o.id, user, b);
     return json({ order_id: o.id, amount, currency: 'INR', key_id: env.RAZORPAY_KEY_ID, course: course.title, days: accessDays(env), name: user.name || '', email: user.email || '', coupon: q.coupon });
   }
   if (path === '/api/pay/verify' && m === 'POST') {
