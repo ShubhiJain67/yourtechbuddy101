@@ -255,7 +255,9 @@
   const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|LinkedInApp|Snapchat|Line\/|musical_ly|BytedanceWebview|Twitter/i.test(UA);
   const ANDROID = /Android/i.test(UA);
   const appName = /Instagram/i.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA) ? 'Facebook' : /LinkedIn/i.test(UA) ? 'LinkedIn' : 'this app';
-  const chromeIntent = () => `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+  // the link to reopen in the real browser keeps an influencer's coupon, which lives in this app's storage, not in the new browser's
+  const outUrl = () => { const u = new URL(location.href), c = LS.get('ytb:coupon', ''); if (c && !u.searchParams.get('coupon')) u.searchParams.set('coupon', c); return u; };
+  const chromeIntent = () => { const u = outUrl(); return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`; };
   function openOutsideBox() {
     return `<div class="ytb-out"><b>Open in your browser to sign in</b><p>${appName}'s built-in browser doesn't allow Google sign-in. Your page opens right where you are.</p>
       ${ANDROID ? `<a class="btn primary" href="${chromeIntent()}">Open in Chrome</a>`
@@ -273,7 +275,8 @@
     if (e.target.closest('[data-open-out]')) { openOutside(); return; }
     const c = e.target.closest('[data-copy-link]'); if (!c) return;
     const done = () => { c.textContent = 'Link copied ✓'; };
-    (navigator.clipboard ? navigator.clipboard.writeText(location.href).then(done) : Promise.reject()).catch(() => { prompt('Copy this link:', location.href); });
+    const href = outUrl().href;
+    (navigator.clipboard ? navigator.clipboard.writeText(href).then(done) : Promise.reject()).catch(() => { prompt('Copy this link:', href); });
   });
   async function renderGoogleButton(el, opts = {}) {
     if (IN_APP) {
