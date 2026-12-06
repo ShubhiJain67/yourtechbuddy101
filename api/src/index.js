@@ -256,6 +256,12 @@ async function saveFirstTouch(env, userId, t) {
   try { await env.DB.prepare("UPDATE users SET first_touch = ? WHERE id = ? AND first_touch = ''").bind(v, userId).run(); }
   catch {} // column not added yet (migration 0021)
 }
+// the visit that led to creating the account: only for accounts created in this sign-in
+async function saveSignupTouch(env, userId, tch, t) {
+  const v = touchStr(tch); if (!v) return;
+  try { await env.DB.prepare("UPDATE users SET signup_touch = ? WHERE id = ? AND signup_touch = '' AND created_at >= ?").bind(v, userId, t - 120).run(); }
+  catch {} // column not added yet (migration 0022)
+}
 // stored separately from the order row so a missing migration can never block a payment
 async function saveOrderTouches(env, orderId, user, b) {
   try {
@@ -267,7 +273,7 @@ async function saveOrderTouches(env, orderId, user, b) {
 const adminList = (env) => (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
 async function authGoogle(req, env) {
-  const { credential, src, first } = await readJSON(req);
+  const { credential, src, first, last } = await readJSON(req);
   if (!credential) throw httpError(400, 'Missing credential');
   const g = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
   const t = now();
@@ -280,6 +286,7 @@ async function authGoogle(req, env) {
 
   await saveSource(env, row.id, src);
   await saveFirstTouch(env, row.id, first);
+  await saveSignupTouch(env, row.id, last || first, t);
   const user = {
     id: row.id,
     email: g.email,
@@ -1228,15 +1235,15 @@ async function listSources(env, url) {
   const admins = new Set(adminList(env));
   const pcols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('purchases')").all()).results.map((r) => r.name));
   const ucols = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('users')").all()).results.map((r) => r.name));
-  const uft = ucols.has('first_touch') ? 'u.first_touch' : "''", usrc = ucols.has('source') ? 'u.source' : "''";
+  const uft = ucols.has('first_touch') ? 'u.first_touch' : "''", usrc = ucols.has('source') ? 'u.source' : "''", usig = ucols.has('signup_touch') ? 'u.signup_touch' : "''";
   const sales = (await env.DB.prepare(`SELECT p.id, p.amount, p.paid_at, p.coupon_code AS coupon, p.offer,
       ${pcols.has('first_touch') ? 'p.first_touch' : "''"} AS first_touch, ${pcols.has('last_touch') ? 'p.last_touch' : "''"} AS last_touch,
-      ${uft} AS user_first, ${usrc} AS legacy, u.email, u.name
+      ${uft} AS user_first, ${usig} AS signup_touch, ${usrc} AS legacy, u.email, u.name
     FROM purchases p JOIN users u ON u.id = p.user_id
     WHERE p.status = 'paid' AND p.paid_at >= ? ORDER BY p.paid_at DESC LIMIT 5000`).bind(since).all()).results
     .filter((r) => !admins.has(String(r.email).toLowerCase()));
-  const signups = (await env.DB.prepare(`SELECT ${uft} AS first_touch, ${usrc} AS legacy, u.email, u.created_at FROM users u WHERE u.created_at >= ? LIMIT 20000`).bind(since).all()).results
-    .filter((r) => !admins.has(String(r.email).toLowerCase())).map(({ first_touch, legacy, created_at }) => ({ first_touch, legacy, created_at }));
+  const signups = (await env.DB.prepare(`SELECT ${uft} AS first_touch, ${usig} AS signup_touch, ${usrc} AS legacy, u.email, u.created_at FROM users u WHERE u.created_at >= ? LIMIT 20000`).bind(since).all()).results
+    .filter((r) => !admins.has(String(r.email).toLowerCase())).map(({ first_touch, signup_touch, legacy, created_at }) => ({ first_touch, signup_touch, legacy, created_at }));
   return json({ days, sales, signups });
 }
 

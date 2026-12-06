@@ -135,9 +135,11 @@
     const by = new Map();
     const key = (p) => [p.s, depth > 1 ? p.m : '', depth > 2 ? p.c : ''];
     const add = (p, f) => { const k = key(p), id = k.join('|'); if (!by.has(id)) by.set(id, { k, signups: 0, sales: 0, revenue: 0 }); f(by.get(id)); };
-    for (const u of data.signups) add(parts(u.first_touch, u.legacy), (g) => g.signups++);
+    // "first": where they first ever came from; "signup": the visit that led to the account; "last": the visit before paying
+    for (const u of data.signups) add(credit === 'first' ? parts(u.first_touch, u.legacy) : parts(u.signup_touch || u.first_touch, u.legacy), (g) => g.signups++);
     for (const s of data.sales) {
-      const p = credit === 'last' ? parts(s.last_touch || s.first_touch || s.user_first, s.legacy) : parts(s.first_touch || s.user_first, s.legacy);
+      const first = s.first_touch || s.user_first;
+      const p = credit === 'last' ? parts(s.last_touch || s.signup_touch || first, s.legacy) : credit === 'signup' ? parts(s.signup_touch || first, s.legacy) : parts(first, s.legacy);
       add(p, (g) => { g.sales++; g.revenue += s.amount || 0; });
     }
     return [...by.values()].sort((a, b) => b.revenue - a.revenue || b.sales - a.sales || b.signups - a.signups);
@@ -155,12 +157,13 @@
         : '<tr><td colspan="5" style="color:var(--muted)">No sign-ups or sales in this period.</td></tr>'}
       </tbody></table></div>
       <h2>Recent sales</h2>
-      <div class="tw"><table><thead><tr><th>When</th><th class="n">Paid</th><th>First came from</th><th>Last came from (before paying)</th><th>Coupon / offer</th></tr></thead><tbody>
+      <div class="tw"><table><thead><tr><th>When</th><th class="n">Paid</th><th>First came from</th><th>Signed up from</th><th>Bought from</th><th>Coupon / offer</th></tr></thead><tbody>
         ${sales.slice(0, 50).map((s) => { const f = parts(s.first_touch || s.user_first, s.legacy), l = s.last_touch ? parts(s.last_touch) : null; const t = (p) => [label(p.s), p.m, p.c].filter(Boolean).map(esc).join(' · ');
-          return `<tr><td>${esc(fmt(s.paid_at))}</td><td class="n">${rupees(s.amount)}</td><td>${t(f)}</td><td>${l ? t(l) : '<span class="em">—</span>'}</td><td>${esc([s.coupon, s.offer === 'sale' ? 'sale price' : ''].filter(Boolean).join(' · ') || '—')}</td></tr>`; }).join('')
-        || '<tr><td colspan="5" style="color:var(--muted)">No sales in this period.</td></tr>'}
+          const g = s.signup_touch ? parts(s.signup_touch) : null, dash = '<span class="em">—</span>';
+          return `<tr><td>${esc(fmt(s.paid_at))}</td><td class="n">${rupees(s.amount)}</td><td>${t(f)}</td><td>${g ? t(g) : dash}</td><td>${l ? t(l) : dash}</td><td>${esc([s.coupon, s.offer === 'sale' ? 'sale price' : ''].filter(Boolean).join(' · ') || '—')}</td></tr>`; }).join('')
+        || '<tr><td colspan="6" style="color:var(--muted)">No sales in this period.</td></tr>'}
       </tbody></table></div>
-      <p class="note">"First came from" is where the person first arrived from, ever. "Last" is their most recent arrival in the 30 days before paying. Sales before this tracking started only show the older "came from" (YouTube video or creator code), or Direct / unknown. Direct / unknown also covers typed-in visits and apps that hide where a click came from (WhatsApp often does).</p>`;
+      <p class="note">"First came from" is where the person first arrived from, ever. "Signed up from" is the visit on which they created their account. "Bought from" is their most recent arrival in the 30 days before paying. Sales before this tracking started only show the older "came from" (YouTube video or creator code), or Direct / unknown. Direct / unknown also covers typed-in visits and apps that hide where a click came from (WhatsApp often does).</p>`;
   }
   async function load() {
     document.getElementById('report').innerHTML = '<div class="skel" style="height:240px"></div>';
@@ -174,7 +177,7 @@
       <h2>Results</h2>
       <div class="bar">
         <label>Period <select id="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="0">All time</option></select></label>
-        <label>Credit the sale to <select id="credit"><option value="first">where they first came from</option><option value="last">where they came from last, before paying</option></select></label>
+        <label>Credit to <select id="credit"><option value="first">where they first came from</option><option value="signup">the visit that led them to sign up</option><option value="last">the visit that led them to buy</option></select></label>
         <label>Group by <select id="depth"><option value="1">Platform</option><option value="2" selected>Platform + where on it</option><option value="3">Every link (with names)</option></select></label>
       </div>
       <div id="report"></div>`;

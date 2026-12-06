@@ -8,6 +8,8 @@
   const apiOn = !!API;
   const authOn = apiOn && !!CFG.googleClientId;
   const ROOT = new URL('../', document.currentScript.src).pathname; // site root, e.g. "/"
+  // the address as the visitor arrived: page scripts may tidy it (topic pages drop ?utm_… tags) before tracking reads it
+  const LANDING_SEARCH = location.search;
   /* ---- topic addresses: every DSA / LLD / system design topic has its own page, /dsa/<topic>/, /lld/<topic>/, /hld/<topic>/ ---- */
   // chapters of each track for the sidebar: [chapter key, title, first topic]. tools/build.mjs fills this in from the topic files.
   const NAV = /*BUILD:NAV*/{ dsa: [], lld: [], hld: [] }/*END:NAV*/;
@@ -235,7 +237,7 @@
   }
   async function onCredential(resp) {
     try {
-      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential, src: LS.get('ytb:src', null), first: LS.get('ytb:ft', null) } });
+      const r = await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential, src: LS.get('ytb:src', null), first: LS.get('ytb:ft', null), last: lastTouch() } });
       session = r;
       LS.set('ytb:session', r);
       await mergeLocalProgress();
@@ -1270,28 +1272,29 @@
     if (q.get('yt')) return { s: 'youtube', m: 'description', c: tag('yt') };
     if (cp) return { s: 'creator', m: 'link', c: cp };
     let host = ''; try { host = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch {}
-    if (host && host !== location.hostname) {
+    if (host === location.hostname.replace(/^www\./, '')) return null; // moving around the site
+    if (host) {
       if (SEARCH.test(host)) return { s: (host.match(/google|bing|duckduckgo|yahoo|yandex|ecosia/) || ['search'])[0], m: 'search', c: '' };
       const hit = REFERRERS.find(([re]) => re.test(host));
       return { s: hit ? hit[1] : host, m: hit ? 'unknown' : 'referral', c: '' };
     }
-    if (IN_APP) return { s: appName === 'this app' ? 'in-app' : appName.toLowerCase(), m: 'unknown', c: '' };
+    // inside an app's browser with nothing else to go on: a weak guess, never replaces what this visit already knows
+    if (IN_APP) return { s: appName === 'this app' ? 'in-app' : appName.toLowerCase(), m: 'unknown', c: '', weak: true };
     return null; // typed in, bookmark, or no information: doesn't replace an earlier origin
   }
   const lastTouch = () => { const t = LS.get('ytb:lt', null); return t && Date.now() - t.at < 30 * 86400e3 ? t : null; };
   function captureSource() {
     try {
-      const q = new URLSearchParams(location.search);
+      const q = new URLSearchParams(LANDING_SEARCH);
       const cpTag = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
       // count each arrival once (in-app browsers keep the tags on every page of the visit)
       let seen = ''; try { seen = sessionStorage.getItem('ytb:touch-seen') || ''; } catch {}
-      const t = visitTouch(q, cpTag), sig = t ? [t.s, t.m, t.c].join('|') : '';
-      if (t && seen !== sig) {
-        const touch = { ...t, page: location.pathname.replace(ROOT, '/'), at: Date.now() };
+      const t = visitTouch(q, cpTag), sig = t ? [t.s, t.m, t.c].join('|') : '', fresh = !!t && seen !== sig && !(t.weak && seen);
+      if (fresh) {
+        const { weak, ...rest } = t, touch = { ...rest, page: location.pathname.replace(ROOT, '/'), at: Date.now() };
         try { sessionStorage.setItem('ytb:touch-seen', sig); } catch {}
         LS.set('ytb:lt', touch);
         if (!LS.get('ytb:ft', null)) LS.set('ytb:ft', touch);
-        if (session) api('/api/me/source', { method: 'POST', body: { first: LS.get('ytb:ft', null) } }).catch(() => {});
       }
       // influencer links: ?coupon=CODE is remembered and filled in at checkout
       const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
@@ -1307,21 +1310,34 @@
       }
       // where this person came from: a YouTube video, or a creator's link (so their sign-up counts for that creator)
       const source = (q.get('utm_source') || (q.get('yt') ? 'youtube' : '') || (cp ? 'creator' : '')).toLowerCase();
-      if (!source) return;
-      const video = (q.get('utm_campaign') || q.get('yt') || (source === 'creator' ? cp : '')).slice(0, 80);
-      track('from-' + source.replace(/[^\w-]/g, ''), { video: video || '(unknown)' });
-      if (!LS.get('ytb:src', null)) LS.set('ytb:src', { source, video, page: location.pathname, at: Date.now() });
-      if (session) api('/api/me/source', { method: 'POST', body: { src: LS.get('ytb:src', null) } }).catch(() => {});
+      if (source && fresh) { // once per arrival, not on every page the tags ride along on
+        const video = (q.get('utm_campaign') || q.get('yt') || (source === 'creator' ? cp : '')).slice(0, 80);
+        track('from-' + source.replace(/[^\w-]/g, ''), { video: video || '(unknown)' });
+        if (!LS.get('ytb:src', null)) LS.set('ytb:src', { source, video, page: location.pathname, at: Date.now() });
+      }
+      // signed in already: save where they came from to the account straight away
+      if (fresh && session) api('/api/me/source', { method: 'POST', body: { src: LS.get('ytb:src', null), first: LS.get('ytb:ft', null) } }).catch(() => {});
     } catch {}
   }
   let fromCouponLink = false;
-  // in-app browsers (Instagram…): put a saved creator coupon in the address so the app's own 'Open in Safari/browser' carries it
+  // In-app browsers (Instagram, Facebook, LinkedIn…) don't share storage with Safari/Chrome, and Google sign-in only works
+  // after "Open in browser". So keep the creator coupon and where this visit came from in the address on every page:
+  // the app's own "Open in Safari/browser" then carries them over, and nothing is lost on the way to signing in or paying.
   function keepCouponInUrl() {
-    if (!IN_APP || !LS.get('ytb:coupon', '')) return;
-    const add = (url) => { try { const u = new URL(url == null ? location.href : url, location.href), c = LS.get('ytb:coupon', ''); if (c && !u.searchParams.get('coupon')) u.searchParams.set('coupon', c); return u.href; } catch { return url; } };
-    // topic pages rewrite the address as you move around; keep the coupon on every one of them
+    if (!IN_APP) return;
+    const extra = () => {
+      const out = {}, c = LS.get('ytb:coupon', ''), t = lastTouch();
+      if (c) out.coupon = c;
+      if (t && t.s) { out.utm_source = t.s; if (t.m) out.utm_medium = t.m; if (t.c) out.utm_campaign = t.c; }
+      return out;
+    };
+    if (!Object.keys(extra()).length) return;
+    const add = (url) => { try { const u = new URL(url == null ? location.href : url, location.href); if (u.origin !== location.origin) return url; for (const [k, v] of Object.entries(extra())) if (!u.searchParams.get(k)) u.searchParams.set(k, v); return u.href; } catch { return url; } };
+    // topic pages rewrite the address as you move around; keep the tags on every one of them
     for (const m of ['pushState', 'replaceState']) { const orig = history[m].bind(history); history[m] = (st, t, url) => orig(st, t, add(url)); }
     try { history.replaceState(history.state, '', location.href); } catch {}
+    // links to other pages of the site carry them too (a full page load starts a new address)
+    document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && !a.target) { const h = add(a.href); if (h !== a.href) a.href = h; } }, true);
   }
   function boot() {
     loadStats(); captureSource(); keepCouponInUrl(); buildShell(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
