@@ -4,7 +4,7 @@
 //   make dev                      build, then serve _site/ on http://localhost:8000
 //
 // GitHub Actions runs this on every push to main and publishes _site/ (.github/workflows/pages.yml).
-// Steps: copy the site → split the topic data → one page per topic + sitemap → version every script reference.
+// Steps: copy the site → split the topic data → one page per topic + sitemap → shrink scripts → version every reference.
 // If any check fails the build stops with the reason, and nothing is published.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { BuildError, marked, runSource } from './build/util.mjs';
 import { splitData } from './build/data.mjs';
 import { catalog } from './build/catalog.mjs';
 import { generatePages, sitemap } from './build/pages.mjs';
+import { minify } from './build/minify.mjs';
 import { stamp } from './build/stamp.mjs';
 
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -36,6 +37,8 @@ try {
   fs.mkdirSync(OUT, { recursive: true });
   copy(SRC, OUT);
   const info = splitData(SRC, OUT);
+  // the pages load the split files; the big source files aren't needed on the published site
+  for (const f of ['assets/dsa.js', 'assets/hldtopics.js']) fs.rmSync(path.join(OUT, f), { force: true });
 
   const tracks = catalog(SRC);
   // the sidebar's chapters, and the title/description rule the pages use (one copy of it, in assets/ytb.js)
@@ -50,9 +53,11 @@ try {
 
   const pages = generatePages(OUT, tracks, topicMeta);
   const urls = sitemap(OUT, tracks, NOT_IN_SITEMAP);
+  const small = await minify(OUT);
   const stamped = stamp(OUT);
   for (const l of info) console.log('  ' + l);
   console.log(`  ${pages} topic pages (${tracks.map((t) => `${t.title} ${t.topics.length}`).join(', ')}), sitemap with ${urls} addresses, ${stamped} pages versioned`);
+  console.log(small ? `  scripts and styles shrunk: ${small.files} files, ${Math.round(small.before / 1024)} KB → ${Math.round(small.after / 1024)} KB` : '  scripts left unshrunk (esbuild not installed; run npm ci --prefix tools to shrink locally)');
   console.log(`✓ built _site/ in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 } catch (e) {
   if (!(e instanceof BuildError)) throw e;

@@ -1,0 +1,8 @@
+{
+  "name": "yourtechbuddy-build",
+  "private": true,
+  "description": "Build tools for the site (node tools/build.mjs). esbuild shrinks scripts and styles; the build works without it.",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

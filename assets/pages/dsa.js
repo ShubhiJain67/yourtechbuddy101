@@ -79,13 +79,28 @@ async function linkFor(t) {
   try { const r = await YTB.api('/api/videos/links?ids=' + ids.join(',')); url = ids.map((id) => (r.links?.[id] || [])[0]).find(Boolean) || null; YTB.LS.set(k, { url, at: Date.now() }); } catch {}
   return url || t.code;
 }
+// The code viewer (and the highlighter it loads, ~160 KB) is fetched only when the code box comes near the screen,
+// so readers who never scroll that far don't download it.
+let codeIO = null;
+function whenSeen(el, fn) {
+  if (codeIO) codeIO.disconnect();
+  codeIO = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { codeIO.disconnect(); codeIO = null; fn(); } }, { rootMargin: '150px' });
+  codeIO.observe(el);
+}
+const viewer = () => (window.LLDView ? Promise.resolve() : YTB.loadScript(YTB.root + 'assets/codeview.js'));
+const codeFailed = (url) => `<p class="note">Couldn't load the code right now. <a href="${esc(url)}" target="_blank" rel="noopener">View it on GitHub ↗</a></p>`;
 async function drawCode(t) {
   $('codebox').hidden = true;
   $('runrow').hidden = !t.java;
+  $('codeview').innerHTML = '<div class="skel" style="height:260px"></div>';
   if (t.java) {
     $('run').href = `/playground/#lang=java&code=${YTB.b64url(t.java)}`;
     $('codebox').hidden = false; $('codebox').open = true; $('code-h').textContent = 'Code (Java)';
-    LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: 'Main.java', readme: null, variants: [{ key: 'code', title: 'Main.java', path: 'Main.java', github: false, files: [{ path: 'Main.java', content: t.java }], readme: null, run: null }] } });
+    whenSeen($('codebox'), async () => {
+      try { await viewer(); } catch { if (cur === t) $('codeview').innerHTML = '<p class="note">Couldn\'t load the code viewer. Check your connection and reload.</p>'; return; }
+      if (cur !== t) return;
+      LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: 'Main.java', readme: null, variants: [{ key: 'code', title: 'Main.java', path: 'Main.java', github: false, files: [{ path: 'Main.java', content: t.java }], readme: null, run: null }] } });
+    });
     return;
   }
   $('code-h').textContent = 'Code from the video';
@@ -94,14 +109,15 @@ async function drawCode(t) {
   const m = url.match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+?)(?:[?#].*)?$/);
   if (!m) { $('codeview').innerHTML = `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">View the code on GitHub ↗</a>`; return; }
   const [, owner, repo, branch, path] = m, file = decodeURIComponent(path), name = file.split('/').pop();
-  $('codeview').innerHTML = '<div class="skel" style="height:260px"></div>';
-  try {
-    const r = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`);
-    if (!r.ok) throw new Error(r.status);
-    const content = (await r.text()).replace(/\r\n/g, '\n');
-    if (cur !== t) return;
-    LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: name, readme: null, variants: [{ key: 'code', title: name, path: file, url, files: [{ path: file, content }], readme: null, run: null }] } });
-  } catch { if (cur === t) $('codeview').innerHTML = `<p class="note">Couldn't load the code right now. <a href="${esc(url)}" target="_blank" rel="noopener">View it on GitHub ↗</a></p>`; }
+  whenSeen($('codebox'), async () => {
+    try {
+      const [r] = await Promise.all([fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`), viewer()]);
+      if (!r.ok) throw new Error(r.status);
+      const content = (await r.text()).replace(/\r\n/g, '\n');
+      if (cur !== t) return;
+      LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: name, readme: null, variants: [{ key: 'code', title: name, path: file, url, files: [{ path: file, content }], readme: null, run: null }] } });
+    } catch { if (cur === t) $('codeview').innerHTML = codeFailed(url); }
+  });
 }
 
 /* ---------- page ---------- */

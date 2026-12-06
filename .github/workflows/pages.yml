@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install the build tools (esbuild, to shrink scripts)
+        run: npm ci --prefix tools
       - name: Build the site
         run: node tools/build.mjs
       - uses: actions/configure-pages@v5
