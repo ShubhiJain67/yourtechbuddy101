@@ -82,7 +82,7 @@
   .plan li{position:relative;padding-left:24px;font-size:14.5px;line-height:1.45}
   .plan li::before{content:'✓';position:absolute;left:2px;top:0;color:var(--ok);font-weight:700}
   .plan .btn{align-self:flex-start}
-  .pl-note{font-size:13px;color:var(--muted)} .pl-note b{font-family:var(--mono);color:var(--accent)}
+  .pl-note{display:block;font-size:13px;color:var(--muted)} .pl-note a{color:inherit} .pl-note b{font-family:var(--mono);color:var(--accent)}
   @media (max-width:900px){ .plans{grid-template-columns:minmax(0,1fr)} .plan .btn{align-self:stretch;text-align:center} }
   .track{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .12s,box-shadow .12s}
   .track:hover{border-color:var(--accent);box-shadow:var(--shadow-hover)}
@@ -248,9 +248,17 @@
     </div>
     <div class="plan pro">
       <h3>Premium</h3><p class="pp"><b id="pl-price">₹499</b> for 1 year · one payment</p>
-      <ul id="pl-perks"></ul>
+      <ul id="pl-perks">
+        <li>Unlimited LLD and system design mock interviews, with feedback on every step</li>
+        <li>Every DSA and LLD topic in full, with code and practice</li>
+        <li>Every system design topic, worked the way the interview runs</li>
+        <li>Company checklists</li>
+        <li>Dry run visualiser: step through your own code line by line in 7 languages</li>
+        <li>Your own prep plan: a day-by-day calendar for your interview date</li>
+      </ul>
       <button class="btn primary" data-pw-buy>Get Premium</button>
       <small class="pl-note" id="pl-note">Less than half of one 1:1 mock interview.</small>
+      <small class="pl-note">One-time payment, no auto-renew. UPI, cards or netbanking via Razorpay. <a href="refund.html">Refund policy</a></small>
     </div>
   </div>
   </section>
@@ -297,7 +305,7 @@
   <div id="about"></div>
 </main>
 
-<footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+<footer><a href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="refund.html">Refunds</a></footer>
 
 <script src="assets/config.js"></script>
 <script src="assets/ytb.js"></script>
