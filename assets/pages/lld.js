@@ -118,7 +118,7 @@ async function show(i, replace) {
     $('vid').innerHTML = `<button type="button" class="vframe vthumb" data-yt="${esc(v.id)}" aria-label="Play video: ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true"></span></button>
       <div class="vcap"><span>▶ ${esc(v.title)}</span>${v.admin && v.paid ? '<span>· Admin view: visitors need Premium for this video</span>' : ''}</div>`;
   } else {
-    $('vid').innerHTML = `<div class="vlock"><span><b>🔒 The video for this topic is in the Premium package</b>${esc(v.title)} · ${YTB.priceText()} for a year unlocks every video, note and mock interview.</span><button class="btn primary" data-pw-buy>Buy premium package</button></div>`;
+    return; // a paid video the visitor can't play: show nothing rather than call the video a Premium feature (it's on YouTube)
   }
   $('vid').hidden = false;
 }

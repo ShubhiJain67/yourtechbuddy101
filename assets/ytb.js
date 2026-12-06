@@ -1211,7 +1211,7 @@
       <h2 id="ytb-w-h">You have Premium 🎉</h2><p>Everything on the site is open for the next year. Good places to start:</p>
       <a class="wl" href="${ROOT}practice/"><b>Take a mock interview</b><span>An AI interviewer scores every step. As many as you like.</span></a>
       <a class="wl" href="${ROOT}companies/"><b>Open your company checklist</b><span>The must-do questions for the company you're interviewing with.</span></a>
-      <a class="wl" href="${ROOT}dsa/"><b>Carry on with DSA</b><span>Every topic and video is unlocked.</span></a></div>`;
+      <a class="wl" href="${ROOT}dsa/"><b>Carry on with DSA</b><span>Every topic is unlocked.</span></a></div>`;
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });
     document.body.appendChild(d);
   }
@@ -1262,7 +1262,9 @@
       // influencer links: ?coupon=CODE is remembered and filled in at checkout
       const cp = (q.get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
       if (cp) {
-        LS.set('ytb:coupon', cp); track('coupon-link', { code: cp }); fromCouponLink = true;
+        // inside Instagram the coupon stays in the address bar on every page (so 'Open in Safari' keeps it): count it once per visit
+        let again = false; try { again = sessionStorage.getItem('ytb:cp-seen') === cp; sessionStorage.setItem('ytb:cp-seen', cp); } catch {}
+        LS.set('ytb:coupon', cp); if (again) return; track('coupon-link', { code: cp }); fromCouponLink = true;
         // count the visit for the creator's stats page: once per browser per code per day (no personal data)
         let vid = LS.get('ytb:vid', '');
         if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); LS.set('ytb:vid', vid); }
@@ -1279,8 +1281,16 @@
     } catch {}
   }
   let fromCouponLink = false;
+  // in-app browsers (Instagram…): put a saved creator coupon in the address so the app's own 'Open in Safari/browser' carries it
+  function keepCouponInUrl() {
+    if (!IN_APP || !LS.get('ytb:coupon', '')) return;
+    const add = (url) => { try { const u = new URL(url == null ? location.href : url, location.href), c = LS.get('ytb:coupon', ''); if (c && !u.searchParams.get('coupon')) u.searchParams.set('coupon', c); return u.href; } catch { return url; } };
+    // topic pages rewrite the address as you move around; keep the coupon on every one of them
+    for (const m of ['pushState', 'replaceState']) { const orig = history[m].bind(history); history[m] = (st, t, url) => orig(st, t, add(url)); }
+    try { history.replaceState(history.state, '', location.href); } catch {}
+  }
   function boot() {
-    loadStats(); captureSource(); buildShell(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
+    loadStats(); captureSource(); keepCouponInUrl(); buildShell(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)
     showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink); startSale();
     if (session) { access(); syncState(); }
