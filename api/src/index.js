@@ -2110,7 +2110,7 @@ async function dryrunRun(req, env) {
   if (stdin.length > 10000) throw httpError(400, 'Input must be under 10,000 characters');
   // Same code + input gives the same trace, so keep results for a week (table dryrun_cache): topic examples open
   // instantly after the first run, and a saved run doesn't use up the daily limit.
-  const hash = 'v2:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([lang, code, stdin]))))]
+  const hash = 'v3:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([lang, code, stdin]))))]
     .map(x => x.toString(16).padStart(2, '0')).join('');
   const WEEK = 7 * 86400, now = Math.floor(Date.now() / 1000);
   let hit = null;
@@ -2138,7 +2138,7 @@ async function dryrunRun(req, env) {
   try {
     const j = JSON.parse(text), msg = j.error && j.error.msg;
     // keep real traces (including the student's own compile/runtime errors), not server hiccups
-    if (msg !== 'Sandbox error' && msg !== 'Time limit reached' && text.length < 1_500_000) {
+    if (msg !== 'Sandbox error' && msg !== 'Time limit reached' && !/^Tracer (error|failed)/.test(msg || '') && text.length < 1_500_000) {
       await env.DB.batch([
         env.DB.prepare('INSERT OR REPLACE INTO dryrun_cache (hash, body, created_at) VALUES (?, ?, ?)').bind(hash, text, now),
         env.DB.prepare('DELETE FROM dryrun_cache WHERE created_at < ?').bind(now - WEEK),

@@ -260,7 +260,7 @@ def main():
             if any(k in msg for k in ("not being run", "No stack", "No such process", "Couldn't get registers", "has exited")) or state["exit"] is not None:
                 done(exit=state["exit"] if state["exit"] is not None else 0); return
             if state["stop"] is not None: continue
-            if "No frame selected" in msg or "No thread selected" in msg:
+            if "No frame" in msg or "No thread" in msg:   # "No frame selected." / "No frame is currently selected."
                 # Go runs several threads; the one gdb had selected can go away (e.g. after main returns).
                 # Switch back to the main thread a few times; if that doesn't help, let the program finish untraced.
                 state["lost"] = state.get("lost", 0) + 1
