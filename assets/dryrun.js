@@ -251,7 +251,7 @@ self.onmessage = async (e) => {
 
     async function run() {
       stop();
-      root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b></div><div class="dr-load">Running your code step by step…<br><small>${lang === 'py' ? 'The first run loads Python (about 10 MB, a few seconds).' : 'Compiling and tracing on our server. This takes a second or two.'}</small></div>`;
+      root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b></div><div class="dr-load">Running your code step by step…<br><small>${lang === 'py' ? 'The first run loads Python (about 10 MB, a few seconds).' : 'Compiling and tracing on our server. The first run of new code can take 10–20 seconds; repeats open instantly.'}</small></div>`;
       result = await trace(code, opt.stdin || '', lang);
       steps = (result && result.steps) || []; cur = 0;
       runView();

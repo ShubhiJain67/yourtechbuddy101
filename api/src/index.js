@@ -2108,6 +2108,14 @@ async function dryrunRun(req, env) {
   const code = String(b.code || ''), stdin = String(b.stdin || '');
   if (!code.trim() || code.length > 20000) throw httpError(400, 'Code must be 1 to 20,000 characters');
   if (stdin.length > 10000) throw httpError(400, 'Input must be under 10,000 characters');
+  // Same code + input gives the same trace, so keep results for a week (table dryrun_cache): topic examples open
+  // instantly after the first run, and a saved run doesn't use up the daily limit.
+  const hash = 'v1:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([lang, code, stdin]))))]
+    .map(x => x.toString(16).padStart(2, '0')).join('');
+  const WEEK = 7 * 86400, now = Math.floor(Date.now() / 1000);
+  let hit = null;
+  try { hit = await env.DB.prepare('SELECT body FROM dryrun_cache WHERE hash = ? AND created_at > ?').bind(hash, now - WEEK).first(); } catch { /* table not created yet */ }
+  if (hit) return new Response(hit.body, { status: 200, headers: { 'content-type': 'application/json', 'x-dryrun-cache': 'hit' } });
   const row = await env.DB.prepare(
     'INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 RETURNING count'
   ).bind(user.id, dryrunDay()).first();
@@ -2126,5 +2134,16 @@ async function dryrunRun(req, env) {
   }
   if (r.status === 429) { await refund(); throw httpError(429, 'Lots of people are running code right now. Try again in a few seconds.'); }
   if (!r.ok) { await refund(); throw httpError(502, 'The dry run server had a problem. Try again.'); }
-  return new Response(r.body, { status: 200, headers: { 'content-type': 'application/json' } });
+  const text = await r.text();
+  try {
+    const j = JSON.parse(text), msg = j.error && j.error.msg;
+    // keep real traces (including the student's own compile/runtime errors), not server hiccups
+    if (msg !== 'Sandbox error' && msg !== 'Time limit reached' && text.length < 1_500_000) {
+      await env.DB.batch([
+        env.DB.prepare('INSERT OR REPLACE INTO dryrun_cache (hash, body, created_at) VALUES (?, ?, ?)').bind(hash, text, now),
+        env.DB.prepare('DELETE FROM dryrun_cache WHERE created_at < ?').bind(now - WEEK),
+      ]);
+    }
+  } catch { /* not JSON, or table not created yet: pass it through unsaved */ }
+  return new Response(text, { status: 200, headers: { 'content-type': 'application/json' } });
 }

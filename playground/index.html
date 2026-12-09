@@ -597,32 +597,54 @@ function getCompilers() {
     return await r.json();
   })().catch((e) => { compilersPromise = null; throw e; });
 }
-async function pickCompiler(l) {
-  if (l.compiler) return l.compiler;
+// All usable compilers for a language, best first: stable before head/dev builds, newest first, gcc first for C/C++.
+async function compilerPool(l) {
   const list = await getCompilers();
   const all = list.filter((c) => c.language === l.wandbox);
   const stable = all.filter((c) => !/head|dev|nightly|snapshot/i.test(c.name + ' ' + c.version));
   const pool = (stable.length ? stable : all).sort((a, b) => String(b.version).localeCompare(String(a.version), undefined, { numeric: true }));
-  let c = pool[0];
-  if (l.wandbox === 'C++' || l.wandbox === 'C') c = pool.find((x) => x.name.startsWith('gcc')) || c;
-  if (!c) throw new Error(`No ${l.label} compiler available right now`);
-  l.compiler = { name: c.name, display: `${c['display-name'] || c.name} ${c.version}`.trim() };
+  if (l.wandbox === 'C++' || l.wandbox === 'C') pool.sort((a, b) => b.name.startsWith('gcc') - a.name.startsWith('gcc'));
+  return pool.map((c) => ({ name: c.name, display: `${c['display-name'] || c.name} ${c.version}`.trim() }));
+}
+async function pickCompiler(l) {
+  if (l.compiler) return l.compiler;
+  const pool = await compilerPool(l);
+  if (!pool.length) throw new Error(`No ${l.label} compiler available right now`);
+  l.compiler = pool[0];
   return l.compiler;
 }
+// Wandbox sometimes can't start the sandbox for one compiler version (e.g. "OCI runtime error: crun: clone:
+// Resource temporarily unavailable", exit 126) while other versions work. That's their machine, not the code.
+const sandboxFailed = (res) => /OCI runtime|crun:|runtime create failed/i.test(`${res.program_error || ''} ${res.compiler_error || ''} ${res.program_message || ''}`);
 async function runWandbox(l, code, stdin) {
-  let comp;
-  try { setStatus('Compiling…', 'run'); comp = await pickCompiler(l); }
+  let pool;
+  try { setStatus('Compiling…', 'run'); pool = await compilerPool(l); }
   catch (e) { write(networkHelp(e), 'stderr'); return false; }
-  const body = JSON.stringify({ code, stdin, compiler: comp.name, save: false });
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 30000);
+  if (!pool.length) { write(`No ${l.label} compiler available right now. Try again in a minute.\n`, 'stderr'); return false; }
+  // the version that worked last time first, then the rest; try at most 4 before giving up
+  const tries = [...(l.compiler ? [l.compiler] : []), ...pool.filter((c) => !l.compiler || c.name !== l.compiler.name)].slice(0, 4);
   let res;
-  try {
-    const r = await fetch(`${WANDBOX}/compile.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: ctrl.signal });
-    if (!r.ok) throw new Error('Compiler service returned ' + r.status);
-    res = await r.json();
-  } catch (e) {
-    write(e.name === 'AbortError' ? '⏱ Compiler service timed out. Try again.\n' : networkHelp(e), 'stderr'); return false;
-  } finally { clearTimeout(t); }
+  for (let i = 0; i < tries.length; i++) {
+    const comp = tries[i];
+    if (i) setStatus('Retrying…', 'run');
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 30000);
+    try {
+      const r = await fetch(`${WANDBOX}/compile.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, stdin, compiler: comp.name, save: false }), signal: ctrl.signal });
+      if (!r.ok) throw new Error('Compiler service returned ' + r.status);
+      res = await r.json();
+    } catch (e) {
+      write(e.name === 'AbortError' ? '⏱ Compiler service timed out. Try again.\n' : networkHelp(e), 'stderr'); return false;
+    } finally { clearTimeout(t); }
+    if (!sandboxFailed(res)) {
+      if (!l.compiler || l.compiler.name !== comp.name) { l.compiler = comp; updateLangUI(); }   // remember the one that works
+      break;
+    }
+    if (i === tries.length - 1) {
+      write(`The compiler service is overloaded right now (it couldn't start ${l.label}). Try again in a minute.\n`, 'stderr');
+      return false;
+    }
+  }
   if (res.compiler_error) write(res.compiler_error.replace(/prog\.\w+/g, l.file), 'compile');
   if (res.program_output) write(res.program_output, 'stdout');
   if (res.program_error) write(res.program_error, 'stderr');
