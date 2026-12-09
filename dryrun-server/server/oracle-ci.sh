@@ -45,7 +45,11 @@ while [ $SECONDS -lt $end ]; do
       ID=$(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])')
       echo "Created ($size). Waiting for it to start…"
       oci compute instance get --instance-id "$ID" --wait-for-state RUNNING --max-wait-seconds 600 >/dev/null 2>&1
-      IP=$(oci compute instance list-vnics --instance-id "$ID" --query 'data[0]."public-ip"' --raw-output)
+      IP=""; for i in $(seq 30); do   # the address can take a few minutes to appear
+        IP=$(q oci compute instance list-vnics --instance-id "$ID" --query 'data[0]."public-ip"' --raw-output)
+        [ -n "$IP" ] && [ "$IP" != null ] && break; IP=""; sleep 10
+      done
+      [ -z "$IP" ] && IP="(not shown yet: see Compute > Instances > $NAME in the Oracle console)"
       echo "created=yes" >> "$GITHUB_OUTPUT"; echo "ip=$IP" >> "$GITHUB_OUTPUT"; echo "size=$size" >> "$GITHUB_OUTPUT"
       echo "Server is running. Public IP: $IP"; exit 0
     fi
