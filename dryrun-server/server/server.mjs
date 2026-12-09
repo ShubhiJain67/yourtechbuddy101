@@ -35,8 +35,9 @@ function runContainer(job) {
       '--memory', '512m', '--memory-swap', '512m',
       '--cpus', '1', '--pids-limit', '160',
       '--read-only',
-      '--tmpfs', '/work:rw,exec,nosuid,size=64m',
-      '--tmpfs', '/tmp:rw,exec,nosuid,size=192m',
+      // the sandbox runs as user 10001 (see Dockerfile); newer Docker mounts tmpfs as root-only, so give it ownership
+      '--tmpfs', '/work:rw,exec,nosuid,size=64m,uid=10001,gid=10001,mode=0755',
+      '--tmpfs', '/tmp:rw,exec,nosuid,size=192m,mode=1777',
       '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
       '--ulimit', 'nofile=256:256', '--ulimit', 'fsize=33554432:33554432',
       '-e', 'DR_MAX=1500', '-e', 'DR_TIMEOUT=10',
