@@ -145,7 +145,7 @@ $('markrow').addEventListener('click', (e) => {
   else { drawMark(); drawList(); }
 });
 $('plist').addEventListener('click', (e) => {
-  const ch = e.target.closest('[data-ch]');
+  const ch = e.target.closest('#plist [data-ch]');   // only inside the list: <body data-ch> (the current chapter) matched too and swallowed every click
   if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
   const b = e.target.closest('[data-i]'); if (!b) return;
   sec = getCh(b.dataset.c) || sec; openCh.add(sec.key);

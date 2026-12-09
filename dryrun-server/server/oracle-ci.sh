@@ -11,7 +11,8 @@ T=$(sed -n 's/^tenancy *= *//p' ~/.oci/config | head -1)
 [ -z "$T" ] && { echo "OCI_CONFIG secret has no tenancy= line"; exit 1; }
 q() { "$@" 2>/dev/null; }
 NAME="${NAME:-dryrun}"; SHAPE="${SHAPE:-VM.Standard.A1.Flex}"
-if [ "$SHAPE" = VM.Standard.A1.Flex ]; then CFG=(--shape-config '{"ocpus":1,"memoryInGBs":6}'); else CFG=(); fi
+# Ampere: ask for the whole free allowance first (4 OCPU / 24 GB), then smaller. All of these are Always Free.
+if [ "$SHAPE" = VM.Standard.A1.Flex ]; then SIZES=('{"ocpus":4,"memoryInGBs":24}' '{"ocpus":2,"memoryInGBs":12}' '{"ocpus":1,"memoryInGBs":6}'); else SIZES=(''); fi
 
 for state in RUNNING PROVISIONING STARTING STOPPED; do
   if [ -n "$(q oci compute instance list --compartment-id "$T" --display-name "$NAME" --lifecycle-state $state --query 'data[0].id' --raw-output)" ]; then
@@ -36,7 +37,8 @@ INIT
 # keep trying for up to 5h45m (GitHub stops a job at 6h); the hourly schedule starts the next run
 end=$((SECONDS + 20700)); n=0
 while [ $SECONDS -lt $end ]; do
-  for size in "$SHAPE"; do
+  for size in "${SIZES[@]}"; do
+    if [ -n "$size" ]; then CFG=(--shape-config "$size"); else CFG=(); fi
     n=$((n + 1))
     out=$(oci compute instance launch --no-retry --availability-domain "$AD" --compartment-id "$T" --display-name "$NAME" \
           --shape "$SHAPE" "${CFG[@]}" --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true \
