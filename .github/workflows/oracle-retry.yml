@@ -1,0 +1,49 @@
+# Keeps trying to create the free Oracle dry-run server until Mumbai has room.
+# Needs three repository secrets: OCI_CONFIG, OCI_KEY, OCI_SSH_PUB (see dryrun-server/README.md).
+# When it succeeds it opens a GitHub issue with the IP (you get an email). Then disable this workflow.
+name: Oracle dry-run server
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: oracle-retry
+  cancel-in-progress: false
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Oracle CLI
+        run: pip install --quiet oci-cli
+      - name: Oracle sign-in files
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_SSH_PUB: ${{ secrets.OCI_SSH_PUB }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          printf '%s\n' "$OCI_CONFIG" | grep -v '^key_file' > ~/.oci/config
+          echo "key_file=$HOME/.oci/key.pem" >> ~/.oci/config
+          chmod 600 ~/.oci/key.pem ~/.oci/config
+          printf '%s\n' "$OCI_SSH_PUB" > /tmp/dryrun.pub
+      - name: Try to create the server
+        id: make
+        run: bash dryrun-server/server/oracle-ci.sh
+      - name: Tell me (opens an issue)
+        if: steps.make.outputs.created == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IP: ${{ steps.make.outputs.ip }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Oracle dry-run server is ready: $IP" --body "Public IP: **$IP**
+
+          1. Add a DNS A record: \`dryrun\` → \`$IP\`
+          2. Wait ~15 minutes, then in Oracle Cloud Shell run:
+             \`ssh -i ~/.ssh/dryrun -o StrictHostKeyChecking=accept-new ubuntu@$IP 'sudo grep DR_KEY /etc/ytb-dryrun.env | cut -d= -f2'\`
+          3. Disable the \"Oracle dry-run server\" workflow in the Actions tab."
