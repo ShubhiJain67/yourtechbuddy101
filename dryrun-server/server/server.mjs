@@ -10,8 +10,9 @@ const KEY = process.env.DR_KEY || '';
 const IMAGE = process.env.DR_IMAGE || 'ytb-dryrun';
 const CONCURRENCY = +(process.env.DR_CONCURRENCY || 3);
 const QUEUE_MAX = +(process.env.DR_QUEUE_MAX || 30);
-const HARD_TIMEOUT_MS = 30000;
-const LANGS = new Set(['java', 'c', 'cpp', 'go', 'rust', 'js']);
+const TRACE_TIMEOUT_S = +(process.env.DR_TRACE_TIMEOUT || 10);   // tracing time allowed inside the sandbox
+const HARD_TIMEOUT_MS = +(process.env.DR_HARD_MS || 30000);        // whole run incl. compiling
+const LANGS = new Set(['java', 'c', 'cpp', 'go', 'js']);
 if (!KEY || KEY.length < 24) { console.error('Set DR_KEY (24+ chars)'); process.exit(1); }
 
 let running = 0; const queue = [];
@@ -27,35 +28,53 @@ function release() {
   if (next) next(); else running--;
 }
 
+// A sandbox container is started ahead of time and waits for its job on stdin, so a run doesn't pay Docker's
+// start-up time (several seconds on a small server). It is used once, then a fresh one is started for the next run.
+function startContainer() {
+  const name = 'dr-' + crypto.randomBytes(6).toString('hex');
+  const args = ['run', '--rm', '-i', '--name', name,
+    '--network', 'none',
+    '--memory', '512m', '--memory-swap', '512m',
+    '--cpus', '1', '--pids-limit', '160',
+    '--read-only',
+    // the sandbox runs as user 10001 (see Dockerfile); newer Docker mounts tmpfs as root-only, so give it ownership
+    '--tmpfs', '/work:rw,exec,nosuid,size=64m,uid=10001,gid=10001,mode=0755',
+    '--tmpfs', '/tmp:rw,exec,nosuid,size=192m,mode=1777',
+    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+    '--ulimit', 'nofile=256:256', '--ulimit', 'fsize=33554432:33554432',
+    '-e', 'DR_MAX=1500', '-e', 'DR_TIMEOUT=' + TRACE_TIMEOUT_S,
+    IMAGE];
+  const c = { name, out: '', err: '', closed: false, onClose: null };
+  c.p = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+  c.p.stdout.on('data', d => { c.out += d; if (c.out.length > 12e6) spawn('docker', ['kill', name], { stdio: 'ignore' }); });
+  c.p.stderr.on('data', d => { c.err += d; if (c.err.length > 20000) c.err = c.err.slice(-20000); });
+  c.p.on('close', () => { c.closed = true; if (c.onClose) c.onClose(); });
+  c.p.on('error', () => { c.closed = true; if (c.onClose) c.onClose(); });
+  c.p.stdin.on('error', () => {});
+  return c;
+}
+let warm = null;
+const prewarm = () => { if (!warm || warm.closed) warm = startContainer(); };
+
 function runContainer(job) {
   return new Promise((resolve) => {
-    const name = 'dr-' + crypto.randomBytes(6).toString('hex');
-    const args = ['run', '--rm', '-i', '--name', name,
-      '--network', 'none',
-      '--memory', '512m', '--memory-swap', '512m',
-      '--cpus', '1', '--pids-limit', '160',
-      '--read-only',
-      // the sandbox runs as user 10001 (see Dockerfile); newer Docker mounts tmpfs as root-only, so give it ownership
-      '--tmpfs', '/work:rw,exec,nosuid,size=64m,uid=10001,gid=10001,mode=0755',
-      '--tmpfs', '/tmp:rw,exec,nosuid,size=192m,mode=1777',
-      '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
-      '--ulimit', 'nofile=256:256', '--ulimit', 'fsize=33554432:33554432',
-      '-e', 'DR_MAX=1500', '-e', 'DR_TIMEOUT=10',
-      IMAGE];
-    const p = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
-    let out = '', err = '', done = false;
-    const finish = (res) => { if (done) return; done = true; clearTimeout(t); resolve(res); };
+    const c = warm && !warm.closed ? warm : startContainer();
+    warm = null;
+    let done = false;
+    const finish = (res) => {
+      if (done) return; done = true; clearTimeout(t); resolve(res);
+      setTimeout(prewarm, 200);   // get the next one ready after this run, not during it (keeps the CPU for the run)
+    };
     const t = setTimeout(() => {
-      spawn('docker', ['kill', name], { stdio: 'ignore' });
+      spawn('docker', ['kill', c.name], { stdio: 'ignore' });
       finish({ steps: [], out: '', cut: true, error: { line: 0, msg: 'Time limit reached' } });
     }, HARD_TIMEOUT_MS);
-    p.stdout.on('data', d => { out += d; if (out.length > 12e6) { spawn('docker', ['kill', name], { stdio: 'ignore' }); } });
-    p.stderr.on('data', d => { err += d; if (err.length > 20000) err = err.slice(-20000); });
-    p.on('close', () => {
-      try { finish(JSON.parse(out)); }
-      catch { finish({ steps: [], out: '', cut: false, error: { line: 0, msg: 'Sandbox error' }, _err: err.slice(-500) }); }
-    });
-    p.stdin.end(JSON.stringify(job));
+    c.onClose = () => {
+      try { finish(JSON.parse(c.out)); }
+      catch { finish({ steps: [], out: '', cut: false, error: { line: 0, msg: 'Sandbox error' }, _err: c.err.slice(-500) }); }
+    };
+    if (c.closed) return c.onClose();
+    c.p.stdin.end(JSON.stringify(job));
   });
 }
 
@@ -90,4 +109,4 @@ http.createServer((req, res) => {
       send(res, 200, r);
     } finally { release(); }
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`dry-run server on 127.0.0.1:${PORT}, image ${IMAGE}, concurrency ${CONCURRENCY}`));
+}).listen(PORT, '127.0.0.1', () => { console.log(`dry-run server on 127.0.0.1:${PORT}, image ${IMAGE}, concurrency ${CONCURRENCY}`); prewarm(); });

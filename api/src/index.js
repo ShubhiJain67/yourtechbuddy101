@@ -2092,10 +2092,10 @@ async function planRoutes(req, env, path, m) {
 }
 
 
-/* ---------- Dry run for Java / C / C++ / Go / Rust / JavaScript (Premium) ----------
+/* ---------- Dry run for Java / C / C++ / Go / JavaScript (Premium) ----------
    Python runs in the browser (Pyodide). The other languages are traced on our sandbox server
    (DRYRUN_URL, shared secret DRYRUN_KEY); this route checks Premium and a daily limit first. */
-const DRYRUN_LANGS = new Set(['java', 'c', 'cpp', 'go', 'rust', 'js']);
+const DRYRUN_LANGS = new Set(['java', 'c', 'cpp', 'go', 'js']);
 const dryrunDay = () => 'dryrun:' + dayKey();
 const dryrunLimit = (env, user) => user.isAdmin ? 1000 : (Number(env.DRYRUN_DAILY_LIMIT) || 150);
 async function dryrunRun(req, env) {
@@ -2110,7 +2110,7 @@ async function dryrunRun(req, env) {
   if (stdin.length > 10000) throw httpError(400, 'Input must be under 10,000 characters');
   // Same code + input gives the same trace, so keep results for a week (table dryrun_cache): topic examples open
   // instantly after the first run, and a saved run doesn't use up the daily limit.
-  const hash = 'v1:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([lang, code, stdin]))))]
+  const hash = 'v2:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([lang, code, stdin]))))]
     .map(x => x.toString(16).padStart(2, '0')).join('');
   const WEEK = 7 * 86400, now = Math.floor(Date.now() / 1000);
   let hit = null;
@@ -2127,7 +2127,7 @@ async function dryrunRun(req, env) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-dr-key': env.DRYRUN_KEY },
       body: JSON.stringify({ lang, code, stdin }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(60000),
     });
   } catch {
     await refund(); throw httpError(503, 'The dry run server is not reachable right now. Try again in a minute.');

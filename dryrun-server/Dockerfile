@@ -1,15 +1,10 @@
-# Sandbox image for the YourTechBuddy dry-run tracer: Java, C, C++, Go, Rust, JavaScript.
+# Sandbox image for the YourTechBuddy dry-run tracer: Java, C, C++, Go, JavaScript.
 # Works on amd64 and arm64 (Oracle Cloud Ampere A1).
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl gcc g++ gdb python3 openjdk-21-jdk-headless golang-go nodejs coreutils procps \
     && rm -rf /var/lib/apt/lists/*
-
-# Rust from rustup (ships the gdb pretty printers), installed system-wide
-ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path \
-    && chmod -R a+rX /opt/rustup /opt/cargo
 
 COPY tracers /opt/dryrun
 RUN cd /opt/dryrun/java && javac -g Tracer.java && chmod -R a+rX /opt/dryrun

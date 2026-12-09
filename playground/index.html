@@ -499,7 +499,7 @@ $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); }
 // Python only: step through the code line by line in the dry run visualiser
 // Premium only: free users get the Premium box instead
 const dryrunLocked = (a) => !(a && (a.unlocked || a.admin));
-const DR_LANG = { python: 'py', javascript: 'js', java: 'java', cpp: 'cpp', c: 'c', go: 'go', rust: 'rust' };
+const DR_LANG = { python: 'py', javascript: 'js', java: 'java', cpp: 'cpp', c: 'c', go: 'go' };   // no Rust dry run
 addEventListener('load', () => { // the site script (YTB) loads after this one
   if (!window.YTB) return;
   if (dryrunLocked(YTB.accessNow())) $('dryrun').textContent = 'Dry run 🔒';

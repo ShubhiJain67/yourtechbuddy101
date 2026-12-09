@@ -1,6 +1,6 @@
 /* YourTechBuddy dry-run visualiser: run code step by step and watch every line, variable and call.
-   Python runs in the browser (Pyodide). Java, C, C++, Go, Rust and JavaScript are traced on our sandbox server
-   through the site API (Premium): pass { lang: 'java' | 'c' | 'cpp' | 'go' | 'rust' | 'js' }.
+   Python runs in the browser (Pyodide). Java, C, C++, Go and JavaScript are traced on our sandbox server
+   through the site API (Premium): pass { lang: 'java' | 'c' | 'cpp' | 'go' | 'js' }.
    Drop it anywhere:
      <div data-dryrun><script type="text/plain">nums = [3, 1, 2]
    print(sorted(nums))</script></div>
@@ -101,7 +101,7 @@ self.onmessage = async (e) => {
 };`;
   let worker = null, workerReady = false;
   const newWorker = () => { worker = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); workerReady = false; return worker; };
-  const LANG_NAMES = { py: 'Python', java: 'Java', c: 'C', cpp: 'C++', go: 'Go', rust: 'Rust', js: 'JavaScript' };
+  const LANG_NAMES = { py: 'Python', java: 'Java', c: 'C', cpp: 'C++', go: 'Go', js: 'JavaScript' };
   async function remoteTrace(code, stdin, lang) {
     if (!window.YTB || !YTB.api) return { fatal: 'Sign in to use the dry run for ' + LANG_NAMES[lang] + '.' };
     try { return await YTB.api('/api/dryrun/run', { method: 'POST', body: { lang, code, stdin } }); }
@@ -177,6 +177,23 @@ self.onmessage = async (e) => {
 }
 .ytb-dr-modal{position:fixed;inset:0;z-index:90;background:rgba(3,6,18,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
 .ytb-dr-modal .ytb-dr{width:min(1100px,100%)}
+/* fixed size: loading, stepping, errors and long output all happen inside the same box, so it never jumps */
+.ytb-dr{display:flex;flex-direction:column;height:min(720px,86vh)}
+.ytb-dr > *{flex:none}
+.ytb-dr .dr-run{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+.ytb-dr .dr-code,.ytb-dr .dr-state{max-height:none;min-height:0}
+.ytb-dr .dr-ed{flex:1 1 0;min-height:0;overflow:auto}
+.ytb-dr .dr-ed textarea{resize:none;min-height:100%}
+.ytb-dr .dr-load{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ytb-dr .dr-out{height:110px;max-height:none}
+.ytb-dr pre.dr-cmp{max-height:120px}
+.ytb-dr .dr-err{max-height:90px;overflow:auto}
+@media (max-width:720px){
+  .ytb-dr{height:88vh}
+  .ytb-dr .dr-run{grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
+  .ytb-dr .dr-code{max-height:none}
+  .ytb-dr .dr-out{height:90px}
+}
 `;
   function injectCSS() { if (document.getElementById('ytb-dr-css')) return; const s = document.createElement('style'); s.id = 'ytb-dr-css'; s.textContent = CSS; document.head.appendChild(s); }
 

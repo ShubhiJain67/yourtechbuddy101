@@ -1,4 +1,4 @@
-# Dry-run server (Java, C, C++, Go, Rust, JavaScript)
+# Dry-run server (Java, C, C++, Go, JavaScript)
 
 Python dry runs happen in the browser. The other six languages are compiled and traced here, on your own
 server, one fresh locked-down Docker container per run (no network, 512 MB RAM, 1 CPU, 10 s limit, read-only disk,

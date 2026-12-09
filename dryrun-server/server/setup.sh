@@ -46,6 +46,10 @@ if [ ! -f /etc/ytb-dryrun.env ]; then
   echo "DR_CONCURRENCY=$([ "$MEM_MB" -lt 3000 ] && echo 1 || echo 3)" >> /etc/ytb-dryrun.env   # one run at a time on 1 GB
   chmod 600 /etc/ytb-dryrun.env
 fi
+if [ "$MEM_MB" -lt 3000 ]; then   # slow 1 GB server: allow more time per run
+  grep -q '^DR_TRACE_TIMEOUT=' /etc/ytb-dryrun.env || echo "DR_TRACE_TIMEOUT=20" >> /etc/ytb-dryrun.env
+  grep -q '^DR_HARD_MS=' /etc/ytb-dryrun.env || echo "DR_HARD_MS=55000" >> /etc/ytb-dryrun.env
+fi
 cat > /etc/systemd/system/ytb-dryrun.service <<EOF
 [Unit]
 Description=YourTechBuddy dry-run server
