@@ -10,6 +10,13 @@ echo "==> packages"
 apt-get update -y
 apt-get install -y ca-certificates curl gnupg nodejs debian-keyring debian-archive-keyring apt-transport-https iptables-persistent
 
+echo "==> swap on small servers (the free 1 GB Oracle Micro needs it to build and run)"
+MEM_MB=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)
+if [ "$MEM_MB" -lt 3000 ] && ! swapon --show | grep -q /swapfile; then
+  fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 echo "==> docker"
 if ! command -v docker >/dev/null; then curl -fsSL https://get.docker.com | sh; fi
 systemctl enable --now docker
@@ -36,7 +43,7 @@ usermod -aG docker ytbdr
 mkdir -p $APP && cp "$HERE/server/server.mjs" $APP/
 if [ ! -f /etc/ytb-dryrun.env ]; then
   echo "DR_KEY=$(openssl rand -hex 24)" > /etc/ytb-dryrun.env
-  echo "DR_CONCURRENCY=3" >> /etc/ytb-dryrun.env
+  echo "DR_CONCURRENCY=$([ "$MEM_MB" -lt 3000 ] && echo 1 || echo 3)" >> /etc/ytb-dryrun.env   # one run at a time on 1 GB
   chmod 600 /etc/ytb-dryrun.env
 fi
 cat > /etc/systemd/system/ytb-dryrun.service <<EOF
