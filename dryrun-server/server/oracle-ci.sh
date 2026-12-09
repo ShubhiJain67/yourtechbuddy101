@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run by .github/workflows/oracle-retry.yml every few minutes.
-# Tries to create the free dry-run server (VM.Standard.A1.Flex) in Oracle Mumbai for ~4 minutes, then stops.
+# Tries to create the free dry-run server (VM.Standard.A1.Flex) in Oracle Mumbai at least 21 times, then stops.
 # Uses the network ("dryrun-vcn" / "dryrun-subnet") that oracle-retry.sh already made in Cloud Shell.
 # Writes created=yes and ip=<address> to $GITHUB_OUTPUT when it gets a server.
 set -u
@@ -30,9 +30,10 @@ git clone $REPO /opt/site
 cd /opt/site/dryrun-server && DOMAIN=$DOMAIN bash server/setup.sh > /var/log/dryrun-setup.log 2>&1
 INIT
 
-end=$((SECONDS + 240)); n=0
-while [ $SECONDS -lt $end ]; do
-  for size in '{"ocpus":4,"memoryInGBs":24}' '{"ocpus":2,"memoryInGBs":12}' '{"ocpus":1,"memoryInGBs":6}'; do
+# at least 21 tries per run, capped at 12 minutes
+end=$((SECONDS + 720)); n=0
+while [ $n -lt 21 ] && [ $SECONDS -lt $end ]; do
+  for size in '{"ocpus":1,"memoryInGBs":6}'; do   # smallest size only: fits Oracle's gaps most often; resize later for free
     n=$((n + 1))
     out=$(oci compute instance launch --availability-domain "$AD" --compartment-id "$T" --display-name dryrun \
           --shape VM.Standard.A1.Flex --shape-config "$size" --image-id "$IMG" --subnet-id "$SUB" --assign-public-ip true \
@@ -50,6 +51,6 @@ while [ $SECONDS -lt $end ]; do
     fi
     echo "Stopped on an unexpected error:"; echo "$out" | head -20; exit 1
   done
-  sleep 45
+  sleep 5
 done
 echo "No room this round. The next scheduled run will try again."
