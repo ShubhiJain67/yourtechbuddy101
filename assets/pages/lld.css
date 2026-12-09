@@ -49,6 +49,7 @@
 .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
 .tbody{display:flex;flex-direction:column;gap:16px}
 .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+.plist .imp{color:#d4a017;font-size:.95em} /* important pattern */
 .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
 .plist .kids{padding:4px 0 8px}
 .view{padding:20px 22px;display:flex;flex-direction:column;gap:16px}

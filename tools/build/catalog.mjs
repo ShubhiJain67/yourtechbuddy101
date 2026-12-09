@@ -45,7 +45,7 @@ function hld(src) {
           { h: 'Key ideas', items: it.points || [] }, { h: 'Interviewers look for', items: it.tip ? [it.tip] : [] },
           { h: 'Interview questions', items: qa, qa: true }, { h: 'Think it through', items: it.practice ? [it.practice] : [] },
         ];
-      return { key: it.key, name: it.name, intro: it.line || '', free, sections: sections.filter((s) => s.items.length) };
+      return { key: it.key, name: it.name, intro: it.line || '', free, sections: sections.filter((s) => s.items.length), aliases: it.aliases || [] };
     }) })),
   };
 }
@@ -65,7 +65,7 @@ function lld(src) {
       const sections = !free ? [p ? { h: 'What each part does', items: parts.slice(0, 3) } : { h: 'Key ideas', items: (it.points || []).slice(0, 3) }]
         : p ? [{ h: 'Use it when', items: p.when ? [p.when] : [] }, { h: 'What each part does', items: parts }, { h: 'Interviewers look for', items: p.tip ? [p.tip] : [] }]
         : [{ h: 'Key ideas', items: it.points || [] }, { h: 'Interviewers look for', items: it.tip ? [it.tip] : [] }, { h: 'Practise it yourself', items: it.practice ? [it.practice] : [] }];
-      return { key: it.key, name: it.name, intro: it.line || '', free, sections: sections.filter((s) => s.items.length) };
+      return { key: it.key, name: it.name, intro: it.line || '', free, sections: sections.filter((s) => s.items.length), aliases: it.aliases || [] };
     }) })),
   };
 }

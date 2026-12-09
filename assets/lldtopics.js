@@ -1,4 +1,4 @@
-/* LLD topic pages: OOP fundamentals, Design principles, Concurrency.
+/* LLD topic pages: OOP fundamentals, Design principles, Concurrency (in the order of the YouTube Concurrency playlist).
    Each topic: a one-line idea, the key points, a runnable Java example (class Main), what interviewers
    look for, and a practice task. `lesson` words find the matching lesson in the LLD course.
    Shown by lld/index.html?t=<section>&p=<topic>. */
@@ -643,370 +643,278 @@ class Main {
       ],
     },
     {
-      key: 'concurrency', title: 'Concurrency', short: 'Concurrency',
-      intro: 'What goes wrong when several threads share data, and the tools that keep an LLD design correct under load.',
-      lesson: ['concurren', 'thread', 'synchroniz', 'lock'],
-      items: [
+      "key": "concurrency",
+      "title": "Concurrency",
+      "short": "Concurrency",
+      "intro": "Follows the YouTube series: an introduction, then Correctness (keep shared data right), Coordination (hand work between threads) and Scarcity (share a few resources).",
+      "lesson": [],
+      "items": [
         {
-          key: 'threads', name: 'Threads and executors',
-          line: 'Run work in parallel, and let a thread pool manage the threads for you.',
-          points: [
-            'A thread is a separate path of execution inside the same program, sharing the same memory.',
-            'Creating a raw Thread per task is expensive; an ExecutorService reuses a fixed pool.',
-            'submit() returns a Future you can wait on for the result.',
-            'Always shut the executor down so the program can exit.',
+          "key": "intro",
+          "name": "Introduction to concurrency",
+          "group": "Introduction",
+          "line": "Several things running at the same time in one program, and the three kinds of problems that come with it.",
+          "points": [
+            "A thread is a separate path of execution inside the same program. Threads share the same memory, which is what makes them fast and what makes them dangerous.",
+            "Use a thread pool (ExecutorService) instead of creating raw threads: it reuses a fixed number of threads, and submit() gives you a Future to wait on the result.",
+            "Every concurrency problem in an LLD round falls into one of three buckets, and this series follows them in order: Correctness, Coordination and Scarcity.",
+            "Correctness: shared data must not get corrupted. Coordination: threads must hand work to each other safely. Scarcity: many threads compete for a few resources."
           ],
-          code: { title: 'A pool of 3 threads runs 5 tasks', java: `import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-
-class Main {
-    public static void main(String[] args) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(3);
-        List<Future<Integer>> results = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) {
-            final int n = i;
-            results.add(pool.submit(() -> n * n));          // runs on a pool thread
+          "code": {
+            "title": "Two tasks on a thread pool",
+            "java": "import java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        // a pool of 2 threads runs both tasks at the same time\n        ExecutorService pool = Executors.newFixedThreadPool(2);\n        Future<String> email = pool.submit(() -> {\n            Thread.sleep(300);                       // pretend to send an email\n            return \"email sent by \" + Thread.currentThread().getName();\n        });\n        Future<String> sms = pool.submit(() -> {\n            Thread.sleep(300);                       // pretend to send an SMS\n            return \"SMS sent by \" + Thread.currentThread().getName();\n        });\n        long start = System.currentTimeMillis();\n        System.out.println(email.get());             // get() waits for the result\n        System.out.println(sms.get());\n        System.out.println(\"Both done in about \" + (System.currentTimeMillis() - start) / 100 * 100 + \" ms, not 600\");\n        pool.shutdown();\n    }\n}"
+          },
+          "tip": "Before writing code, say which shared state exists and which of the three buckets each problem falls in. That framing alone sets you apart.",
+          "practice": "Send 5 \"notifications\" (each sleeps 200 ms) one by one, then with a pool of 5 threads, and print how long each version took.",
+          "video": "concurrency:? introduction",
+          "aliases": [
+            "threads"
+          ]
+        },
+        {
+          "key": "race-condition",
+          "name": "Race conditions",
+          "group": "Correctness",
+          "line": "When the result depends on which thread gets there first.",
+          "points": [
+            "Happens when threads share data and at least one of them writes to it.",
+            "counter++ is three steps (read, add 1, write back), so two threads can both read 5 and both write 6. One update is lost.",
+            "Check-then-act is the same bug: \"if the seat is free, book it\" can double-book when two threads check at the same moment.",
+            "The fixes are the rest of this section: locks, atomic variables, or not sharing the data at all (thread confinement)."
+          ],
+          "code": {
+            "title": "Two threads, one counter: lost updates",
+            "java": "class Main {\n    private static int counter = 0;\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable work = () -> {\n            for (int i = 0; i < 100_000; i++) {\n                counter++;                 // read, add 1, write back: not one step\n            }\n        };\n        Thread t1 = new Thread(work);\n        Thread t2 = new Thread(work);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n\n        System.out.println(\"Expected value 200000\");\n        System.out.println(\"Actual value \" + counter);   // usually less: updates got lost\n    }\n}"
+          },
+          "tip": "When the interviewer asks \"what happens if two users do this at once?\", find the read-modify-write and say it out loud.",
+          "practice": "Two threads each book seats from a shared count of 100 using \"if (seats > 0) seats--\". Run it many times and show it can go below zero.",
+          "video": "race condition",
+          "gh": [
+            "concurrency/correctness/RaceCondition.java"
+          ]
+        },
+        {
+          "key": "locking",
+          "name": "Coarse-grained vs fine-grained locking",
+          "group": "Correctness",
+          "line": "One big lock is simple; one lock per piece of data lets independent work run in parallel.",
+          "points": [
+            "A lock lets only one thread at a time into a critical section. In Java: synchronized, or ReentrantLock (with tryLock and timeouts).",
+            "Coarse-grained: one lock guards everything. Easy to get right, but every thread waits even when they touch different data.",
+            "Fine-grained: a separate lock per account, seat or bucket. Threads working on different data never wait for each other.",
+            "Finer locks mean more throughput but more room for mistakes, and two locks taken in different orders can deadlock."
+          ],
+          "code": {
+            "title": "One coarse lock, then one lock per account",
+            "java": "class Main {\n    // coarse-grained: one lock (the class) guards the counter\n    private static int counter = 0;\n    private static synchronized void increment() { counter++; }\n\n    // fine-grained: each account has its own lock, so work on A never waits for B\n    private static int accountA = 10, accountB = 20;\n    private static final Object lockA = new Object(), lockB = new Object();\n    private static void decrement(String account) {\n        if (\"a\".equals(account)) { synchronized (lockA) { accountA--; } }\n        else { synchronized (lockB) { accountB--; } }\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread t1 = new Thread(() -> { for (int i = 0; i < 1000; i++) increment(); });\n        Thread t2 = new Thread(() -> { for (int i = 0; i < 1000; i++) increment(); });\n        t1.start(); t2.start(); t1.join(); t2.join();\n        System.out.println(\"Coarse lock, counter: \" + counter);       // always 2000\n\n        Thread a = new Thread(() -> { for (int i = 0; i < 5; i++) decrement(\"a\"); });\n        Thread b = new Thread(() -> { for (int i = 0; i < 5; i++) decrement(\"b\"); });\n        a.start(); b.start(); a.join(); b.join();\n        System.out.println(\"Fine locks, account A: \" + accountA + \", account B: \" + accountB);   // 5 and 15\n    }\n}"
+          },
+          "tip": "Say what each lock protects and how wide it is: \"one lock per parking spot, not one for the whole lot\" shows you thought about throughput.",
+          "practice": "Make a BankAccount class thread-safe with its own lock, and run 4 threads depositing into 2 different accounts at once.",
+          "video": "grained",
+          "gh": [
+            "concurrency/correctness/CoarseGrainedLocks.java",
+            "concurrency/correctness/FinaGranedLocks.java"
+          ],
+          "aliases": ["synchronized", "concurrent-collections"]
+        },
+        {
+          "key": "read-write-lock",
+          "name": "Read-write locks",
+          "group": "Correctness",
+          "line": "Many readers at once, but a writer gets the data to itself.",
+          "points": [
+            "Reads do not change data, so they can run in parallel safely.",
+            "A write needs exclusive access: no readers and no other writers.",
+            "ReentrantReadWriteLock gives you a read lock and a write lock that work together. Always unlock in finally.",
+            "Pays off when reads far outnumber writes, like a product catalogue, a config cache or a leaderboard."
+          ],
+          "code": {
+            "title": "Readers share, writers wait their turn",
+            "java": "import java.util.concurrent.locks.ReadWriteLock;\nimport java.util.concurrent.locks.ReentrantReadWriteLock;\n\nclass Main {\n    private static String product = \"Apple\";\n    private static final ReadWriteLock lock = new ReentrantReadWriteLock();\n\n    static String getProduct() {\n        lock.readLock().lock();            // many readers can hold this together\n        try { return product; }\n        finally { lock.readLock().unlock(); }\n    }\n\n    static void updateProduct(String p) {\n        lock.writeLock().lock();           // a writer waits for every reader to leave, then is alone\n        try {\n            System.out.println(Thread.currentThread().getName() + \" changes \" + product + \" to \" + p);\n            product = p;\n        } finally { lock.writeLock().unlock(); }\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable read = () -> System.out.println(Thread.currentThread().getName() + \" reads \" + getProduct());\n        Thread[] ts = {\n            new Thread(read, \"reader1\"), new Thread(() -> updateProduct(\"Banana\"), \"writer1\"),\n            new Thread(read, \"reader2\"), new Thread(() -> updateProduct(\"Kiwi\"), \"writer2\"),\n            new Thread(read, \"reader3\"),\n        };\n        for (Thread t : ts) t.start();\n        for (Thread t : ts) t.join();\n        System.out.println(\"Final product: \" + getProduct());\n    }\n}"
+          },
+          "tip": "Say why you chose it: \"reads are 99% of the traffic\". If writes are frequent, a plain lock is simpler and just as fast.",
+          "practice": "Build a thread-safe in-memory key-value store where get() can run in parallel and put() and delete() are exclusive.",
+          "video": "read-write lock",
+          "gh": [
+            "concurrency/correctness/ReadWriteLockExample.java"
+          ]
+        },
+        {
+          "key": "atomic",
+          "aliases": ["volatile"],
+          "name": "Atomic variables",
+          "group": "Correctness",
+          "line": "Lock-free updates to a single value with compare-and-swap.",
+          "points": [
+            "AtomicInteger, AtomicLong and AtomicReference update one value atomically without a lock.",
+            "getAndIncrement() is one indivisible step, so the counter from the race condition example always ends at 2000.",
+            "compareAndSet(expected, new) only writes if the value is still what you read. If someone changed it, it fails and you retry.",
+            "Faster than locks under light contention, but only for one variable at a time. Two values that must change together still need a lock."
+          ],
+          "code": {
+            "title": "A lock-free counter and a compare-and-set booking",
+            "java": "import java.util.concurrent.atomic.AtomicInteger;\n\nclass Main {\n    private static final AtomicInteger counter = new AtomicInteger(0);\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable work = () -> {\n            for (int i = 0; i < 1000; i++) {\n                counter.getAndIncrement();     // one atomic step, no lock needed\n            }\n        };\n        Thread t1 = new Thread(work), t2 = new Thread(work);\n        t1.start(); t2.start(); t1.join(); t2.join();\n        System.out.println(\"Expected value 2000\");\n        System.out.println(\"Actual value \" + counter.get());\n\n        // compareAndSet: only writes if nobody changed the value since we read it\n        AtomicInteger seatsLeft = new AtomicInteger(1);\n        int seen = seatsLeft.get();\n        boolean booked = seen > 0 && seatsLeft.compareAndSet(seen, seen - 1);\n        boolean bookedAgain = seatsLeft.get() > 0 && seatsLeft.compareAndSet(1, 0);\n        System.out.println(\"First booking: \" + booked + \", second booking: \" + bookedAgain);\n    }\n}"
+          },
+          "tip": "This is the move for \"two users book the last seat at the same time\": an atomic check-and-take on the seat itself.",
+          "practice": "Generate unique order IDs from 4 threads at once with AtomicLong and prove there are no duplicates.",
+          "video": "atomic variables",
+          "gh": [
+            "concurrency/correctness/AtomicVariables.java",
+            "concurrency/correctness/AtomicVariablesP2.java"
+          ]
+        },
+        {
+          "key": "deadlock",
+          "name": "Deadlock",
+          "group": "Correctness",
+          "line": "Two threads each hold a lock the other needs, and both wait forever.",
+          "points": [
+            "Needs four conditions together: mutual exclusion, hold and wait, no preemption, and circular wait.",
+            "Break any one and deadlock cannot happen. The usual fix is to remove circular wait.",
+            "Always take locks in the same global order, such as by account ID, so two opposite transfers cannot block each other.",
+            "tryLock with a timeout is another escape hatch: give up and retry instead of waiting forever."
+          ],
+          "code": {
+            "title": "Transfers that lock in a fixed order",
+            "java": "import java.util.concurrent.locks.ReentrantLock;\n\nclass Account {\n    final int id;\n    int balance;\n    final ReentrantLock lock = new ReentrantLock();\n    Account(int id, int balance) { this.id = id; this.balance = balance; }\n}\n\nclass Bank {\n    static void transfer(Account from, Account to, int amount) {\n        // always lock the lower id first, so two opposite transfers can't deadlock\n        Account first = from.id < to.id ? from : to;\n        Account second = from.id < to.id ? to : from;\n        first.lock.lock();\n        try {\n            second.lock.lock();\n            try {\n                if (from.balance >= amount) { from.balance -= amount; to.balance += amount; }\n            } finally { second.lock.unlock(); }\n        } finally { first.lock.unlock(); }\n    }\n}\n\nclass Main {\n    public static void main(String[] args) throws InterruptedException {\n        Account a = new Account(1, 1000), b = new Account(2, 1000);\n        Thread t1 = new Thread(() -> { for (int i = 0; i < 1000; i++) Bank.transfer(a, b, 1); });\n        Thread t2 = new Thread(() -> { for (int i = 0; i < 1000; i++) Bank.transfer(b, a, 1); });\n        t1.start(); t2.start(); t1.join(); t2.join();\n        System.out.println(\"No deadlock. Total still \" + (a.balance + b.balance));   // 2000\n    }\n}"
+          },
+          "tip": "Name the four conditions, then say which one your design breaks. That is a complete answer.",
+          "practice": "Five philosophers share five forks. Write the dining philosophers problem so it never deadlocks, and explain which condition you removed.",
+          "video": "deadlock"
+        },
+        {
+          "key": "thread-confinement",
+          "name": "Thread confinement",
+          "group": "Correctness",
+          "line": "The safest shared data is data you never share.",
+          "points": [
+            "If only one thread ever touches a piece of data, it needs no lock at all.",
+            "Give each task its own local variables, let it work alone, and combine the results once at the end (Future.get()).",
+            "ThreadLocal is the built-in version: every thread gets its own copy, like a per-request formatter or connection.",
+            "Often the simplest and fastest fix: before adding a lock, ask whether the data needs to be shared in the first place."
+          ],
+          "code": {
+            "title": "Each task counts alone, then we add once",
+            "java": "import java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        ExecutorService executor = Executors.newFixedThreadPool(2);\n\n        // each task counts in its own local variable: nothing is shared, so nothing needs a lock\n        Future<Integer> result1 = executor.submit(() -> {\n            int counter = 0;\n            for (int i = 0; i < 1000; i++) counter++;\n            return counter;\n        });\n        Future<Integer> result2 = executor.submit(() -> {\n            int counter = 0;\n            for (int i = 0; i < 1000; i++) counter++;\n            return counter;\n        });\n\n        int total = result1.get() + result2.get();    // combine once, on one thread\n        System.out.println(\"Expected value 2000\");\n        System.out.println(\"Actual value \" + total);\n        executor.shutdown();\n    }\n}"
+          },
+          "tip": "Saying \"each worker keeps its own count and we add them at the end, so there is nothing to lock\" is a strong, simple answer.",
+          "practice": "Count words in 4 text chunks on 4 threads, each with its own HashMap, then merge the maps on the main thread.",
+          "video": "thread confinement",
+          "gh": [
+            "concurrency/correctness/ThreadConfinment.java"
+          ]
+        },
+        {
+          "key": "producer-consumer",
+          "name": "Producer-consumer (BlockingQueue, wait and notify)",
+          "group": "Coordination",
+          "line": "One side makes work, the other side does it, with a queue in between.",
+          "points": [
+            "With plain Java: a shared queue guarded by one lock. Producers wait() while it is full, consumers wait() while it is empty, and both notifyAll() after changing it.",
+            "Always wait() inside a while loop, not an if: a thread can wake up and find the condition still false.",
+            "A BlockingQueue does all of this for you: put() waits when full, take() waits when empty.",
+            "This is how order processing, log shipping and job workers are usually built."
+          ],
+          "code": {
+            "title": "wait/notify by hand, then BlockingQueue",
+            "java": "import java.util.LinkedList;\nimport java.util.Queue;\n\nclass Main {\n    private final Queue<Integer> queue = new LinkedList<>();\n    private final int capacity = 5;\n    private final Object lock = new Object();\n\n    void produce(int num) throws InterruptedException {\n        synchronized (lock) {\n            while (queue.size() == capacity) lock.wait();   // full: wait for a consumer\n            queue.offer(num);\n            System.out.println(Thread.currentThread().getName() + \" produced \" + num);\n            lock.notifyAll();                               // wake anyone waiting for an item\n        }\n    }\n\n    int consume() throws InterruptedException {\n        synchronized (lock) {\n            while (queue.isEmpty()) lock.wait();            // empty: wait for a producer\n            int num = queue.poll();\n            System.out.println(Thread.currentThread().getName() + \" consumed \" + num);\n            lock.notifyAll();                               // wake anyone waiting for space\n            return num;\n        }\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Main pc = new Main();\n        Thread producer = new Thread(() -> {\n            try { for (int i = 1; i <= 8; i++) pc.produce(i); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        }, \"Producer\");\n        Thread consumer = new Thread(() -> {\n            try { for (int i = 1; i <= 8; i++) pc.consume(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        }, \"Consumer\");\n        producer.start(); consumer.start(); producer.join(); consumer.join();\n\n        // the same thing with a BlockingQueue: put() waits when full, take() waits when empty\n        java.util.concurrent.BlockingQueue<Integer> q = new java.util.concurrent.ArrayBlockingQueue<>(5);\n        Thread p2 = new Thread(() -> { try { for (int i = 1; i <= 3; i++) q.put(i); } catch (InterruptedException e) { } });\n        p2.start();\n        int sum = 0;\n        for (int i = 1; i <= 3; i++) sum += q.take();\n        p2.join();\n        System.out.println(\"BlockingQueue version consumed a total of \" + sum);\n    }\n}"
+          },
+          "tip": "Write the BlockingQueue version in the interview, and mention you could build it with wait and notify. Say the queue is bounded.",
+          "practice": "Run 2 producers and 3 consumers on one bounded queue, process 20 jobs, and shut everything down cleanly once the work is done.",
+          "video": "producer consumer \\| blockingqueue",
+          "gh": [
+            "concurrency/coordination/ProducerConsumer.java"
+          ]
+        },
+        {
+          "key": "backpressure",
+          "name": "Backpressure",
+          "group": "Coordination",
+          "line": "What a producer should do when the consumer cannot keep up.",
+          "points": [
+            "A bounded queue is the signal: once it is full, the producer has to slow down instead of using up all the memory.",
+            "Block: put() waits as long as it takes. Nothing is lost, but the producer stalls.",
+            "Time out: offer(item, timeout) waits a little, then gives up so the caller can retry or report an error.",
+            "Reject: offer(item) fails straight away when full. Fastest, but the caller must handle the dropped message (return 429, retry later)."
+          ],
+          "code": {
+            "title": "Block, time out or reject when the queue is full",
+            "java": "import java.util.concurrent.ArrayBlockingQueue;\nimport java.util.concurrent.BlockingQueue;\nimport java.util.concurrent.TimeUnit;\n\nclass Main {\n    private static final BlockingQueue<Integer> queue = new ArrayBlockingQueue<>(2);\n\n    // 1. block: wait as long as it takes for space\n    static void blockProducer(int num) throws InterruptedException {\n        queue.put(num);\n        System.out.println(\"Blocked producer finally added \" + num);\n    }\n\n    // 2. time out: wait a little, then give up\n    static void timedOutProducer(int num) throws InterruptedException {\n        boolean ok = queue.offer(num, 100, TimeUnit.MILLISECONDS);\n        System.out.println(\"Timed-out producer, message \" + num + (ok ? \" accepted\" : \" rejected after waiting\"));\n    }\n\n    // 3. reject: don't wait at all\n    static void rejectProducer(int num) {\n        boolean ok = queue.offer(num);\n        System.out.println(\"Rejecting producer, message \" + num + (ok ? \" accepted\" : \" rejected straight away\"));\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        queue.put(1);\n        queue.put(2);                                   // the queue is now full\n\n        Thread blocking = new Thread(() -> {\n            try { blockProducer(3); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        });\n        blocking.start();\n\n        timedOutProducer(4);\n        rejectProducer(5);\n\n        Thread.sleep(500);                              // a slow consumer finally takes one item\n        System.out.println(\"Consumer took \" + queue.take());\n        blocking.join();\n        System.out.println(\"Queue now holds \" + queue);\n    }\n}"
+          },
+          "tip": "When you add a queue to a design, the follow-up is \"what if it fills up?\" Name the policy: block, time out or reject, and why.",
+          "practice": "Simulate a fast producer (every 10 ms) and a slow consumer (every 50 ms) on a queue of 5. Try all three policies and count what each one drops.",
+          "video": "backpressure",
+          "gh": [
+            "concurrency/coordination/Backpressure.java"
+          ]
+        },
+        {
+          "key": "message-passing",
+          "name": "Message passing",
+          "group": "Coordination",
+          "line": "Share data by sending messages, not by sharing variables.",
+          "points": [
+            "Each component (an \"actor\") owns its own state and has a mailbox, usually a BlockingQueue.",
+            "Components never touch each other's data. They only put messages into each other's mailboxes.",
+            "Because each actor handles one message at a time, its state needs no locks.",
+            "The same idea scales out to Kafka or SQS between services: order service and payment service talk through queues."
+          ],
+          "code": {
+            "title": "Order and payment actors talking through mailboxes",
+            "java": "import java.util.concurrent.BlockingQueue;\nimport java.util.concurrent.LinkedBlockingQueue;\n\nclass Main {\n    interface OrderMessage {}\n    record PlaceOrder(int orderId, double amount) implements OrderMessage {}\n    record PaymentResponse(int orderId, boolean success) implements OrderMessage {}\n    record PaymentRequest(int orderId, double amount) {}\n\n    public static void main(String[] args) throws InterruptedException {\n        // each \"actor\" owns its state and only talks through its mailbox: no shared variables, no locks\n        BlockingQueue<OrderMessage> orderMailbox = new LinkedBlockingQueue<>();\n        BlockingQueue<PaymentRequest> paymentMailbox = new LinkedBlockingQueue<>();\n\n        Thread orders = new Thread(() -> {\n            try {\n                for (int handled = 0; handled < 6; handled++) {\n                    OrderMessage m = orderMailbox.take();\n                    if (m instanceof PlaceOrder o) {\n                        System.out.println(\"Order \" + o.orderId() + \" CREATED\");\n                        paymentMailbox.put(new PaymentRequest(o.orderId(), o.amount()));\n                    } else if (m instanceof PaymentResponse r) {\n                        System.out.println(\"Order \" + r.orderId() + (r.success() ? \" CONFIRMED\" : \" CANCELLED\"));\n                    }\n                }\n            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        });\n        Thread payments = new Thread(() -> {\n            try {\n                for (int handled = 0; handled < 3; handled++) {\n                    PaymentRequest r = paymentMailbox.take();\n                    boolean ok = r.amount() < 1000;\n                    System.out.println(\"Payment for order \" + r.orderId() + (ok ? \" SUCCESSFUL\" : \" FAILED\"));\n                    orderMailbox.put(new PaymentResponse(r.orderId(), ok));\n                }\n            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        });\n        orders.start(); payments.start();\n\n        orderMailbox.put(new PlaceOrder(1, 500));\n        orderMailbox.put(new PlaceOrder(2, 1500));\n        orderMailbox.put(new PlaceOrder(3, 999));\n        orders.join(); payments.join();\n    }\n}"
+          },
+          "tip": "For flows like order then payment then confirmation, describing them as messages between components is clean and easy to extend.",
+          "practice": "Add an Inventory actor: an order is CONFIRMED only if payment succeeds and stock is available, all through mailboxes.",
+          "video": "message passing",
+          "gh": [
+            "concurrency/coordination/MessagePassing/MessagePassingExample.java"
+          ]
+        },
+        {
+          "key": "semaphore",
+          "name": "Semaphores",
+          "group": "Scarcity",
+          "line": "Let at most N threads use something at once.",
+          "points": [
+            "A semaphore holds N permits. acquire() takes one (waiting if none are left), release() gives it back.",
+            "Always release in finally, or a failed task keeps its permit forever.",
+            "Good for \"at most 3 downloads\", \"at most 10 calls to a slow API\" or \"N parking spots\".",
+            "A semaphore only counts. It does not tell you which resource you got: for that, use a resource pool."
+          ],
+          "code": {
+            "title": "3 permits, 6 tasks",
+            "java": "import java.util.concurrent.Semaphore;\n\nclass Main {\n    private static final Semaphore permits = new Semaphore(3);   // at most 3 tasks at once\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread[] tasks = new Thread[6];\n        for (int i = 0; i < tasks.length; i++) {\n            int taskId = i;\n            tasks[i] = new Thread(() -> {\n                try {\n                    permits.acquire();                  // waits if 3 tasks are already running\n                    try {\n                        System.out.println(\"Task \" + taskId + \" started (free permits: \" + permits.availablePermits() + \")\");\n                        Thread.sleep(200);\n                        System.out.println(\"Task \" + taskId + \" ended\");\n                    } finally {\n                        permits.release();              // always give the permit back\n                    }\n                } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n            });\n            tasks[i].start();\n        }\n        for (Thread t : tasks) t.join();\n    }\n}"
+          },
+          "tip": "A semaphore is a neat way to model \"N spots\" or \"N connections\" in an LLD answer. Mention it by name.",
+          "practice": "Model a parking lot with 3 spots using a Semaphore: 8 cars arrive at once, each parks for a moment and leaves. Print when each car parks.",
+          "video": "semaphore",
+          "gh": [
+            "concurrency/scarcity/Semaphores.java"
+          ]
+        },
+        {
+          "key": "resource-pool",
+          "name": "Resource pool",
+          "group": "Scarcity",
+          "line": "Hand out a limited set of real objects, like database connections, and get the same ones back.",
+          "points": [
+            "Keep the free resources in a BlockingQueue: acquire() takes one, release() puts it back.",
+            "Use a timeout on acquire (poll with a time limit) so a caller fails clearly instead of hanging forever.",
+            "Always release in finally, and never release something that was never acquired.",
+            "This is how connection pools (HikariCP), thread pools and object pools work under the hood."
+          ],
+          "code": {
+            "title": "2 connections shared by 4 tasks",
+            "java": "import java.util.concurrent.ArrayBlockingQueue;\nimport java.util.concurrent.BlockingQueue;\nimport java.util.concurrent.TimeUnit;\n\nclass ResourcePool<T> {\n    private final BlockingQueue<T> pool;\n    ResourcePool(int size) { pool = new ArrayBlockingQueue<>(size); }\n\n    void add(T resource) throws InterruptedException { pool.put(resource); }\n\n    T acquire() throws InterruptedException {\n        T resource = pool.poll(1, TimeUnit.SECONDS);    // wait up to 1 second for a free one\n        if (resource == null) throw new IllegalStateException(\"Resource acquisition timed out\");\n        return resource;\n    }\n\n    void release(T resource) throws InterruptedException {\n        if (resource != null) pool.put(resource);\n    }\n}\n\nclass Main {\n    public static void main(String[] args) throws InterruptedException {\n        ResourcePool<String> pool = new ResourcePool<>(2);\n        pool.add(\"Connection-1\");\n        pool.add(\"Connection-2\");\n\n        Thread[] tasks = new Thread[4];\n        for (int i = 0; i < tasks.length; i++) {\n            int taskId = i;\n            tasks[i] = new Thread(() -> {\n                String conn = null;\n                try {\n                    conn = pool.acquire();\n                    System.out.println(\"Task \" + taskId + \" got \" + conn);\n                    Thread.sleep(200);\n                } catch (Exception e) {\n                    System.out.println(\"Task \" + taskId + \": \" + e.getMessage());\n                } finally {\n                    try { pool.release(conn); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n                }\n            });\n            tasks[i].start();\n        }\n        for (Thread t : tasks) t.join();\n    }\n}"
+          },
+          "tip": "When the design has a database or external API, say \"connections come from a fixed-size pool with a timeout\". It shows production thinking.",
+          "practice": "Extend the pool so it creates a new connection when none is free, but never more than a maximum of 5.",
+          "video": "resource pool",
+          "gh": [
+            "concurrency/scarcity/ResourcePool.java"
+          ]
         }
-        int sum = 0;
-        for (Future<Integer> f : results) sum += f.get();  // wait for each result
-        pool.shutdown();
-        System.out.println("Sum of squares 1..5 = " + sum); // 55
-    }
-}` },
-          tip: 'Mention a bounded pool size and what happens when the queue fills up. Unbounded thread creation is a common design flaw.',
-          practice: 'Download 10 "pages" (simulate with Thread.sleep) using a pool of 4 threads and print the total time compared with doing them one by one.',
-        },
-        {
-          key: 'race-condition', name: 'Race conditions',
-          line: 'When the result depends on which thread gets there first.',
-          points: [
-            'Happens when threads share data and at least one of them writes to it.',
-            'count++ is three steps (read, add, write), so two threads can both read 5 and both write 6.',
-            'Check-then-act is the same bug: "if the seat is free, book it" can double-book.',
-            'Fix it by making the read-and-write a single atomic step.',
-          ],
-          code: { title: 'Lost updates, then fixed', java: `import java.util.concurrent.atomic.AtomicInteger;
-
-class Main {
-    static int unsafe = 0;
-    static final AtomicInteger safe = new AtomicInteger();
-
-    public static void main(String[] args) throws InterruptedException {
-        Runnable work = () -> {
-            for (int i = 0; i < 100_000; i++) {
-                unsafe++;                  // read, add, write: threads overwrite each other
-                safe.incrementAndGet();    // one atomic step
-            }
-        };
-        Thread a = new Thread(work), b = new Thread(work);
-        a.start(); b.start(); a.join(); b.join();
-        System.out.println("unsafe = " + unsafe + "  (often less than 200000)");
-        System.out.println("safe   = " + safe.get());
-    }
-}` },
-          tip: 'In any booking or inventory design, point to the exact line where two requests could race. Interviewers wait for you to spot it.',
-          practice: 'Simulate two threads booking the last seat in a show with check-then-book. Show the double booking, then fix it.',
-        },
-        {
-          key: 'synchronized', name: 'synchronized and locks',
-          line: 'Let only one thread at a time into a critical section.',
-          points: [
-            'synchronized on a method or block takes the object\'s lock; other threads wait.',
-            'ReentrantLock does the same with extras: tryLock with a timeout and fairness.',
-            'Always release a ReentrantLock in finally, or a thrown exception keeps it locked forever.',
-            'Lock only the shared state and keep the locked section short.',
-          ],
-          code: { title: 'One withdrawal at a time', java: `import java.util.concurrent.locks.ReentrantLock;
-
-class Account {
-    private int balance = 100;
-    private final ReentrantLock lock = new ReentrantLock();
-
-    boolean withdraw(int amount) {
-        lock.lock();
-        try {
-            if (balance < amount) return false;   // check and update under the same lock
-            balance -= amount;
-            return true;
-        } finally {
-            lock.unlock();                        // always released
-        }
-    }
-    synchronized int balance() { return balance; }
-}
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Account acc = new Account();
-        Thread a = new Thread(() -> System.out.println("A got 80: " + acc.withdraw(80)));
-        Thread b = new Thread(() -> System.out.println("B got 80: " + acc.withdraw(80)));
-        a.start(); b.start(); a.join(); b.join();
-        System.out.println("Balance: " + acc.balance());   // 20, never negative
-    }
-}` },
-          tip: 'Say what the lock protects and how wide it is. "One lock per spot, not one for the whole lot" shows you thought about throughput.',
-          practice: 'Make a thread-safe BankAccount transfer(from, to, amount) using ReentrantLock, and explain how you avoid deadlock when two transfers run in opposite directions.',
-        },
-        {
-          key: 'volatile', name: 'volatile and visibility',
-          line: 'Make sure one thread sees another thread\'s latest write.',
-          points: [
-            'Threads can cache values; without volatile, a change made by one thread may never be seen by another.',
-            'volatile guarantees visibility and ordering, but not atomicity: count++ on a volatile is still unsafe.',
-            'Good fit: a stop flag written by one thread and read by others.',
-            'Double-checked locking in a Singleton needs the instance field to be volatile.',
-          ],
-          code: { title: 'A stop flag that is always seen', java: `class Worker implements Runnable {
-    private volatile boolean running = true;   // without volatile the loop may never stop
-    private long ticks = 0;
-
-    public void run() {
-        while (running) ticks++;
-        System.out.println("Worker stopped cleanly");
-    }
-    void stop() { running = false; }
-}
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Worker w = new Worker();
-        Thread t = new Thread(w);
-        t.start();
-        Thread.sleep(100);
-        w.stop();                 // the worker sees this straight away
-        t.join();
-    }
-}` },
-          tip: 'Expect "is volatile enough for a counter?" No: it gives visibility, not atomicity. Use AtomicInteger or a lock.',
-          practice: 'Write a thread-safe lazy Singleton with double-checked locking and explain in one sentence why volatile is required.',
-        },
-        {
-          key: 'atomic', name: 'Atomic variables and CAS',
-          line: 'Lock-free updates with compare-and-swap.',
-          points: [
-            'AtomicInteger, AtomicLong and AtomicReference update a single value atomically without locks.',
-            'compareAndSet(expected, new) only writes if the value is still what you read, otherwise it fails and you retry.',
-            'Faster than locks under light contention, but only for one variable at a time.',
-            'Great for counters, IDs and "claim this slot" flags.',
-          ],
-          code: { title: 'Claim a seat exactly once', java: `import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-
-class Seat {
-    private final AtomicBoolean taken = new AtomicBoolean(false);
-    boolean book() { return taken.compareAndSet(false, true); }   // only one caller can win
-}
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Seat seat = new Seat();
-        AtomicInteger winners = new AtomicInteger();
-        Thread[] users = new Thread[5];
-        for (int i = 0; i < users.length; i++) {
-            users[i] = new Thread(() -> { if (seat.book()) winners.incrementAndGet(); });
-            users[i].start();
-        }
-        for (Thread u : users) u.join();
-        System.out.println("People who got the seat: " + winners.get());   // always 1
-    }
-}` },
-          tip: 'This is the move for "two users book the last spot at the same time": an atomic check-and-take on the spot itself.',
-          practice: 'Generate unique order IDs from 4 threads at once with AtomicLong and prove there are no duplicates.',
-        },
-        {
-          key: 'deadlock', name: 'Deadlock',
-          line: 'Two threads each hold a lock the other needs, and both wait forever.',
-          points: [
-            'Needs four conditions: mutual exclusion, hold and wait, no preemption, and circular wait.',
-            'Break any one and deadlock cannot happen. The usual fix is to remove circular wait.',
-            'Always take locks in the same global order, such as by account ID.',
-            'tryLock with a timeout is another escape hatch.',
-          ],
-          code: { title: 'Lock in a fixed order', java: `import java.util.concurrent.locks.ReentrantLock;
-
-class Account {
-    final int id;
-    int balance;
-    final ReentrantLock lock = new ReentrantLock();
-    Account(int id, int balance) { this.id = id; this.balance = balance; }
-}
-
-class Bank {
-    static void transfer(Account from, Account to, int amount) {
-        // always lock the lower id first, so two opposite transfers can't deadlock
-        Account first = from.id < to.id ? from : to;
-        Account second = from.id < to.id ? to : from;
-        first.lock.lock();
-        try {
-            second.lock.lock();
-            try {
-                if (from.balance >= amount) { from.balance -= amount; to.balance += amount; }
-            } finally { second.lock.unlock(); }
-        } finally { first.lock.unlock(); }
-    }
-}
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Account a = new Account(1, 1000), b = new Account(2, 1000);
-        Thread t1 = new Thread(() -> { for (int i = 0; i < 1000; i++) Bank.transfer(a, b, 1); });
-        Thread t2 = new Thread(() -> { for (int i = 0; i < 1000; i++) Bank.transfer(b, a, 1); });
-        t1.start(); t2.start(); t1.join(); t2.join();
-        System.out.println("No deadlock. Total still " + (a.balance + b.balance));   // 2000
-    }
-}` },
-          tip: 'Name the four conditions, then say which one your design breaks. That is a complete answer.',
-          practice: 'Five philosophers share five forks. Write the dining philosophers problem so it never deadlocks, and explain which condition you removed.',
-        },
-        {
-          key: 'read-write-lock', name: 'Read-write locks',
-          line: 'Many readers at once, but writers get the place to themselves.',
-          points: [
-            'Reads do not change data, so they can run in parallel safely.',
-            'A write needs exclusive access: no readers and no other writers.',
-            'ReentrantReadWriteLock gives you a read lock and a write lock that work together.',
-            'Pays off when reads far outnumber writes, like a config cache or a leaderboard.',
-          ],
-          code: { title: 'A cache with parallel reads', java: `import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
-
-class PriceCache {
-    private final Map<String, Integer> prices = new HashMap<>();
-    private final ReentrantReadWriteLock rw = new ReentrantReadWriteLock();
-
-    Integer get(String item) {
-        rw.readLock().lock();                 // many threads can hold this together
-        try { return prices.get(item); } finally { rw.readLock().unlock(); }
-    }
-    void put(String item, int price) {
-        rw.writeLock().lock();                // only one writer, and no readers meanwhile
-        try { prices.put(item, price); } finally { rw.writeLock().unlock(); }
-    }
-}
-
-class Main {
-    public static void main(String[] args) {
-        PriceCache cache = new PriceCache();
-        cache.put("pen", 20);
-        cache.put("book", 250);
-        System.out.println("pen: " + cache.get("pen") + ", book: " + cache.get("book"));
-    }
-}` },
-          tip: 'Say why you chose it: "reads are 99% of traffic". If writes are frequent, a plain lock is simpler and just as fast.',
-          practice: 'Build a thread-safe in-memory key-value store where get() can run in parallel and put()/delete() are exclusive.',
-        },
-        {
-          key: 'producer-consumer', name: 'Producer-consumer',
-          line: 'One side makes work, the other side does it, with a queue in between.',
-          points: [
-            'A BlockingQueue handles the waiting for you: put() waits when full, take() waits when empty.',
-            'A bounded queue gives back-pressure, so a fast producer cannot run out of memory.',
-            'This is how order processing, log shipping and job workers are usually built.',
-            'Use a special "poison pill" item, or interrupt the threads, to tell consumers to stop.',
-          ],
-          code: { title: 'Orders through a bounded queue', java: `import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.BlockingQueue;
-
-class Main {
-    static final String STOP = "STOP";
-
-    public static void main(String[] args) throws InterruptedException {
-        BlockingQueue<String> queue = new ArrayBlockingQueue<>(2);   // small on purpose
-
-        Thread producer = new Thread(() -> {
-            try {
-                for (int i = 1; i <= 5; i++) { queue.put("order-" + i); }   // waits when the queue is full
-                queue.put(STOP);
-            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        });
-        Thread consumer = new Thread(() -> {
-            try {
-                while (true) {
-                    String job = queue.take();                     // waits when the queue is empty
-                    if (job.equals(STOP)) break;
-                    System.out.println("Processed " + job);
-                }
-            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        });
-        producer.start(); consumer.start();
-        producer.join(); consumer.join();
-        System.out.println("All orders done");
-    }
-}` },
-          tip: 'Always say the queue is bounded and what happens when it is full. That is the follow-up question.',
-          practice: 'Run 2 producers and 3 consumers on one queue, process 20 jobs, and shut everything down cleanly once the work is done.',
-        },
-        {
-          key: 'concurrent-collections', name: 'Thread-safe collections',
-          line: 'Use collections built for many threads instead of locking a HashMap yourself.',
-          points: [
-            'HashMap and ArrayList are not thread-safe; concurrent writes can corrupt them.',
-            'ConcurrentHashMap allows parallel reads and writes, with atomic helpers like merge and computeIfAbsent.',
-            'Collections.synchronizedMap locks the whole map for every call, which is simpler but slower.',
-            'CopyOnWriteArrayList suits lists that are read constantly and changed rarely, like listener lists.',
-          ],
-          code: { title: 'Counting words from several threads', java: `import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Map<String, Integer> counts = new ConcurrentHashMap<>();
-        String[] words = {"lld", "hld", "lld", "dsa", "lld"};
-
-        Runnable count = () -> {
-            for (int i = 0; i < 1000; i++)
-                for (String w : words) counts.merge(w, 1, Integer::sum);   // atomic update per key
-        };
-        Thread a = new Thread(count), b = new Thread(count);
-        a.start(); b.start(); a.join(); b.join();
-        System.out.println(counts);   // lld=6000, hld=2000, dsa=2000 (order may vary)
-    }
-}` },
-          tip: 'get() then put() on a ConcurrentHashMap is still a race. Use merge, compute or putIfAbsent for read-modify-write.',
-          practice: 'Build a rate limiter that tracks request counts per user in a ConcurrentHashMap and rejects a user after 5 requests.',
-        },
-        {
-          key: 'semaphore', name: 'Semaphores',
-          line: 'Let at most N threads use something at the same time.',
-          points: [
-            'A semaphore holds N permits: acquire() takes one (waiting if none are left), release() gives it back.',
-            'Good for limiting access to a scarce resource: database connections, API slots, parking spots.',
-            'With 1 permit it behaves like a lock, but any thread can release it.',
-            'Release in finally so a failure never leaks a permit.',
-          ],
-          code: { title: 'Only 2 downloads at a time', java: `import java.util.concurrent.Semaphore;
-import java.util.concurrent.atomic.AtomicInteger;
-
-class Main {
-    public static void main(String[] args) throws InterruptedException {
-        Semaphore slots = new Semaphore(2);
-        AtomicInteger active = new AtomicInteger(), maxSeen = new AtomicInteger();
-        Thread[] downloads = new Thread[6];
-        for (int i = 0; i < downloads.length; i++) {
-            downloads[i] = new Thread(() -> {
-                try {
-                    slots.acquire();
-                    try {
-                        maxSeen.accumulateAndGet(active.incrementAndGet(), Math::max);
-                        Thread.sleep(50);                       // pretend to download
-                        active.decrementAndGet();
-                    } finally { slots.release(); }
-                } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            });
-            downloads[i].start();
-        }
-        for (Thread d : downloads) d.join();
-        System.out.println("Most downloads at once: " + maxSeen.get());   // never more than 2
-    }
-}` },
-          tip: 'A semaphore is a neat way to model "N parking spots" or "N connections" in an LLD answer. Mention it by name.',
-          practice: 'Model a parking lot with 3 spots using a Semaphore: 8 cars arrive at once, each parks for a moment and leaves. Print when each car parks.',
-        },
-      ],
+      ]
     },
   ];
   window.YTBLLDTopics = { sections: S, get: (k) => S.find((s) => s.key === k) || null };

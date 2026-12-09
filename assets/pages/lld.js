@@ -11,7 +11,22 @@ const PATTERNS = {
 const CHAPTERS = [T.get('oop'), T.get('principles'), PATTERNS, T.get('concurrency')];
 const getCh = (k) => CHAPTERS.find((c) => c.key === k) || null;
 const url = (key) => YTB.topicUrl('lld', key);
-const find = (key) => { for (const c of CHAPTERS) { const i = c.items.findIndex((x) => x.key === key); if (i >= 0) return { c, i }; } return null; };
+const find = (key) => {
+  for (const c of CHAPTERS) { const i = c.items.findIndex((x) => x.key === key); if (i >= 0) return { c, i }; }
+  for (const c of CHAPTERS) { const i = c.items.findIndex((x) => (x.aliases || []).includes(key)); if (i >= 0) return { c, i }; } // old addresses of merged topics
+  return null;
+};
+// the patterns asked most in LLD rounds, with the kind of question they show up in
+const IMPORTANT = {
+  strategy: 'Different rate-limiting or pricing algorithms',
+  factory: 'Creating different vehicle or payment objects',
+  observer: 'Notifying users when an order status changes',
+  state: 'Elevator or vending machine states',
+  decorator: 'Adding features to a notification',
+  builder: 'Constructing complex objects',
+  singleton: 'Shared configuration or registry, where appropriate',
+  chain: 'Request processing pipelines',
+};
 let sec = CHAPTERS[0], idx = 0; // set from the address by route()
 const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
 // the first few topics of each chapter are free; the rest are part of the Premium pass
@@ -41,6 +56,7 @@ async function lessonFor(it) {
     } catch {}
   }
   const t = (x) => x.toLowerCase();
+  if (it.video) { const re = new RegExp(it.video, 'i'); return lessons.find((l) => re.test(l.title)) || null; } // the topic's own video, nothing else
   if (it.pattern) return lessons.find((l) => YTB.match(l.title, PX.list, (x) => [x.name, ...(x.aliases || [])]) === it.pattern) || null;
   const own = t(it.name.replace(/\(.*?\)/g, '').trim());
   return lessons.find((l) => t(l.title).includes(own)) || lessons.find((l) => sec.lesson.some((w) => t(l.title).includes(w))) || null;
@@ -53,8 +69,8 @@ function drawList() {
   let lastCat = null;
   $('plist').innerHTML = `<div class="ph2"><b>${esc(c.title)}</b><span>${nDone} of ${c.items.length} topics read</span></div><div class="kids">`
     + c.items.map((it, i) => {
-      const cat = it.pattern && it.pattern.cat !== lastCat ? (lastCat = it.pattern.cat) : null; // patterns: Creational / Structural / Behavioral
-      return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
+      const g = it.pattern ? it.pattern.cat : it.group, cat = g && g !== lastCat ? (lastCat = g) : null; // patterns: Creational / Structural / Behavioral; concurrency: Correctness / Coordination / Scarcity
+      return `${cat ? `<div class="cat">${esc(cat)}</div>` : ''}<button type="button" class="topic ${i === idx ? 'current' : ''} ${done(it) ? 'done' : ''}" data-c="${c.key}" data-i="${i}"><span class="n">${done(it) ? '✓' : i + 1}</span><span>${esc(it.name)}${it.pattern && IMPORTANT[it.key] ? ' <span class="imp" title="Important for interviews">★</span>' : ''}</span>${isLocked(i) ? '<span class="lk" title="Premium">🔒</span>' : ''}</button>`;
     }).join('') + '</div>';
   const pl = $('plist'), cur = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
   if (cur && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, cur.offsetTop - pl.clientHeight / 2);
@@ -80,9 +96,9 @@ async function show(i, replace) {
   $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
   if (p) {
     // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
-    $('cat').textContent = p.cat;
+    $('cat').textContent = p.cat + (IMPORTANT[p.key] ? ' · ★ Important' : '');
     board.show(p.key);
-    $('when').textContent = p.when;
+    $('when').textContent = p.when + (IMPORTANT[p.key] ? ` Asked in interviews as: ${IMPORTANT[p.key]}.` : '');
     $('pts').innerHTML = Object.values(p.boxes).map((b) => `<li><b>${esc(b.name)}</b> ${esc(b.info || '')}</li>`).join('');
     $('code-t').textContent = `Python: the ${p.name} pattern in code`; $('code').textContent = p.code;
     $('run').href = `/playground/#lang=python&code=${b64(p.code)}`;
@@ -103,6 +119,10 @@ async function show(i, replace) {
     $('tip').textContent = it.tip; $('practice').textContent = it.practice; $('self-out').hidden = true;
     const starter = `// ${sec.title}: ${it.name}\n// Task: ${it.practice}\n\nclass Main {\n    public static void main(String[] args) {\n        // your code here\n    }\n}\n`;
     $('self-go').href = `/playground/#lang=java&code=${b64(starter)}`;
+    if (it.gh && window.LLDCode) { // the same code as the video, in the course repo
+      $('java-links').innerHTML = it.gh.map((g) => `<a class="btn sm" href="${LLDCode.github(g)}" target="_blank" rel="noopener">${esc(g.split('/').pop())} ↗</a>`).join(' ');
+      $('java').hidden = false;
+    }
   }
   $('self-done').checked = YTB.solved.has('lld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
   YTB.showTopic('lld', it.key, it.name, it.line);
@@ -161,7 +181,7 @@ const BLURB = {
   oop: 'Classes, the four pillars, interfaces vs abstract classes, and how objects relate.',
   principles: 'SOLID, DRY, KISS, YAGNI and the Law of Demeter, with before and after code.',
   patterns: 'All 23 Gang of Four patterns as interactive class diagrams with runnable code.',
-  concurrency: 'Threads, locks, atomics, deadlocks and the patterns that keep shared data safe.',
+  concurrency: 'Correctness (race conditions, locks, atomics, deadlock), coordination (queues, backpressure, message passing) and scarcity (semaphores, pools).',
 };
 let overviewOn = false;
 

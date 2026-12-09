@@ -98,6 +98,11 @@ export function generatePages(out, tracks, topicMeta) {
     const file = path.join(out, track.key, 'index.html');
     const template = fs.readFileSync(file, 'utf8');
     for (const [i, t] of track.topics.entries()) { write(path.join(out, track.key, t.key, 'index.html'), topicPage(template, track, t, i, topicMeta)); n++; }
+    // old addresses of renamed or merged topics: a tiny page that moves to the topic (and tells Google where it went)
+    for (const t of track.topics) for (const a of t.aliases || []) {
+      const to = `${TRACK_HOME[track.key]}${t.key}/`;
+      write(path.join(out, track.key, a, 'index.html'), `<!doctype html><meta charset="utf-8"><title>${esc(t.name)}</title><meta name="robots" content="noindex"><link rel="canonical" href="${SITE}${to}"><meta http-equiv="refresh" content="0; url=${to}"><script>location.replace(${JSON.stringify(to)} + location.hash)</script><a href="${to}">${esc(t.name)}</a>\n`);
+    }
     fs.writeFileSync(file, overviewPage(template, track));
   }
   return n;
