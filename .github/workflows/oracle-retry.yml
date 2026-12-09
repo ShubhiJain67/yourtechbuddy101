@@ -4,7 +4,7 @@
 name: Oracle dry-run server
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "7 * * * *"   # hourly backup; each run itself keeps trying for ~5h45m
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - name: Install Oracle CLI
