@@ -170,7 +170,7 @@ function projectHtml(it) {
           <span>✓ Requirements</span><span>✓ Entities</span><span>✓ ${esc(P.patterns[0].name.split(' ')[0])}</span><span>✓ Thread safety</span><div class="pj-meter"><i></i></div></div>
       </div></div>`;
   const tryBox = `<div class="pj-try"><div class="pj-try-l"><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p>
-    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="${url(it.key)}?mock=1">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
+    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="${url(it.key)}?mock=new">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
   const card = (title, ic, body, extra = '') => `<section class="pj-card ${extra}"><h3><span class="pj-ic">${ic}</span>${title}</h3>${body}</section>`;
   const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
   return tryBox
@@ -224,7 +224,9 @@ function drawMock(it, locked) {
     YTB.authOn && YTB.renderGoogleButton($('mock-gsi'), { size: 'large' });
     return;
   }
-  const src = `/practice/session.html?${/^\d+$/.test(mockOn) ? 'id=' + mockOn : 'p=' + encodeURIComponent(it.project.mock)}&embed=1`;
+  // ?mock=new starts or resumes; ?mock=<attempt id> opens that attempt (old ?mock=1 links mean "start")
+  const aid = /^\d+$/.test(mockOn) && mockOn !== '1' ? mockOn : '';
+  const src = `/practice/session.html?${aid ? 'id=' + aid + '&' : ''}p=${encodeURIComponent(it.project.mock)}&embed=1`;
   const f = pane.querySelector('iframe');
   if (f && f.dataset.for === it.key) return; // already open: keep the interview as it is
   pane.innerHTML = back + `<iframe class="mock-frame" title="Mock interview: ${esc(it.name)}" src="${src}" data-for="${esc(it.key)}"></iframe>`;
@@ -340,7 +342,7 @@ function route() {
   }
   overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
   sec = hit.c; openCh.add(sec.key);
-  mockOn = u.get('mock') || null; // ?mock=1 starts or resumes the interview, ?mock=<id> opens that attempt
+  mockOn = u.get('mock') || null; // ?mock=new starts or resumes the interview, ?mock=<id> opens that attempt
   return show(hit.i, true);
 }
 YTB.inPage(route, YTB.root + 'lld/');

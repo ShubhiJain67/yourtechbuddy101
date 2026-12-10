@@ -865,7 +865,7 @@
     if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js').catch(() => {});
     ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: topicUrl('dsa', t.key), ic: 'bars' }));
     const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
-    probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: (p.track || 'lld') === 'lld' ? `${ROOT}lld/${encodeURIComponent(p.slug)}/?mock=1` : `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
+    probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: (p.track || 'lld') === 'lld' ? `${ROOT}lld/${encodeURIComponent(p.slug)}/?mock=new` : `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
     return (cmdkItems = items);
   }
   function openCmdk() {
