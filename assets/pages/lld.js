@@ -97,7 +97,7 @@ async function show(i, replace) {
   const p = it.pattern;
   $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
   $('tbody').classList.toggle('is-proj', !!it.project);
-  if (it.project) { $('cat').hidden = false; $('cat').textContent = it.project.difficulty; $('proj').innerHTML = locked ? '' : projectHtml(it); }
+  if (it.project) { $('cat').hidden = false; $('cat').textContent = it.project.difficulty; $('proj').innerHTML = locked ? '' : projectHtml(it); playTry(); }
   else if (p) {
     // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
     $('cat').textContent = p.cat + (IMPORTANT[p.key] ? ' · ★ Important' : '');
@@ -151,24 +151,57 @@ $('vid').addEventListener('click', (e) => {
   const t = e.target.closest('[data-yt]'); if (!t) return;
   t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
 });
-// a project: try it yourself first (big), then requirements, questions, entities, patterns, traps and the core code
+// a project: try it yourself first (with a small live preview of the mock interview), then the walkthrough as cards
 function projectHtml(it) {
   const P = it.project, li = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const starter = `// ${it.name}: design it yourself\n// Functional requirements:\n${P.fr.map((f) => `//  - ${f}`).join('\n')}\n\nclass Main {\n    public static void main(String[] args) {\n        // your design here\n    }\n}\n`;
   const play = `/playground/#lang=java&code=${b64(starter)}`;
-  const tryBox = `<div class="pj-try"><div><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer. Then compare with the walkthrough below.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p></div>
-    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="/practice/session.html?p=${encodeURIComponent(P.mock)}">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>`;
-  const sec = (title, body) => `<section class="pj-sec"><h3>${title}</h3>${body}</section>`;
+  const cls = P.entities.slice(0, 3).map((e) => e.name.split(/[ /(]/)[0]);
+  // the preview: what a session feels like, played on a loop (see playTry)
+  const preview = `<div class="pj-demo" aria-hidden="true">
+      <div class="pj-demo-bar"><i></i><i></i><i></i><span>${P.mock ? 'Mock interview' : 'Playground'} · ${esc(it.name)}</span><b class="pj-clock">00:00</b></div>
+      <div class="pj-demo-body">
+        <div class="pj-b them" data-s="1">Design a ${esc(it.name)}.</div>
+        <div class="pj-b you" data-s="2"><span class="pj-type" data-text="${esc(P.questions[0])}"></span></div>
+        <div class="pj-code" data-s="3">${cls.map((c) => `<div><em>class</em> ${esc(c)} <span>{ … }</span></div>`).join('')}</div>
+        <div class="pj-score" data-s="4">${P.mock ? '<b>AI review</b>' : '<b>Checklist</b>'}
+          <span>✓ Requirements</span><span>✓ Entities</span><span>✓ ${esc(P.patterns[0].name.split(' ')[0])}</span><span>✓ Thread safety</span><div class="pj-meter"><i></i></div></div>
+      </div></div>`;
+  const tryBox = `<div class="pj-try"><div class="pj-try-l"><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p>
+    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="/practice/session.html?p=${encodeURIComponent(P.mock)}">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
+  const card = (title, ic, body, extra = '') => `<section class="pj-card ${extra}"><h3><span class="pj-ic">${ic}</span>${title}</h3>${body}</section>`;
   const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
   return tryBox
-    + sec('Functional requirements', li(P.fr))
-    + sec('Non-functional requirements', li(P.nfr))
-    + sec('Questions to ask first', li(P.questions))
-    + sec('Entities', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
-    + sec('Design patterns to use', `<ul class="pj-pats">${P.patterns.map((x) => `<li><b>${esc(x.name)}</b> ${esc(x.why)}</li>`).join('')}</ul>`)
-    + sec('Must-know: take care of these', `<ul class="pj-must">${P.must.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)
-    + sec('Implementation of the core', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre>${esc(P.impl.java)}</pre></details>
+    + `<div class="pj-two">${card('Functional requirements', '✓', li(P.fr))}${card('Non-functional requirements', '⚙', li(P.nfr))}</div>`
+    + card('Questions to ask first', '?', `<div class="pj-qs">${P.questions.map((q, i) => `<div class="pj-q"><span>${i + 1}</span>${esc(q)}</div>`).join('')}</div>`)
+    + card('Entities', '▣', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
+    + card('Design patterns to use', '◇', `<div class="pj-pats">${P.patterns.map((x) => `<div><b>${esc(x.name)}</b><span>${esc(x.why)}</span></div>`).join('')}</div>`)
+    + card('Must-know: take care of these', '!', `<div class="pj-must">${P.must.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`, 'warn')
+    + card('Implementation of the core', '{ }', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre>${esc(P.impl.java)}</pre></details>
         <div class="acts"><a class="btn primary" href="/playground/#lang=java&code=${b64(P.impl.java)}">▶ Run this code</a>${gh}</div>`);
+}
+// plays the preview in the Try box on a loop: question, typed reply, classes, review. Stops when the topic changes.
+let tryRun = 0;
+function playTry() {
+  const box = document.querySelector('#proj .pj-demo'); const run = ++tryRun;
+  if (!box) return;
+  const steps = [...box.querySelectorAll('[data-s]')], typer = box.querySelector('.pj-type'), clock = box.querySelector('.pj-clock');
+  const full = typer.dataset.text;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { steps.forEach((x) => x.classList.add('on')); typer.textContent = full; box.classList.add('done'); return; }
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), alive = () => run === tryRun && box.isConnected;
+  let secs = 0; const tick = setInterval(() => { if (!alive()) return clearInterval(tick); secs += 7; clock.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`; }, 250);
+  (async () => {
+    while (alive()) {
+      steps.forEach((x) => x.classList.remove('on')); box.classList.remove('done'); typer.textContent = ''; secs = 0;
+      await wait(500); if (!alive()) break; steps[0].classList.add('on');
+      await wait(900); if (!alive()) break; steps[1].classList.add('on');
+      for (let i = 1; i <= full.length && alive(); i += 2) { typer.textContent = full.slice(0, i); await wait(28); }
+      typer.textContent = full;
+      await wait(700); if (!alive()) break; steps[2].classList.add('on');
+      await wait(1100); if (!alive()) break; steps[3].classList.add('on'); box.classList.add('done');
+      await wait(3200);
+    }
+  })();
 }
 // reading progress only changes when the reader says so
 const keyOf = () => sec.key + ':' + sec.items[idx].key;
