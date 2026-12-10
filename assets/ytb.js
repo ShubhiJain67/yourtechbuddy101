@@ -708,6 +708,13 @@
   function buildShell() {
     const header = document.querySelector('body > header');
     if (!header || document.body.dataset.shell === 'off') return;
+    // keyboard users: one Tab press jumps past the sidebar to the page itself
+    const mainEl = document.querySelector('main');
+    if (mainEl && !document.querySelector('.skip-link')) {
+      if (!mainEl.id) mainEl.id = 'main';
+      if (!mainEl.hasAttribute('tabindex')) mainEl.setAttribute('tabindex', '-1');
+      document.body.insertAdjacentHTML('afterbegin', `<a class="skip-link" href="#${mainEl.id}">Skip to content</a>`);
+    }
     const admin = !!(session && session.user && session.user.isAdmin);
     const item = (path, label, ic, extra = '') => `<a class="sn-item ${isOn(path) ? 'on' : ''}" href="${ROOT}${path}" title="${label}">${icon(ic)}<span>${label}</span>${extra}</a>`;
     const pr = isOn('practice/');
@@ -795,7 +802,7 @@
 
   /* ---------------- where the learner is: DSA + LLD reading progress and the next topic ---------------- */
   async function learnState() {
-    const need = [[window.YTBDSA ? 'YTBDSA' : 'YTBDSAIndex', 'assets/gen/dsa-index.js'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js']];
+    const need = [[window.YTBDSA ? 'YTBDSA' : 'YTBDSAIndex', 'assets/gen/dsa-index.js'], ['YTBLLDTopics', 'assets/lldtopics.js'], ['YTBPatterns', 'assets/patterns.js'], ['YTBLLDProjects', 'assets/lldprojects.js']];
     await Promise.all(need.filter(([g]) => !window[g]).map(([, f]) => loadScript(ROOT + f).catch(() => {})));
     const track = (flat, r) => {
       const last = Object.entries(r).sort((a, b) => b[1] - a[1])[0];
@@ -812,7 +819,7 @@
     const T = window.YTBLLDTopics, PX = window.YTBPatterns;
     if (T && PX) {
       const pats = { key: 'patterns', items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name)) };
-      const flat = [T.get('oop'), T.get('principles'), pats, T.get('concurrency')].filter(Boolean)
+      const flat = [T.get('oop'), T.get('principles'), pats, T.get('concurrency'), window.YTBLLDProjects].filter(Boolean)
         .flatMap((c) => c.items.map((it) => ({ k: `${c.key}:${it.key}`, name: it.name, href: topicUrl('lld', it.key) })));
       out.lld = track(flat, LS.get('ytb:lld-done', {}));
     }
@@ -838,7 +845,7 @@
       { g: 'Pages', t: 'System design notes', u: ROOT + 'hld/', ic: 'server' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
-      { g: 'Pages', t: 'Dry run visualiser (7 languages, step by step)', u: ROOT + 'dryrun/', ic: 'code' },
+      { g: 'Pages', t: 'Dry run visualiser (6 languages, step by step)', u: ROOT + 'dryrun/', ic: 'code' },
       { g: 'Pages', t: 'Resume review', u: ROOT + 'resume/', ic: 'doc' },
       { g: 'Pages', t: 'Prepare by company', u: ROOT + 'companies/', ic: 'building' },
       { g: 'Pages', t: 'Book a 1:1 session (Topmate)', u: CFG.topmate, ic: 'plan' },
@@ -848,6 +855,8 @@
     await loadScript(ROOT + 'assets/patterns.js').catch(() => {});
     await loadScript(ROOT + 'assets/lldtopics.js').catch(() => {});
     (window.YTBLLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: s.title, t: it.name, s: it.line, u: topicUrl('lld', it.key), ic: 'layers' })));
+    await loadScript(ROOT + 'assets/lldprojects.js').catch(() => {});
+    (window.YTBLLDProjects?.items || []).forEach((it) => items.push({ g: 'LLD projects', t: it.name, s: `${it.project.difficulty} · ${it.line}`, u: topicUrl('lld', it.key), ic: 'layers' }));
     if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js').catch(() => {});
     (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: topicUrl('hld', it.key), ic: 'server' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: topicUrl('lld', p.key), ic: 'pattern' }));
@@ -1117,11 +1126,11 @@
   // what Premium adds, in numbers when the page has the data loaded
   function perks() {
     const D = window.YTBDSA || window.YTBDSAIndex, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
-    const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length : 0;
+    const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length + ((window.YTBLLDProjects || {}).items || []).length : 0;
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return ['Unlimited LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 7 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
+    return ['Unlimited LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 6 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws

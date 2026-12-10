@@ -2027,6 +2027,7 @@ async function planMocks(env, rounds) {
 async function makePlan(env, user, b) {
   const today = planToday(b.today);
   const intake = cleanIntake(b.intake || {}, today);
+  if (levelOf(intake.role) && !(await savedLevel(env, user))) await saveLevel(env, user, intake.role); // mocks judge at the same level
   const catalog = [...cleanCatalog(b.catalog, intake.rounds), ...await planMocks(env, intake.rounds)];
   if (!catalog.length) throw httpError(400, 'Nothing to plan for those rounds yet.');
   const days = planDays(intake, today);

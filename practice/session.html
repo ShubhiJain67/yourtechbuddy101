@@ -31,6 +31,7 @@
   .rail{border-right:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;min-height:0;overflow:auto}
   .rail .top{padding:16px 18px;border-bottom:1px solid var(--border)}
   .rail .top a{font:12.5px var(--mono);color:var(--muted);text-decoration:none}
+  @media (max-width:760px){ .rail .top a{display:inline-block;padding:8px 0} .lvl select{padding:6px 4px;font-size:14px} }
   .diff.Easy{color:var(--ok)} .diff.Medium{color:var(--warn)} .diff.Hard{color:var(--err)}
   /* problem list (left) */
   .plist-r{flex:1;padding:8px;display:flex;flex-direction:column;gap:1px}
@@ -500,13 +501,13 @@
     } else if (s.id === 'twist') {
       editor = attempt.twist
         ? `<div class="twistq"><b>Interviewer</b>${esc(attempt.twist.question)}</div>
-           <textarea class="ed" id="ans" spellcheck="false">${esc(a.twist || s.template)}</textarea>`
+           <textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a.twist || s.template)}</textarea>`
         : `<div class="twistq"><b>Ready for the follow-up?</b>The interviewer will read your design and change a requirement, the way it happens in real interviews.</div>
            <div><button class="btn primary" data-act="twist" ${busy ? 'disabled' : ''}>${busy ? 'Thinking…' : 'Get the follow-up question'}</button></div>`;
     } else if (s.id === 'requirements') {
-      editor = `<div class="req"><textarea class="ed" id="ans" spellcheck="false">${esc(a[s.id] || s.template)}</textarea>${chatHtml()}</div>`;
+      editor = `<div class="req"><textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a[s.id] || s.template)}</textarea>${chatHtml()}</div>`;
     } else {
-      editor = `<textarea class="ed" id="ans" spellcheck="false">${esc(a[s.id] || s.template)}</textarea>`;
+      editor = `<textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a[s.id] || s.template)}</textarea>`;
     }
     const canSubmit = (s.id !== 'twist' || attempt.twist) && (s.id !== 'code' || attempt.codeTask);
     stage.innerHTML = `

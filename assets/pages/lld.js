@@ -177,7 +177,7 @@ function projectHtml(it) {
     + card('Entities', '▣', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
     + card('Design patterns to use', '◇', `<div class="pj-pats">${P.patterns.map((x) => `<div><b>${esc(x.name)}</b><span>${esc(x.why)}</span></div>`).join('')}</div>`)
     + card('Must-know: take care of these', '!', `<div class="pj-must">${P.must.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`, 'warn')
-    + card('Implementation of the core', '{ }', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre>${esc(P.impl.java)}</pre></details>
+    + card('Implementation of the core', '{ }', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre tabindex="0">${esc(P.impl.java)}</pre></details>
         <div class="acts"><a class="btn primary" href="/playground/#lang=java&code=${b64(P.impl.java)}">▶ Run this code</a>${gh}</div>`);
 }
 // the mock interview page is a separate page: fetch it (and its scripts) quietly in the background, once
@@ -294,7 +294,7 @@ function drawOverview() {
   overviewOn = true;
   $('pl').hidden = true; $('ov').hidden = false;
   $('title').textContent = 'Low level design';
-  $('intro').textContent = 'Everything you need for LLD rounds: OOP, design principles, all 23 design patterns and concurrency, then practise with mock interviews.';
+  $('intro').textContent = 'Everything you need for LLD rounds: OOP, design principles, all 23 design patterns and concurrency, then 22 real interview projects to practise on.';
   YTB.setMeta({ title: 'Low level design notes — YourTechBuddy', path: url('') });
   const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it, i) => ({ c, it, i, k: c.key + ':' + it.key })));
   const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
