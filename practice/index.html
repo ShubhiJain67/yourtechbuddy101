@@ -239,7 +239,7 @@
     return `<a class="card rc" href="session.html?id=${a.id}">
       <div class="top"><b>${esc(a.problem.title)}</b><span class="chip">${(a.problem.track || 'lld').toUpperCase()}</span><span class="chip diff ${esc(a.problem.difficulty)}">${esc(a.problem.difficulty)}</span><button type="button" class="rm" data-rm="${a.id}" title="Remove this interview" aria-label="Remove ${esc(a.problem.title)} interview">×</button></div>
       <div class="bars" title="Score per step">${T.ids.map((id) => { const v = a.scores[id]; return `<i style="height:${v != null ? Math.max(12, v * 10) : 10}%;${v != null ? `background:var(--${v >= 7 ? 'ok' : v >= 5 ? 'warn' : 'err'})` : ''}"></i>`; }).join('')}</div>
-      <div class="ft"><span class="sig">${a.status === 'done' ? esc(a.signal || 'Done') : `Step ${a.step} of ${a.steps || T.ids.length}`}</span><span>${s != null ? `avg ${s} · ` : ''}${ago(a.updated_at)}</span></div>
+      <div class="ft"><span class="sig">${a.status === 'done' ? esc(a.signal || 'Done') : `Step ${a.step} of ${a.steps || T.ids.length}`}</span><span>${a.level ? `${a.level.replace('sde', 'SDE ')} · ` : ''}${s != null ? `avg ${s} · ` : ''}${ago(a.updated_at)}</span></div>
     </a>`;
   }
 

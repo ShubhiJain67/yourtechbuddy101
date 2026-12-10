@@ -745,6 +745,33 @@ const TRACKS = Object.fromEntries(Object.entries(SharedTracks.TRACKS).map(([k, t
 const trackOf = (p) => (TRACKS[p && p.track] ? p.track : 'lld');
 const ALL_STEP_IDS = [...new Set(Object.values(TRACKS).flatMap((t) => t.steps))];
 const DIAGRAM_STEP_IDS = [...new Set(SharedTracks.KEYS.flatMap((k) => SharedTracks.get(k).steps.filter((s) => s.kind === 'diagram').map((s) => s.id)))];
+/* ---------- Experience level: mock interviews judge the candidate against the bar for the level they chose ---------- */
+const LEVELS = {
+  sde1: { label: 'SDE 1', who: 'an SDE 1 (0-2 years, new grad or junior)', next: 'sde2' },
+  sde2: { label: 'SDE 2', who: 'an SDE 2 (2-5 years, mid-level)', next: 'sde3' },
+  sde3: { label: 'SDE 3', who: 'an SDE 3 (5+ years, senior)', next: null },
+};
+const LEVEL_BAR = {
+  lld: {
+    sde1: ['Clarifying: asks the obvious questions, may need a nudge for edge cases', 'Design: correct classes and relationships; uses a basic pattern where it clearly fits', 'Code: the core logic works and is readable', 'Concurrency and scale: not expected unless the problem is about them; knowing a lock is needed is a plus'],
+    sde2: ['Clarifying: drives the scope, states assumptions without being asked, covers the main edge cases', 'Design: clean single responsibilities, the right patterns with a reason for each, easy to extend', 'Code: clean, testable, handles invalid input and errors', 'Concurrency: spots shared state and protects it correctly'],
+    sde3: ['Clarifying: surfaces edge cases, trade-offs and failure modes nobody asked about, and prioritises scope', 'Design: extensible and explains what changes when requirements change; justifies every pattern and rejects unneeded ones', 'Code: production quality: thread safety, failure handling, clear naming, testability', 'Concurrency and scale: picks the lightest correct tool, explains why, and discusses what breaks under load'],
+  },
+  hld: {
+    sde1: ['Requirements: lists the main functional requirements and a few non-functional ones', 'Design: a working set of components (clients, servers, a database, maybe a cache) connected sensibly', 'Data: a reasonable schema and a database choice', 'Scale: rough numbers not required; basic ideas like adding servers are enough'],
+    sde2: ['Requirements: clear functional and non-functional requirements with rough numbers (users, QPS, storage)', 'Design: components with clear responsibilities, the right database, caching and queues where they help', 'Data: schema, keys and access patterns that match the reads and writes', 'Scale: bottlenecks named and handled (replication, partitioning, caching)'],
+    sde3: ['Requirements: prioritises them, quantifies with back-of-the-envelope maths, and states what is out of scope', 'Design: trade-offs argued (consistency vs availability, push vs pull, SQL vs NoSQL) with reasons tied to the numbers', 'Data: partitioning keys, hot spots, consistency model and data growth over years', 'Scale and reliability: failure modes, degradation, monitoring, and how the design evolves at 10x'],
+  },
+};
+const levelOf = (x) => (LEVELS[x] ? x : null);
+function levelBar(level, track) {
+  const L = LEVELS[level] || LEVELS.sde2, bar = (LEVEL_BAR[track] || LEVEL_BAR.lld)[level] || LEVEL_BAR.lld.sde2;
+  return `### Candidate's level: ${L.label}\nJudge this candidate as ${L.who}, not against a generic bar. What ${L.label} interviewers expect:\n- ${bar.join('\n- ')}\n`
+    + `Scores are relative to this bar: 7 means "meets the ${L.label} bar", 9-10 means clearly above it. The same answer scores higher for an SDE 1 than for an SDE 3. `
+    + `Only list gaps that matter at ${L.label}: do not penalise an SDE 1 for missing senior-level depth, and do not give an SDE 3 credit for basics alone.`
+    + (L.next ? `\nnextLevel: one short sentence on what would make this answer meet the ${LEVELS[L.next].label} bar.` : '\nnextLevel: an empty string.');
+}
+
 const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
@@ -754,6 +781,7 @@ const REVIEW_SCHEMA = {
     strengths: { type: 'array', items: { type: 'string' } },
     gaps: { type: 'array', items: { type: 'string' } },
     followUp: { type: 'string' },
+    nextLevel: { type: 'string' },
   },
   required: ['score', 'verdict', 'summary', 'strengths', 'gaps', 'followUp'],
 };
@@ -787,7 +815,7 @@ async function practiceRoutes(req, env, path, m, url) {
     const user = await requireUser(req, env);
     const row = await env.DB.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(user.id, dayKey()).first();
     const paid = await isPaid(env, user);
-    return json({ used: row ? row.count : 0, limit: await dailyLimit(env, user), startedToday: paid ? {} : await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: paid, admin: !!user.isAdmin });
+    return json({ used: row ? row.count : 0, limit: await dailyLimit(env, user), startedToday: paid ? {} : await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: paid, admin: !!user.isAdmin, level: await savedLevel(env, user) });
   }
   if (path === '/api/practice/attempts') {
     const user = await requireUser(req, env);
@@ -800,7 +828,7 @@ async function practiceRoutes(req, env, path, m, url) {
         const d = parseJSON(r.data, {});
         const T = TRACKS[trackOf(r)];
         return { id: r.id, step: r.step, status: r.status, updated_at: r.updated_at, problem: { slug: r.slug, title: r.title, difficulty: r.difficulty, track: trackOf(r) },
-          steps: T.steps.length, scores: Object.fromEntries(T.steps.filter((s) => d.reviews?.[s]).map((s) => [s, d.reviews[s].score])), signal: d.report?.signal || null };
+          level: d.level || 'sde2', steps: T.steps.length, scores: Object.fromEntries(T.steps.filter((s) => d.reviews?.[s]).map((s) => [s, d.reviews[s].score])), signal: d.report?.signal || null };
       }) });
     }
     if (m === 'POST') {
@@ -823,9 +851,10 @@ async function practiceRoutes(req, env, path, m, url) {
       if (!(await isPaid(env, user)) && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've started ${mocksPerDay(env)} ${SharedTracks.get(tr).label} interviews today, the daily limit. More unlock at 5:30 AM IST. You can keep working on the ones you started.`);
       }
-      const t = now();
-      const row = await env.DB.prepare("INSERT INTO attempts (user_id, problem_id, data, step, status, created_at, updated_at) VALUES (?, ?, '{}', 1, 'active', ?, ?) RETURNING *")
-        .bind(user.id, p.id, t, t).first();
+      const t = now(), level = levelOf(b.level) || (await savedLevel(env, user)) || 'sde2';
+      if (levelOf(b.level)) await saveLevel(env, user, b.level);
+      const row = await env.DB.prepare("INSERT INTO attempts (user_id, problem_id, data, step, status, created_at, updated_at) VALUES (?, ?, ?, 1, 'active', ?, ?) RETURNING *")
+        .bind(user.id, p.id, JSON.stringify({ level }), t, t).first();
       // remember the start separately: removing the interview later must not unlock another one today
       await env.DB.prepare('INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1')
         .bind(user.id, `start:${tr}:${dayKey()}`).run();
@@ -848,6 +877,8 @@ async function practiceRoutes(req, env, path, m, url) {
     if (!action && m === 'PUT') {
       const b = await readJSON(req);
       mergeAnswers(data, b.answers);
+      // the level can change until the first review; after that the scores would mean different things
+      if (levelOf(b.level) && !Object.keys(data.reviews).length) { data.level = b.level; await saveLevel(env, user, b.level); }
       let step = row.step;
       if (b.step) step = Math.max(1, Math.min(Number(b.step) || 1, maxStep(data, STEPS)));
       return json({ attempt: attemptView(await saveAttempt(env, id, data, step, row.status), p) });
@@ -938,8 +969,15 @@ function publicProblem(p, admin) {
 function attemptView(row, p) {
   const d = parseJSON(row.data, {});
   return { id: row.id, step: row.step, status: row.status, created_at: row.created_at, updated_at: row.updated_at,
-    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [], codeTask: d.codeTask || null,
+    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [], codeTask: d.codeTask || null, level: d.level || 'sde2',
     problem: publicProblem(p, false) };
+}
+// the level saved on the account (migration 0024); empty if never chosen
+async function savedLevel(env, user) {
+  try { return levelOf((await env.DB.prepare('SELECT level FROM users WHERE id = ?').bind(user.id).first())?.level) || ''; } catch { return ''; }
+}
+async function saveLevel(env, user, level) {
+  try { await env.DB.prepare('UPDATE users SET level = ? WHERE id = ?').bind(level, user.id).run(); } catch { /* migration not applied yet */ }
 }
 function maxStep(data, steps) {
   // the next step unlocks once the previous one has been reviewed at least once
@@ -1689,6 +1727,7 @@ async function reviewStep(env, p, data, stepName, T) {
     stepName === 'requirements' ? (data.chat?.length
       ? `### Clarifying questions the candidate asked you in the chat (judge their quality and coverage too; the written answer should build on your replies)\n${data.chat.map((c) => `Q: ${c.q}\nA: ${c.a}`).join('\n')}`
       : '### Clarifying questions\nThe candidate asked you no clarifying questions in the chat. Treat that as a gap.') : '',
+    levelBar(data.level, trackOf(p)),
     `### Hidden checklist for this step (do not reveal verbatim)\n- ${(rubric[stepName === 'twist' ? T.twistRubric : stepName] || []).join('\n- ')}`,
     stepName === 'twist' ? `### ${T.twistJudge}` : '',
     prior ? `### Candidate's earlier steps (check consistency with these)\n${prior}` : '',
@@ -1702,7 +1741,8 @@ async function reviewStep(env, p, data, stepName, T) {
     gaps = gaps.slice(0, 1);
     if (!/^this should suffice/i.test(summary)) summary = ('This should suffice. ' + summary).trim();
   }
-  return { score, verdict: score >= 6 ? 'ready' : 'revise', summary, strengths: list(r.strengths).slice(0, 3), gaps, followUp: str(r.followUp, 300) };
+  const nextLevel = LEVELS[data.level || 'sde2'].next ? str(r.nextLevel, 300) : '';
+  return { score, verdict: score >= 6 ? 'ready' : 'revise', summary, strengths: list(r.strengths).slice(0, 3), gaps, followUp: str(r.followUp, 300), nextLevel };
 }
 
 const TASK_SCHEMA = {
@@ -1721,6 +1761,7 @@ async function makeCodeTask(env, p, data, T) {
     `### Problem: ${p.title}\n${p.statement}`,
     `### Candidate's design so far\n${design}`,
     `### What good code for this problem shows (hidden, use it to pick)\n- ${(rubric.code || []).join('\n- ')}`,
+    `### Candidate's level: ${(LEVELS[data.level] || LEVELS.sde2).label}. For SDE 1 pick the main happy-path methods; for SDE 2 include one method with real edge cases; for SDE 3 include the trickiest part (concurrency, consistency or failure handling).`,
     `Pick the 2 or 3 methods from THE CANDIDATE'S OWN design that best show the core logic of this problem (for example the main flow and the tricky concurrency or edge-case part). Use their class and method names; if their design lacks an obvious method, name the one they would need.
 For each: signature (with parameters and return type), owner (the class it belongs to), why (one short sentence: what it must get right).
 note: one sentence telling the candidate to implement only these, with just enough class skeleton to compile, and no getters/setters/boilerplate.`,
@@ -1773,6 +1814,7 @@ async function makeTwist(env, p, data, T) {
     `### Problem: ${p.title}\n${p.statement}`,
     `### Candidate's design\n${design}`,
     `### Possible follow-ups (pick or adapt the one that best stress-tests THIS design's weak spots)\n- ${(rubric.twist || []).join('\n- ')}`,
+    `### Candidate's level: ${(LEVELS[data.level] || LEVELS.sde2).label}. Match the follow-up to it: SDE 1 gets a small feature change that tests extensibility; SDE 2 an edge case or a concurrent-access problem; SDE 3 a scale, failure or consistency problem that forces a trade-off.`,
     'Write ONE concrete follow-up change request, 2-3 sentences, as the interviewer speaking to the candidate. focus: one or two words (e.g. "extensibility", "concurrency", "scale").',
   ].join('\n\n');
   const r = await aiJSON(env, interviewer(trackOf(p)), user, TWIST_SCHEMA, 300);
@@ -1789,7 +1831,10 @@ function buildReport(data, T) {
   const byScore = [...scored].sort((x, y) => x.score - y.score);
   const improvements = byScore.flatMap((r) => (r.gaps || []).slice(0, 1).map((g) => ({ step: T.info[r.step].name, text: g }))).slice(0, 3);
   const strengths = [...scored].sort((x, y) => y.score - x.score).flatMap((r) => (r.strengths || []).slice(0, 1).map((t) => ({ step: T.info[r.step].name, text: t }))).slice(0, 3);
-  return { average: Math.round(avg * 10) / 10, signal, complete, steps: scored.map((r) => ({ step: r.step, name: T.info[r.step].name, score: r.score })), improvements, strengths, at: now() };
+  const level = data.level || 'sde2', next = LEVELS[level].next;
+  const toNext = next ? [...scored].sort((x, y) => x.score - y.score).map((r) => r.nextLevel && { step: T.info[r.step].name, text: r.nextLevel }).filter(Boolean).slice(0, 3) : [];
+  return { average: Math.round(avg * 10) / 10, signal, complete, steps: scored.map((r) => ({ step: r.step, name: T.info[r.step].name, score: r.score })), improvements, strengths,
+    level, levelLabel: LEVELS[level].label, nextLabel: next ? LEVELS[next].label : null, toNext, at: now() };
 }
 
 async function saveProblem(env, slugParam, b) {

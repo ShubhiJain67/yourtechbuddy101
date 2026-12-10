@@ -44,6 +44,16 @@
   .phead{padding:18px clamp(16px,3vw,32px) 0;display:flex;flex-direction:column;gap:12px;max-width:1180px;width:100%}
   .phead h1{font:600 22px/1.25 var(--sans);margin:0}
   .phead .meta{font:12.5px var(--mono);color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+  .lvl{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .lvl select{font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed currentColor;padding:0 2px;cursor:pointer}
+  .lvl-gate{max-width:760px}
+  .lvl-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:6px}
+  .lvl-opt{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px;border:1.5px solid var(--border);border-radius:var(--r);background:var(--panel);cursor:pointer;color:var(--muted);font:inherit;line-height:1.45;transition:border-color .15s,transform .15s}
+  .lvl-opt:hover,.lvl-opt:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
+  .lvl-opt b{font-size:18px;color:var(--text)} .lvl-opt small{font:12px var(--mono);color:var(--accent)}
+  .review .fu.nl{background:var(--accent-soft)}
+  .next-lvl{border-color:var(--accent)!important}
+  @media (max-width:640px){ .lvl-opts{grid-template-columns:1fr} }
   details.stmt{border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 14px;background:var(--panel)}
   details.stmt summary{cursor:pointer;font:500 13px var(--mono);color:var(--muted)}
   details.stmt p{white-space:pre-wrap;font-size:14px;line-height:1.6;margin:10px 0 0}
@@ -246,7 +256,9 @@
     try {
       if (q.get('id')) attempt = (await YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id')))).attempt;
       else if (q.get('p')) {
-        const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1' } });
+        try { usage = await YTB.api('/api/practice/usage'); } catch {}
+        const level = (usage && usage.level) || await pickLevel();   // asked once, then remembered on the account
+        const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1', level } });
         attempt = r.attempt;
         if (!r.resumed) YTB.track('mock-start', { problem: q.get('p') });
         history.replaceState(null, '', '?id=' + attempt.id);
@@ -283,6 +295,26 @@
     if (attempt.status === 'done' && attempt.report) view = 'report';
     render();
   })();
+
+  /* ---------------- experience level: the AI judges against this bar ---------------- */
+  const LEVELS = {
+    sde1: { label: 'SDE 1', sub: '0-2 years · new grad or junior', bar: 'Working design and code. Senior depth isn\'t expected.' },
+    sde2: { label: 'SDE 2', sub: '2-5 years · mid-level', bar: 'Clean design with reasons, edge cases, safe shared state.' },
+    sde3: { label: 'SDE 3', sub: '5+ years · senior', bar: 'Trade-offs, failure modes, extensibility and scale.' },
+  };
+  function pickLevel() {
+    return new Promise((done) => {
+      root.innerHTML = `<div class="gate wide lvl-gate"><b>Which level are you interviewing for?</b>
+        <span>The AI judges your answers against that level's bar, the way a real interviewer would. You can change it before your first review.</span>
+        <div class="lvl-opts">${Object.entries(LEVELS).map(([k, L]) => `<button class="lvl-opt" data-lvl="${k}"><b>${L.label}</b><small>${L.sub}</small><span>${L.bar}</span></button>`).join('')}</div></div>`;
+      root.querySelector('.lvl-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-lvl]'); if (b) done(b.dataset.lvl); });
+    });
+  }
+  async function setLevel(level) {
+    if (!LEVELS[level] || Object.keys(attempt.reviews).length) return;
+    try { attempt = (await YTB.api(`/api/practice/attempts/${attempt.id}`, { method: 'PUT', body: { level } })).attempt; if (usage) usage.level = level; render(); }
+    catch (e) { showError(e.message); }
+  }
 
   /* ---------------- answers helpers ---------------- */
   function splitUml(v, mark) {
@@ -376,7 +408,10 @@
         <main class="main">
           <div class="phead">
             <div><h1>${esc(p.title)}</h1>
-              <div class="meta"><span class="diff ${esc(p.difficulty)}">${esc(p.difficulty)}</span><span id="clock" title="Time since you started">${fmt(elapsed)}</span></div></div>
+              <div class="meta"><span class="diff ${esc(p.difficulty)}">${esc(p.difficulty)}</span><span id="clock" title="Time since you started">${fmt(elapsed)}</span>
+                ${Object.keys(attempt.reviews).length
+                  ? `<span class="lvl" title="Your answers are judged against this level's bar">Judged at the ${LEVELS[attempt.level || 'sde2'].label} bar</span>`
+                  : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}</div></div>
           <ol class="steps" aria-label="Interview steps">
             ${STEPS.map((s, i) => {
               const r = attempt.reviews[s.id];
@@ -532,6 +567,7 @@
           <div><h3>${r.score >= 7 ? 'Optional polish' : 'What to improve'}</h3><ul>${(r.score >= 7 ? (r.gaps || []).slice(0, 1) : (r.gaps || [])).map((x) => `<li>${esc(x)}</li>`).join('') || '<li>Nothing major</li>'}</ul></div>
         </div>
         ${r.followUp ? `<div class="fu"><b>Interviewer asks:</b> ${esc(r.followUp)}</div>` : ''}
+        ${r.nextLevel && LEVELS[attempt.level || 'sde2'] ? `<div class="fu nl"><b>To reach the next level:</b> ${esc(r.nextLevel)}</div>` : ''}
         <div class="ft">
           <span class="saved">${r.score >= 7 ? (next ? 'This should suffice. Move on to the next step.' : 'This should suffice. You can finish the interview.') : r.verdict === 'ready' ? 'Good enough to move on; the points above would make it stronger.' : 'Worth revising before moving on — or continue anyway.'}${r.attempts > 1 ? ` Reviewed ${r.attempts} times.` : ''}</span>
           <span style="flex:1"></span>
@@ -545,7 +581,7 @@
     document.getElementById('stage').innerHTML = `
       <div class="report">
         <div><h2>Interview report</h2><p class="hint">${esc(attempt.problem.title)} · ${R.complete ? `all ${STEPS.length} steps` : `${R.steps.length} of ${STEPS.length} steps reviewed`}</p></div>
-        <div class="verdict"><span class="sig">${esc(R.signal)}</span><span class="avg">average ${R.average}/10</span></div>
+        <div class="verdict"><span class="sig">${esc(R.signal)}</span><span class="avg">average ${R.average}/10 · judged at the ${esc(R.levelLabel || 'SDE 2')} bar</span></div>
         <div class="bars">${STEPS.map((s) => {
           const st = R.steps.find((x) => x.step === s.id);
           const col = st ? (st.score >= 7 ? 'var(--ok)' : st.score >= 5 ? 'var(--warn)' : 'var(--err)') : 'transparent';
@@ -555,6 +591,7 @@
           <div class="box"><h3>Strengths</h3><ul>${R.strengths.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
           <div class="box"><h3>Top things to improve</h3><ul>${R.improvements.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
         </div>
+        ${R.nextLabel && (R.toNext || []).length ? `<div class="box next-lvl"><h3>To reach ${esc(R.nextLabel)}</h3><ul>${R.toNext.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('')}</ul></div>` : ''}
         ${YTB.offer(YTBTracks.get(attempt.problem.track).key === 'lld' ? 'mock-lld' : null, { title: 'Go deeper with a live mock', text: `Walk through ${attempt.problem.title} with me: I'll push on the weak spots above, like a real interviewer would.` })}
         <div class="row no-print"><button class="btn primary" data-act="print">Print / save as PDF</button><span class="saved">Prints the report and the full summary below.</span></div>
         <div class="row btn-group">
@@ -714,6 +751,7 @@
     if (e.target.id === 'uml-d') { clearTimeout(mermaidTimer); mermaidTimer = setTimeout(renderMermaid, 400); }
   });
   root.addEventListener('change', (e) => {
+    if (e.target.id === 'lvl-sel') return setLevel(e.target.value);
     if (e.target.id === 'lang') { if (monacoEd) monaco.editor.setModelLanguage(monacoEd.getModel(), e.target.value); saveSoon(); }
   });
   root.addEventListener('keydown', (e) => {
