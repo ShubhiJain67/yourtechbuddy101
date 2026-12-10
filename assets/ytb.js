@@ -1028,7 +1028,7 @@
     const go = () => { const r = route(); window.scrollTo({ top: 0 }); return r; };
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
     const vt = document.startViewTransition(go); // a quick second click cancels the animation, not the switch
-    vt.ready.catch(() => {}); vt.finished.catch(() => {});
+    vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.updateCallbackDone?.catch(() => {}); // leaving the page mid-animation rejects these
   }
   function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
   /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */
@@ -1348,10 +1348,43 @@
     // links to other pages of the site carry them too (a full page load starts a new address)
     document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a && !a.target) { const h = add(a.href); if (h !== a.href) a.href = h; } }, true);
   }
+  /* Moving between sections (LLD -> DSA, Home -> Playground ...) is a new page. To make that feel instant:
+     - the browser starts loading the page a link points to when you hover or press on it (speculation rules), so it is ready on click;
+     - the old and new page cross-fade, and the sidebar stays put (view transitions, in courses.css);
+     - the sidebar keeps its scroll position.
+     Links inside the section you're in switch in place without loading anything (YTB.inPage). */
+  const SIDE_SCROLL = 'ytb:side-scroll';
+  function keepSidebar() {
+    const h = document.querySelector('body.shell > header'); if (!h) return;
+    try { const y = +sessionStorage.getItem(SIDE_SCROLL); if (y) h.scrollTop = y; } catch {}
+    // the item you just opened must be in view (the open section can differ from the last page's, so the old position may not fit)
+    const on = [...h.querySelectorAll('.sn-item.on')].pop();
+    if (on) { const r = on.getBoundingClientRect(), hr = h.getBoundingClientRect(); if (r.top < hr.top || r.bottom > hr.bottom) h.scrollTop += r.top - hr.top - h.clientHeight / 2 + r.height / 2; }
+    const save = () => { try { sessionStorage.setItem(SIDE_SCROLL, String(h.scrollTop)); } catch {} };
+    addEventListener('pagehide', save);
+    h.addEventListener('click', (e) => { if (e.target.closest('a[href]')) save(); });
+  }
+  function speculate() {
+    if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) || document.querySelector('script[type="speculationrules"]')) return;
+    const here = location.pathname.split('/')[1];                        // the section you're in switches in place: nothing to preload
+    const skip = ['/practice/session.html*', '/admin/*', '/creator/*', '/ideas/*', ...(['dsa', 'lld', 'hld'].includes(here) ? [`/${here}/*`] : [])];
+    const rules = {
+      // ready-to-show pages for the links people hover; never the interview page (opening it starts an interview)
+      prerender: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: skip } }, { not: { selector_matches: '[target], [download], [data-no-preload]' } }] }, eagerness: 'moderate' }],
+      prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: ['/admin/*', '/creator/*'] } }] }, eagerness: 'conservative' }],
+    };
+    const s = document.createElement('script'); s.type = 'speculationrules'; s.textContent = JSON.stringify(rules); document.head.appendChild(s);
+  }
+  // a page prepared in the background must not count a visit, read where you came from or pop anything up until you actually open it
+  // the browser's own page-to-page cross-fade: if it is skipped (tab hidden, a quick second click) its promises reject; that's fine
+  for (const ev of ['pageswap', 'pagereveal']) addEventListener(ev, (e) => { const vt = e.viewTransition; if (vt) for (const k of ['ready', 'finished', 'updateCallbackDone']) vt[k]?.catch(() => {}); });
+  const whenShown = (fn) => (document.prerendering ? document.addEventListener('prerenderingchange', fn, { once: true }) : fn());
   function boot() {
-    loadStats(); captureSource(); keepCouponInUrl(); buildShell(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
+    whenShown(() => { loadStats(); captureSource(); });
+    keepCouponInUrl(); buildShell(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)
-    showWelcome(); resumeAfterSignIn(); couponBanner(fromCouponLink); startSale();
+    whenShown(() => { showWelcome(); resumeAfterSignIn(); });
+    couponBanner(fromCouponLink); startSale();
     if (session) { access(); syncState(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

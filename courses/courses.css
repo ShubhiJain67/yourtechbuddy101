@@ -46,6 +46,14 @@ main:focus{outline:none}
 a,button,select,summary,[role="button"],[data-go],[data-act],[data-open],[data-tab]{cursor:pointer}
 button:disabled{cursor:not-allowed}
 
+/* ================= Page changes: cross-fade, sidebar and tab bar stay still (see speculate() in ytb.js) ================= */
+@view-transition{navigation:auto}
+body.shell > header{view-transition-name:ytb-side}
+.tabbar{view-transition-name:ytb-tabbar}
+::view-transition-group(ytb-side),::view-transition-group(ytb-tabbar){animation:none}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+
 /* ================= App shell ================= */
 body.shell{padding-left:var(--side-w)}
 body.shell > header{position:fixed;inset:0 auto 0 0;width:var(--side-w);display:flex;flex-direction:column;gap:4px;padding:16px 12px;background:var(--side);border-right:1px solid var(--border);z-index:30;overflow-y:auto}
