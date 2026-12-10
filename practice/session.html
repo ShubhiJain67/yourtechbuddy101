@@ -46,7 +46,8 @@
   .phead .meta{font:12.5px var(--mono);color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
   .lvl{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
   .lvl select{font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px dashed currentColor;padding:0 2px;cursor:pointer}
-  .lvl-gate{max-width:760px}
+  .ytb-modal .lvl-box{width:min(760px,100%);color:var(--muted)} .lvl-box > b{font-size:18px;color:var(--text)}
+  .lvl-opt.on{border-color:var(--accent)}
   .lvl-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:6px}
   .lvl-opt{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:16px;border:1.5px solid var(--border);border-radius:var(--r);background:var(--panel);cursor:pointer;color:var(--muted);font:inherit;line-height:1.45;transition:border-color .15s,transform .15s}
   .lvl-opt:hover,.lvl-opt:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
@@ -257,7 +258,7 @@
       if (q.get('id')) attempt = (await YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id')))).attempt;
       else if (q.get('p')) {
         try { usage = await YTB.api('/api/practice/usage'); } catch {}
-        const level = (usage && usage.level) || await pickLevel();   // asked once, then remembered on the account
+        const level = usage && usage.level;   // remembered on the account; never chosen yet: asked in a pop-up once the interview is open
         const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1', level } });
         attempt = r.attempt;
         if (!r.resumed) YTB.track('mock-start', { problem: q.get('p') });
@@ -294,6 +295,7 @@
     cur = resumeStep();
     if (attempt.status === 'done' && attempt.report) view = 'report';
     render();
+    if (usage && !usage.level && !Object.keys(attempt.reviews).length) askLevel();
   })();
 
   /* ---------------- experience level: the AI judges against this bar ---------------- */
@@ -302,13 +304,19 @@
     sde2: { label: 'SDE 2', sub: '2-5 years · mid-level', bar: 'Clean design with reasons, edge cases, safe shared state.' },
     sde3: { label: 'SDE 3', sub: '5+ years · senior', bar: 'Trade-offs, failure modes, extensibility and scale.' },
   };
-  function pickLevel() {
-    return new Promise((done) => {
-      root.innerHTML = `<div class="gate wide lvl-gate"><b>Which level are you interviewing for?</b>
-        <span>The AI judges your answers against that level's bar, the way a real interviewer would. You can change it before your first review.</span>
-        <div class="lvl-opts">${Object.entries(LEVELS).map(([k, L]) => `<button class="lvl-opt" data-lvl="${k}"><b>${L.label}</b><small>${L.sub}</small><span>${L.bar}</span></button>`).join('')}</div></div>`;
-      root.querySelector('.lvl-opts').addEventListener('click', (e) => { const b = e.target.closest('[data-lvl]'); if (b) done(b.dataset.lvl); });
+  // first mock ever: a small pop-up over the interview (the page itself stays as it is). Closing it keeps SDE 2.
+  function askLevel() {
+    const d = document.createElement('div'); d.className = 'ytb-modal lvl-modal';
+    d.innerHTML = `<div class="ytb-modal-box lvl-box" role="dialog" aria-modal="true" aria-labelledby="lvl-h"><button class="x" aria-label="Close">×</button>
+      <b id="lvl-h">Which level are you interviewing for?</b>
+      <span>The AI judges your answers against that level's bar. You can change it in the header until your first review.</span>
+      <div class="lvl-opts">${Object.entries(LEVELS).map(([k, L]) => `<button class="lvl-opt ${k === (attempt.level || 'sde2') ? 'on' : ''}" data-lvl="${k}"><b>${L.label}</b><small>${L.sub}</small><span>${L.bar}</span></button>`).join('')}</div></div>`;
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lvl]');
+      if (b) { d.remove(); return setLevel(b.dataset.lvl); }
+      if (e.target === d || e.target.closest('.x')) { d.remove(); setLevel(attempt.level || 'sde2'); }   // keep the default, and don't ask again
     });
+    document.body.appendChild(d);
   }
   async function setLevel(level) {
     if (!LEVELS[level] || Object.keys(attempt.reviews).length) return;
