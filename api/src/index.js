@@ -813,9 +813,11 @@ async function practiceRoutes(req, env, path, m, url) {
   }
   if (path === '/api/practice/usage' && m === 'GET') {
     const user = await requireUser(req, env);
-    const row = await env.DB.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(user.id, dayKey()).first();
-    const paid = await isPaid(env, user);
-    return json({ used: row ? row.count : 0, limit: await dailyLimit(env, user), startedToday: paid ? {} : await startedToday(env, user), startsToday: await startsToday(env, user), perDay: mocksPerDay(env), unlimited: paid, admin: !!user.isAdmin, level: await savedLevel(env, user) });
+    const [row, paid, limit, starts, level] = await Promise.all([   // all at once: this runs every time an interview opens
+      env.DB.prepare('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?').bind(user.id, dayKey()).first(),
+      isPaid(env, user), dailyLimit(env, user), startsToday(env, user), savedLevel(env, user)]);
+    const lim = mocksPerDay(env), started = Object.fromEntries(Object.entries(starts).map(([k, v]) => [k, v >= lim]));
+    return json({ used: row ? row.count : 0, limit, startedToday: paid ? {} : started, startsToday: starts, perDay: lim, unlimited: paid, admin: !!user.isAdmin, level });
   }
   if (path === '/api/practice/attempts') {
     const user = await requireUser(req, env);
@@ -841,14 +843,15 @@ async function practiceRoutes(req, env, path, m, url) {
         const open = await env.DB.prepare("SELECT * FROM attempts WHERE user_id = ? AND problem_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1").bind(user.id, p.id).first();
         if (open) return json({ attempt: attemptView(open, p), resumed: true });
       }
-      if (!user.isAdmin) {
+      const paid = await isPaid(env, user);
+      if (!paid) {   // Premium (and admins) skip the free-interview counting
         const acc = (await mockAccess(env, user))[tr];
         const L = SharedTracks.get(tr).label, pass = `the Premium package: ₹${currentPrice(env)} for a year, access to the full website`;
         if (!acc.unlocked && acc.left <= 0) throw httpError(402, `You've used your free ${L} interview. Unlimited ${L} interviews unlock with ${pass}.`);
         if (!acc.unlocked && !acc.freeSlugs.includes(p.slug)) throw httpError(402, `Your free ${L} interview can be one of the first ${FREE_PROBLEMS} problems. ${p.title} and every other problem unlock with ${pass}.`);
       }
       // Premium has no daily interview limit (only the fair-use cap on AI reviews, see dailyLimit)
-      if (!(await isPaid(env, user)) && (await startedToday(env, user))[tr]) {
+      if (!paid && (await startedToday(env, user))[tr]) {
         throw httpError(429, `You've started ${mocksPerDay(env)} ${SharedTracks.get(tr).label} interviews today, the daily limit. More unlock at 5:30 AM IST. You can keep working on the ones you started.`);
       }
       const t = now(), level = levelOf(b.level) || (await savedLevel(env, user)) || 'sde2';
@@ -1641,11 +1644,12 @@ async function mockAccess(env, user) {
   const out = {};
   const paid = user.isAdmin || !!(await passExpiry(env, user));
   const all = (await env.DB.prepare('SELECT slug, track FROM problems WHERE published = 1 ORDER BY position, id').all()).results;
-  for (const tr of Object.keys(TRACKS)) {
+  const counts = await Promise.all(Object.keys(TRACKS).map((tr) => Promise.all([
+    env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE user_id = ? AND day LIKE ?").bind(user.id, `start:${tr}:%`).first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND COALESCE(p.track, 'lld') = ?").bind(user.id, tr).first()])));
+  for (const [i, tr] of Object.keys(TRACKS).entries()) {
     const freeSlugs = all.filter((x) => trackOf(x) === tr).slice(0, FREE_PROBLEMS).map((x) => x.slug);
-    const s = (await env.DB.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE user_id = ? AND day LIKE ?").bind(user.id, `start:${tr}:%`).first()).n;
-    const a = (await env.DB.prepare("SELECT COUNT(*) AS n FROM attempts a JOIN problems p ON p.id = a.problem_id WHERE a.user_id = ? AND COALESCE(p.track, 'lld') = ?").bind(user.id, tr).first()).n;
-    const used = Math.max(s, a);
+    const used = Math.max(counts[i][0].n, counts[i][1].n);
     out[tr] = { used, free: FREE_MOCKS, freeSlugs, unlocked: paid, left: paid ? null : Math.max(0, FREE_MOCKS - used) };
   }
   return out;

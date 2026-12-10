@@ -97,7 +97,7 @@ async function show(i, replace) {
   const p = it.pattern;
   $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
   $('tbody').classList.toggle('is-proj', !!it.project);
-  if (it.project) { $('cat').hidden = false; $('cat').textContent = it.project.difficulty; $('proj').innerHTML = locked ? '' : projectHtml(it); playTry(); }
+  if (it.project) { $('cat').hidden = false; $('cat').textContent = it.project.difficulty; $('proj').innerHTML = locked ? '' : projectHtml(it); playTry(); prefetchMock(); }
   else if (p) {
     // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
     $('cat').textContent = p.cat + (IMPORTANT[p.key] ? ' · ★ Important' : '');
@@ -179,6 +179,11 @@ function projectHtml(it) {
     + card('Must-know: take care of these', '!', `<div class="pj-must">${P.must.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`, 'warn')
     + card('Implementation of the core', '{ }', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre>${esc(P.impl.java)}</pre></details>
         <div class="acts"><a class="btn primary" href="/playground/#lang=java&code=${b64(P.impl.java)}">▶ Run this code</a>${gh}</div>`);
+}
+// the mock interview page is a separate page: fetch it (and its scripts) quietly in the background, once
+function prefetchMock() {
+  if (document.getElementById('pf-mock') || !document.querySelector('#proj .pj-go[href*="practice/session"]')) return;
+  const l = document.createElement('link'); l.id = 'pf-mock'; l.rel = 'prefetch'; l.href = '/practice/session.html'; document.head.appendChild(l);
 }
 // plays the preview in the Try box on a loop: question, typed reply, classes, review. Stops when the topic changes.
 let tryRun = 0;
