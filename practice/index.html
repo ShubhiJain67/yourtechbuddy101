@@ -6,9 +6,9 @@
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mock interviews (LLD &amp; HLD) — YourTechBuddy</title>
+<title>System design mock interviews — YourTechBuddy</title>
 <!-- link previews (WhatsApp, LinkedIn, X, Instagram DMs) -->
-<meta property="og:title" content="Mock interviews (LLD &amp; HLD) — YourTechBuddy">
+<meta property="og:title" content="System design mock interviews — YourTechBuddy">
 <meta property="og:description" content="Practise Low Level Design and system design (HLD) interviews step by step, each step reviewed by an AI interviewer. Free.">
 <meta property="og:url" content="https://yourtechbuddy101.com/practice/">
 <meta property="og:type" content="website">
@@ -163,8 +163,10 @@
   // track definitions live in assets/tracks.js
   const TRACKS = Object.fromEntries(YTBTracks.KEYS.map((k) => { const t = YTBTracks.get(k); return [k, { title: t.title, sub: t.sub, steps: t.steps.map((s) => s.name), ids: t.steps.map((s) => s.id) }]; }));
   const TRACK_META = Object.fromEntries(YTBTracks.KEYS.map((k) => { const t = YTBTracks.get(k); return [k, { name: t.round, tag: t.tag, icon: t.icon, time: t.time, desc: t.desc }]; }));
-  const urlTrack = () => { const t = new URLSearchParams(location.search).get('track'); return YTBTracks.valid(t) ? t : null; };
-  let track = urlTrack() || YTBTracks.KEYS[0], mode = urlTrack() ? 'list' : 'choose';
+  // LLD mock interviews are inside each LLD project now (Low level design → Projects → Start the mock interview)
+  if (new URLSearchParams(location.search).get('track') === 'lld') location.replace('/lld/parking-lot/');
+  const urlTrack = () => { const t = new URLSearchParams(location.search).get('track'); return YTBTracks.valid(t) && t !== 'lld' ? t : null; };
+  let track = urlTrack() || 'hld', mode = 'list'; // only system design here, so straight to its list
   // access: what this browser last heard from the server, so locks show at once (re-checked below)
   let problems = null, attempts = [], diff = '', q = '', usage = null, showAll = false, access = YTB.user ? YTB.accessNow() : null;
   const cls = (s) => s == null ? 'none' : s >= 7 ? 'hi' : s >= 5 ? 'mid' : 'lo';
@@ -185,7 +187,7 @@
     history.pushState(null, '', m === 'list' ? '?track=' + track : './');
     show(); window.scrollTo(0, 0);
   }
-  window.addEventListener('popstate', () => { mode = urlTrack() ? 'list' : 'choose'; track = urlTrack() || track; show(); });
+  window.addEventListener('popstate', () => { mode = 'list'; track = urlTrack() || 'hld'; show(); });
   // remove an interview you started (answers and reviews are deleted)
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-rm]'); if (!b) return;

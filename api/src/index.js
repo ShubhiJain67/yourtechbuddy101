@@ -2021,7 +2021,7 @@ function rulePicks(catalog, intake, budget) {
 async function planMocks(env, rounds) {
   const rows = (await env.DB.prepare('SELECT slug, title, difficulty, track FROM problems WHERE published = 1 ORDER BY position, id').all()).results;
   return rows.map((r) => ({ id: `mock:${r.slug}`, track: trackOf(r), kind: 'mock', chapter: 'Mock interviews', title: `Mock interview: ${r.title}`,
-    min: 75, href: `practice/session.html?p=${encodeURIComponent(r.slug)}`, links: [] })).filter((x) => rounds.includes(x.track));
+    min: 75, href: trackOf(r) === 'lld' ? `lld/${encodeURIComponent(r.slug)}/?mock=1` : `practice/session.html?p=${encodeURIComponent(r.slug)}`, links: [] })).filter((x) => rounds.includes(x.track));
 }
 
 async function makePlan(env, user, b) {

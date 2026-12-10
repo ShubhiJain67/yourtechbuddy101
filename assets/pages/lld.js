@@ -130,7 +130,9 @@ async function show(i, replace) {
   }
   $('self-done').checked = YTB.solved.has('lld:' + keyOf()); $('self-done').closest('.self').classList.toggle('solved', $('self-done').checked);
   YTB.showTopic('lld', it.key, it.name, it.line);
-  if (location.pathname !== url(it.key) || location.search) history[replace ? 'replaceState' : 'pushState'](null, '', url(it.key)); // Back returns to the previous topic
+  const want = url(it.key) + (mockOn && it.project?.mock ? `?mock=${encodeURIComponent(mockOn)}` : '');
+  if (location.pathname + location.search !== want) history[replace ? 'replaceState' : 'pushState'](null, '', want); // Back returns to the previous topic
+  drawMock(it, locked);
   drawList();
   $('vid').hidden = true; $('vid').innerHTML = '';
   if (locked) return; // locked: only the title and the Premium box, so no video either
@@ -168,7 +170,7 @@ function projectHtml(it) {
           <span>✓ Requirements</span><span>✓ Entities</span><span>✓ ${esc(P.patterns[0].name.split(' ')[0])}</span><span>✓ Thread safety</span><div class="pj-meter"><i></i></div></div>
       </div></div>`;
   const tryBox = `<div class="pj-try"><div class="pj-try-l"><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p>
-    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="/practice/session.html?p=${encodeURIComponent(P.mock)}">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
+    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="${url(it.key)}?mock=1">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
   const card = (title, ic, body, extra = '') => `<section class="pj-card ${extra}"><h3><span class="pj-ic">${ic}</span>${title}</h3>${body}</section>`;
   const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
   return tryBox
@@ -208,6 +210,26 @@ function playTry() {
     }
   })();
 }
+/* ---------- The project's mock interview, inside the right pane: the lists on the left stay as they are ----------
+   The interview itself is practice/session.html in its embedded mode (no sidebar or problem list of its own). */
+let mockOn = null;
+function drawMock(it, locked) {
+  const pane = $('mockpane'), on = !!(mockOn && it.project && it.project.mock && !locked);
+  document.body.classList.toggle('mock-open', on);
+  if (!on) { if (!pane.hidden) { pane.hidden = true; pane.innerHTML = ''; } return; }
+  pane.hidden = false;
+  const back = `<div class="mock-bar"><a class="btn sm" href="${url(it.key)}">‹ Back to the walkthrough</a><b>Mock interview · ${esc(it.name)}</b></div>`;
+  if (!YTB.user) { // sign in here; the page reloads and opens the interview
+    pane.innerHTML = back + `<div class="mock-sign"><b>Sign in to start the ${esc(it.name)} mock interview</b><p>Your answers and the AI reviews are saved to your account.</p><div id="mock-gsi"></div></div>`;
+    YTB.authOn && YTB.renderGoogleButton($('mock-gsi'), { size: 'large' });
+    return;
+  }
+  const src = `/practice/session.html?${/^\d+$/.test(mockOn) ? 'id=' + mockOn : 'p=' + encodeURIComponent(it.project.mock)}&embed=1`;
+  const f = pane.querySelector('iframe');
+  if (f && f.dataset.for === it.key) return; // already open: keep the interview as it is
+  pane.innerHTML = back + `<iframe class="mock-frame" title="Mock interview: ${esc(it.name)}" src="${src}" data-for="${esc(it.key)}"></iframe>`;
+  window.scrollTo({ top: 0 });
+}
 // reading progress only changes when the reader says so
 const keyOf = () => sec.key + ':' + sec.items[idx].key;
 function drawMark() {
@@ -229,12 +251,13 @@ $('plist').addEventListener('click', (e) => {
   const ch = e.target.closest('#plist [data-ch]');   // only inside the list: <body data-ch> (the current chapter) matched too and swallowed every click
   if (ch) { openCh.has(ch.dataset.ch) ? openCh.delete(ch.dataset.ch) : openCh.add(ch.dataset.ch); drawList(); return; }
   const b = e.target.closest('[data-i]'); if (!b) return;
-  sec = getCh(b.dataset.c) || sec; openCh.add(sec.key);
+  sec = getCh(b.dataset.c) || sec; openCh.add(sec.key); mockOn = null;
   show(+b.dataset.i); window.scrollTo({ top: 0, behavior: 'smooth' });
 });
-$('prev').onclick = () => show(idx - 1); $('next').onclick = () => show(idx + 1);
+$('prev').onclick = () => { mockOn = null; show(idx - 1); }; $('next').onclick = () => { mockOn = null; show(idx + 1); };
 document.addEventListener('keydown', (e) => {
   if (overviewOn || e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (mockOn) return; // typing in the interview must not change the topic
   if (e.key === 'ArrowRight') show(idx + 1); else if (e.key === 'ArrowLeft') show(idx - 1);
 });
 // no chapter in the link: the Low level design overview, every chapter as a card
@@ -317,6 +340,7 @@ function route() {
   }
   overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
   sec = hit.c; openCh.add(sec.key);
+  mockOn = u.get('mock') || null; // ?mock=1 starts or resumes the interview, ?mock=<id> opens that attempt
   return show(hit.i, true);
 }
 YTB.inPage(route, YTB.root + 'lld/');

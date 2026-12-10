@@ -841,7 +841,6 @@
       { g: 'Pages', t: 'Concurrency', u: chapterUrl('lld', 'concurrency'), ic: 'layers' },
       { g: 'Pages', t: 'DSA: patterns and algorithms', u: ROOT + 'dsa/', ic: 'bars' },
       { g: 'Pages', t: 'Mock interviews', u: ROOT + 'practice/', ic: 'practice' },
-      { g: 'Pages', t: 'LLD mock interviews', u: ROOT + 'practice/?track=lld', ic: 'layers' },
       { g: 'Pages', t: 'System design notes', u: ROOT + 'hld/', ic: 'server' },
       { g: 'Pages', t: 'HLD mock interviews', u: ROOT + 'practice/?track=hld', ic: 'server' },
       { g: 'Pages', t: 'Code playground', u: ROOT + 'playground/', ic: 'code' },
@@ -866,7 +865,7 @@
     if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js').catch(() => {});
     ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: topicUrl('dsa', t.key), ic: 'bars' }));
     const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
-    probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
+    probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: (p.track || 'lld') === 'lld' ? `${ROOT}lld/${encodeURIComponent(p.slug)}/?mock=1` : `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : 'layers' }));
     return (cmdkItems = items);
   }
   function openCmdk() {
@@ -1380,6 +1379,7 @@
   for (const ev of ['pageswap', 'pagereveal']) addEventListener(ev, (e) => { const vt = e.viewTransition; if (vt) for (const k of ['ready', 'finished', 'updateCallbackDone']) vt[k]?.catch(() => {}); });
   const whenShown = (fn) => (document.prerendering ? document.addEventListener('prerenderingchange', fn, { once: true }) : fn());
   function boot() {
+    if (document.documentElement.classList.contains('embed')) { gate(); if (session) access(); return; } // inside an LLD project page: that page does the rest
     whenShown(() => { loadStats(); captureSource(); });
     keepCouponInUrl(); buildShell(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)

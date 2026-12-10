@@ -2,6 +2,7 @@
 <html lang="en" data-public>
 <head>
 <meta charset="utf-8">
+<script>if (/[?&]embed=1/.test(location.search) && window.top !== window) document.documentElement.classList.add("embed");</script>
 <link rel="icon" type="image/png" href="../assets/favicon.png">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
@@ -27,6 +28,11 @@
 <style>
   body{height:100vh;overflow:hidden}
   .app{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr);min-height:0}
+  /* embedded in an LLD project page: the page around it has the sidebar and the topic list */
+  .embed body > header,.embed footer,.embed .rail{display:none!important}
+  .embed .app{grid-template-columns:minmax(0,1fr)}
+  .embed body{padding:0!important}
+  .emb-tools{display:none} .embed .emb-tools{display:inline-flex;gap:10px;align-items:center}
   /* left rail */
   .rail{border-right:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;min-height:0;overflow:auto}
   .rail .top{padding:16px 18px;border-bottom:1px solid var(--border)}
@@ -222,6 +228,7 @@
 </style>
 </head>
 <body>
+<script>if (document.documentElement.classList.contains("embed")) document.body.dataset.shell = "off";</script>
 <header>
   <a class="brand" href="../"><div class="logo">YTB</div><b>yourtechbuddy</b></a>
   <nav>
@@ -247,6 +254,8 @@
   let attempt = null, cur = 0, busy = false, saveTimer = null, monacoEd = null, mermaidMod = null, usage = null, view = 'step';
 
   const cls = (s) => s >= 7 ? 'hi' : s >= 5 ? 'mid' : 'lo';
+  const EMBED = document.documentElement.classList.contains('embed');
+  const emb = (u) => (EMBED ? u + (u.includes('?') ? '&' : '?') + 'embed=1' : u);
   const gate = (html) => { root.innerHTML = `<div class="gate">${html}</div>`; };
 
   (async function init() {
@@ -269,7 +278,7 @@
         const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1' } });
         attempt = r.attempt;
         if (!r.resumed) YTB.track('mock-start', { problem: q.get('p') });
-        history.replaceState(null, '', '?id=' + attempt.id);
+        history.replaceState(null, '', emb('?id=' + attempt.id));
       } else { location.href = './'; return; }
     } catch (e) {
       if (e.status === 402) { // free mock interview used: offer the courses that unlock more
@@ -424,6 +433,7 @@
           <div class="phead">
             <div><h1>${esc(p.title)}</h1>
               <div class="meta"><span class="diff ${esc(p.difficulty)}">${esc(p.difficulty)}</span><span id="clock" title="Time since you started">${fmt(elapsed)}</span>
+                <span class="emb-tools">${usage ? `<span>AI reviews left today: ${Math.max(0, usage.limit - usage.used)}/${usage.limit}</span>` : ''}${Object.keys(attempt.reviews).length ? `<button class="btn sm" data-act="report">${attempt.report ? 'View summary' : 'Finish & see summary'}</button>` : ''}</span>
                 ${Object.keys(attempt.reviews).length
                   ? `<span class="lvl" title="Your answers are judged against this level's bar">Judged at the ${LEVELS[attempt.level || 'sde2'].label} bar</span>`
                   : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}</div></div>
@@ -611,9 +621,9 @@
         <div class="row no-print"><button class="btn primary" data-act="print">Print / save as PDF</button><span class="saved">Prints the report and the full summary below.</span></div>
         <div class="row btn-group">
           ${!R.complete ? '<button class="btn primary" data-act="resume">Continue the interview</button>' : ''}
-          <a class="btn ${R.complete ? 'primary' : ''}" href="session.html?p=${encodeURIComponent(attempt.problem.slug)}&new=1">Retry this problem</a>
+          <a class="btn ${R.complete ? 'primary' : ''}" href="${emb(`session.html?p=${encodeURIComponent(attempt.problem.slug)}&new=1`)}">Retry this problem</a>
           <a class="btn" id="ref-sol" hidden>See a reference solution (Java)</a>
-          <a class="btn" href="./?track=${YTBTracks.get(attempt.problem.track).key}">Try another problem</a>
+          <a class="btn" href="${EMBED ? '/lld/parking-lot/' : `./?track=${YTBTracks.get(attempt.problem.track).key}`}" ${EMBED ? 'target="_top"' : ''}>Try another problem</a>
         </div>
       </div>
       ${summaryHtml()}`;
