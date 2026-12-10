@@ -270,16 +270,19 @@
     // something on screen straight away, from the problem list this browser already has
     const known = YTB.LS.get('ytb:probs', []).find((x) => x.slug === q.get('p'));
     root.innerHTML = `<div class="opening"><span class="spin" aria-hidden="true"></span><b>Opening ${known ? esc(known.title) : 'your interview'}…</b></div>`;
-    const usageP = YTB.api('/api/practice/usage').catch(() => null);   // at the same time as the interview, not one after the other
+    // inside an LLD project the page around us already asked the server when Start was clicked: use that, once
+    let pre = null;
+    try { const P = EMBED && window.parent.YTBMockPre; if (P && P.slug === q.get('p') && (P.id || '') === (q.get('id') || '') && q.get('new') !== '1') { pre = P; window.parent.YTBMockPre = null; } } catch {}
+    const usageP = (pre ? pre.usage : YTB.api('/api/practice/usage')).catch(() => null);   // at the same time as the interview, not one after the other
     try {
       if (q.get('id')) {
-        try { attempt = (await YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id')))).attempt; }
-        catch (e) { if (e.status !== 404 || !q.get('p')) throw e; } // attempt gone or not theirs: start/resume the problem instead
+        try { attempt = (await (pre ? pre.attempt : YTB.api('/api/practice/attempts/' + encodeURIComponent(q.get('id'))))).attempt; }
+        catch (e) { if (e.status !== 404 || !q.get('p')) throw e; pre = null; } // attempt gone or not theirs: start/resume the problem instead
       }
       if (attempt) {}
       else if (q.get('p')) {
         // no level sent: the server uses the one saved on the account (never chosen yet: asked in a pop-up once the interview is open)
-        const r = await YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1' } });
+        const r = await (pre ? pre.attempt : YTB.api('/api/practice/attempts', { method: 'POST', body: { slug: q.get('p'), fresh: q.get('new') === '1' } }));
         attempt = r.attempt;
         if (!r.resumed) YTB.track('mock-start', { problem: q.get('p') });
         history.replaceState(null, '', emb('?id=' + attempt.id));
@@ -463,7 +466,7 @@
   /* ---------------- other problems of this track, on the left (cached, so it's instant) ---------------- */
   let railProbs = null, railFetching = false;
   function fillRailProbs() {
-    const el = document.getElementById('rail-probs'); if (!el) return;
+    const el = document.getElementById('rail-probs'); if (!el || EMBED) return; // hidden inside a project: don't fetch it
     const t = YTBTracks.get(attempt.problem.track).key;
     const list = (railProbs || YTB.LS.get('ytb:probs', [])).filter((x) => (x.track || 'lld') === t);
     el.innerHTML = list.map((x) => `<a class="${x.slug === attempt.problem.slug ? 'on' : ''}" href="session.html?p=${encodeURIComponent(x.slug)}" title="${esc(x.title)} · ${esc(x.difficulty)}"><i class="d ${esc(x.difficulty)}"></i><span>${esc(x.title.replace(/\s*\(.*\)$/, ''))}</span></a>`).join('')

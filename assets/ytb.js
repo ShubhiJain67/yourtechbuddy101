@@ -1029,7 +1029,36 @@
     const vt = document.startViewTransition(go); // a quick second click cancels the animation, not the switch
     vt.ready.catch(() => {}); vt.finished.catch(() => {}); vt.updateCallbackDone?.catch(() => {}); // leaving the page mid-animation rejects these
   }
-  function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); }
+  function markNav(href) { document.querySelectorAll('.sn-item.sn-sub').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === ROOT + href)); placeTopics(); }
+  /* One sidebar: on course pages (DSA, LLD, HLD) the chapter you're in opens into its topics right under its link.
+     The page still draws its topic list into #plist; on wide screens that element just lives in the sidebar.
+     Phones, the icon-only sidebar and the section overview put it back in the page. */
+  const TREE_MQ = matchMedia('(min-width: 901px)');
+  let treeWatch = false;
+  function placeTopics() {
+    const pl = document.getElementById('plist'), wrap = document.getElementById('pl'), side = document.querySelector('body.shell > header');
+    if (!pl || !wrap || !side) return;
+    const html = document.documentElement;
+    const anchor = !html.classList.contains('side-mini') && TREE_MQ.matches && !wrap.hidden && side.querySelector('.sn-sec.has-on .sn-sub.on');
+    html.classList.toggle('side-tree', !!anchor);
+    if (anchor) {
+      const sec = anchor.closest('.sn-sec');
+      if (!sec.classList.contains('open')) { sec.classList.add('open'); sec.querySelector('[data-sec-toggle]')?.setAttribute('aria-expanded', 'true'); }
+      if (pl.previousElementSibling !== anchor) anchor.after(pl);
+    } else if (pl.parentElement !== wrap) wrap.prepend(pl);
+    if (treeWatch) return;
+    treeWatch = true;
+    TREE_MQ.addEventListener('change', placeTopics);
+    addEventListener('ytb:sidebar', placeTopics);
+    new MutationObserver(placeTopics).observe(wrap, { attributes: true, attributeFilter: ['hidden'] });
+    // a new topic opened: keep it in view in the sidebar (only scroll when it's off screen)
+    new MutationObserver(() => {
+      if (!html.classList.contains('side-tree')) return;
+      const c = pl.querySelector('.topic.current'); if (!c) return;
+      const r = c.getBoundingClientRect(), hr = side.getBoundingClientRect();
+      if (r.top < hr.top + 60 || r.bottom > hr.bottom - 20) side.scrollTop += r.top - hr.top - side.clientHeight / 3;
+    }).observe(pl, { childList: true, subtree: true });
+  }
   /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */
   function overview({ chapters, cont, extra = [] }) {
     const all = chapters.flatMap((c) => c.items), done = all.filter((x) => x.done).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
@@ -1381,7 +1410,7 @@
   function boot() {
     if (document.documentElement.classList.contains('embed')) { gate(); if (session) access(); return; } // inside an LLD project page: that page does the rest
     whenShown(() => { loadStats(); captureSource(); });
-    keepCouponInUrl(); buildShell(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
+    keepCouponInUrl(); buildShell(); placeTopics(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)
     whenShown(() => { showWelcome(); resumeAfterSignIn(); });
     couponBanner(fromCouponLink); startSale();

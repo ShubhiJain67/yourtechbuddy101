@@ -184,8 +184,16 @@ function projectHtml(it) {
 }
 // the mock interview page is a separate page: fetch it (and its scripts) quietly in the background, once
 function prefetchMock() {
-  if (document.getElementById('pf-mock') || !document.querySelector('#proj .pj-go[href*="practice/session"]')) return;
-  const l = document.createElement('link'); l.id = 'pf-mock'; l.rel = 'prefetch'; l.href = '/practice/session.html'; document.head.appendChild(l);
+  const it = sec.items[idx];
+  if (!it || !it.project || !it.project.mock || !YTB.user || !YTB.apiOn) return;
+  if (!document.getElementById('pf-mock')) {
+    ['/practice/session.html', '/assets/tracks.js', '/assets/lldcode.js', '/assets/drawtext.js'].forEach((h, i) => {
+      const l = document.createElement('link'); l.rel = 'prefetch'; l.href = h; if (!i) l.id = 'pf-mock'; document.head.appendChild(l); });
+  }
+  const w = window.YTBMockWarm;
+  if (w && Date.now() - w.at < 60000) { w.slug = it.project.mock; return; }
+  const usage = YTB.api('/api/practice/usage'); usage.catch(() => {});
+  window.YTBMockWarm = { slug: it.project.mock, at: Date.now(), usage };
 }
 // plays the preview in the Try box on a loop: question, typed reply, classes, review. Stops when the topic changes.
 let tryRun = 0;
@@ -229,6 +237,12 @@ function drawMock(it, locked) {
   const src = `/practice/session.html?${aid ? 'id=' + aid + '&' : ''}p=${encodeURIComponent(it.project.mock)}&embed=1`;
   const f = pane.querySelector('iframe');
   if (f && f.dataset.for === it.key) return; // already open: keep the interview as it is
+  // ask the server now, while the frame loads; the interview page picks these up instead of asking again
+  const slug = it.project.mock, warm = window.YTBMockWarm && window.YTBMockWarm.slug === slug && Date.now() - window.YTBMockWarm.at < 60000 ? window.YTBMockWarm : null;
+  window.YTBMockPre = { slug, id: aid,
+    attempt: aid ? YTB.api('/api/practice/attempts/' + aid) : YTB.api('/api/practice/attempts', { method: 'POST', body: { slug } }),
+    usage: warm ? warm.usage : YTB.api('/api/practice/usage') };
+  window.YTBMockPre.attempt.catch(() => {}); window.YTBMockPre.usage.catch(() => {});
   pane.innerHTML = back + `<iframe class="mock-frame" title="Mock interview: ${esc(it.name)}" src="${src}" data-for="${esc(it.key)}"></iframe>`;
   window.scrollTo({ top: 0 });
 }
