@@ -8,7 +8,8 @@ const PATTERNS = {
     .map((p) => ({ key: p.key, name: p.name, line: p.intent, pattern: p })),
 };
 // chapters in the same order as the LLD video course
-const CHAPTERS = [T.get('oop'), T.get('principles'), PATTERNS, T.get('concurrency')];
+const PROJECTS = window.YTBLLDProjects; // real interview problems, walked through start to finish (assets/lldprojects.js)
+const CHAPTERS = [T.get('oop'), T.get('principles'), PATTERNS, T.get('concurrency'), PROJECTS];
 const getCh = (k) => CHAPTERS.find((c) => c.key === k) || null;
 const url = (key) => YTB.topicUrl('lld', key);
 const find = (key) => {
@@ -88,13 +89,16 @@ async function show(i, replace) {
   const locked = isLocked(idx);
   // locked: only the title and the Premium box, nothing of the topic itself
   $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
-  if (locked) $('lockbox').innerHTML = (it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
+  if (locked) $('lockbox').innerHTML = (it.project ? preview('Functional requirements', it.project.fr.slice(0, 3), ['Non-functional requirements', 'Questions to ask first', 'Entities', 'Design patterns', 'Must-know traps', 'Runnable Java for the core'])
+    : it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
     : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
   drawMark();
   $('name').textContent = it.name; $('line').textContent = it.line;
   const p = it.pattern;
   $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
-  if (p) {
+  $('tbody').classList.toggle('is-proj', !!it.project);
+  if (it.project) { $('cat').hidden = false; $('cat').textContent = it.project.difficulty; $('proj').innerHTML = locked ? '' : projectHtml(it); }
+  else if (p) {
     // design pattern: interactive diagram, each class's role, runnable Python, a practice task with expected output
     $('cat').textContent = p.cat + (IMPORTANT[p.key] ? ' · ★ Important' : '');
     board.show(p.key);
@@ -147,6 +151,25 @@ $('vid').addEventListener('click', (e) => {
   const t = e.target.closest('[data-yt]'); if (!t) return;
   t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
 });
+// a project: try it yourself first (big), then requirements, questions, entities, patterns, traps and the core code
+function projectHtml(it) {
+  const P = it.project, li = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const starter = `// ${it.name}: design it yourself\n// Functional requirements:\n${P.fr.map((f) => `//  - ${f}`).join('\n')}\n\nclass Main {\n    public static void main(String[] args) {\n        // your design here\n    }\n}\n`;
+  const play = `/playground/#lang=java&code=${b64(starter)}`;
+  const tryBox = `<div class="pj-try"><div><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer. Then compare with the walkthrough below.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p></div>
+    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="/practice/session.html?p=${encodeURIComponent(P.mock)}">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>`;
+  const sec = (title, body) => `<section class="pj-sec"><h3>${title}</h3>${body}</section>`;
+  const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
+  return tryBox
+    + sec('Functional requirements', li(P.fr))
+    + sec('Non-functional requirements', li(P.nfr))
+    + sec('Questions to ask first', li(P.questions))
+    + sec('Entities', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
+    + sec('Design patterns to use', `<ul class="pj-pats">${P.patterns.map((x) => `<li><b>${esc(x.name)}</b> ${esc(x.why)}</li>`).join('')}</ul>`)
+    + sec('Must-know: take care of these', `<ul class="pj-must">${P.must.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)
+    + sec('Implementation of the core', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre>${esc(P.impl.java)}</pre></details>
+        <div class="acts"><a class="btn primary" href="/playground/#lang=java&code=${b64(P.impl.java)}">▶ Run this code</a>${gh}</div>`);
+}
 // reading progress only changes when the reader says so
 const keyOf = () => sec.key + ':' + sec.items[idx].key;
 function drawMark() {
@@ -182,6 +205,7 @@ const BLURB = {
   principles: 'SOLID, DRY, KISS, YAGNI and the Law of Demeter, with before and after code.',
   patterns: 'All 23 Gang of Four patterns as interactive class diagrams with runnable code.',
   concurrency: 'Correctness (race conditions, locks, atomics, deadlock), coordination (queues, backpressure, message passing) and scarcity (semaphores, pools).',
+  projects: 'Parking Lot, BookMyShow, Splitwise and 19 more: requirements, questions, entities, patterns and code. Try each one yourself first.',
 };
 let overviewOn = false;
 
@@ -193,11 +217,11 @@ const RM_NODES = {
   structural: { title: 'Structural patterns', ch: 'patterns', cat: 'Structural' },
   behavioral: { title: 'Behavioural patterns', ch: 'patterns', cat: 'Behavioral' },
   concurrency: { title: 'Concurrency', ch: 'concurrency' },
-  mocks: { title: 'Mock interviews', href: '/practice/?track=lld', sub: 'Practise with AI review' },
+  projects: { title: 'Projects', ch: 'projects' },
 };
-const RM_ROWS = [['oop'], ['principles'], ['creational', 'structural', 'behavioral'], ['concurrency'], ['mocks']];
+const RM_ROWS = [['oop'], ['principles'], ['creational', 'structural', 'behavioral'], ['concurrency'], ['projects']];
 const RM_EDGES = [['oop', 'principles'], ['principles', 'creational'], ['principles', 'structural'], ['principles', 'behavioral'],
-  ['creational', 'concurrency'], ['structural', 'concurrency'], ['behavioral', 'concurrency'], ['concurrency', 'mocks']];
+  ['creational', 'concurrency'], ['structural', 'concurrency'], ['behavioral', 'concurrency'], ['concurrency', 'projects']];
 function roadmap() {
   const r = read();
   const items = (n) => { const c = getCh(n.ch); return c ? c.items.filter((it) => !n.cat || it.pattern?.cat === n.cat).map((it) => ({ c, it })) : []; };

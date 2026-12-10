@@ -721,7 +721,7 @@
       // each track lists its chapters; a chapter opens its first topic. The page marks the chapter you're in (body data-ch).
       { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'), kids: () => chapters('dsa') },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
-        kids: () => chapters('lld', (k) => k === 'patterns' && isOn('patterns/')) + sub('lld', 'Mock interviews') },
+        kids: () => chapters('lld', (k) => k === 'patterns' && isOn('patterns/')) },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
         kids: () => chapters('hld') + sub('hld', 'Mock interviews') },
     ];

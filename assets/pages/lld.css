@@ -49,6 +49,21 @@
 .vlock span{flex:1;min-width:200px;line-height:1.5} .vlock b{display:block}
 .tbody{display:flex;flex-direction:column;gap:16px}
 .topic .lk{margin-left:auto;font-size:11px;opacity:.7}
+.tbody.is-proj > :not(.proj):not(.markrow){display:none !important}  /* a project shows only its own layout */
+.tbody:not(.is-proj) > .proj{display:none}
+.proj{display:flex;flex-direction:column;gap:22px}
+.pj-try{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;justify-content:space-between;padding:20px 22px;border:2px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
+.pj-try b{font:700 18px var(--sans)} .pj-try p{margin:6px 0 0;color:var(--muted);line-height:1.55;max-width:56ch}
+.pj-try-acts{display:flex;gap:10px;flex-wrap:wrap}
+.pj-go{font-size:16px;padding:13px 22px}
+.pj-sec h3{margin:0 0 10px;font:600 16px var(--sans)}
+.pj-sec ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.6}
+.pj-ents{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.pj-ents div{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel2)}
+.pj-ents span{color:var(--muted);font-size:14px;line-height:1.5}
+.pj-pats b{margin-right:4px}
+.pj-must li::marker{color:var(--accent)}
+.pj-impl-t{margin:0 0 10px;color:var(--muted)}
 .plist .imp{color:#d4a017;font-size:.95em} /* important pattern */
 .plist .cat{padding:12px 16px 4px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
 .plist .kids{padding:4px 0 8px}

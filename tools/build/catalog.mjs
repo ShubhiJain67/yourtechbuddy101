@@ -51,16 +51,22 @@ function hld(src) {
 }
 
 function lld(src) {
-  const w = runScripts(['lldtopics.js', 'patterns.js'].map((f) => path.join(src, 'assets', f)));
+  const w = runScripts(['lldtopics.js', 'patterns.js', 'lldprojects.js'].map((f) => path.join(src, 'assets', f)));
   const T = w.YTBLLDTopics, PX = w.YTBPatterns;
   // same chapters and order as assets/pages/lld.js
   const patterns = { key: 'patterns', title: 'Design patterns', intro: 'All 23 Gang of Four patterns.',
     items: PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name)).map((p) => ({ key: p.key, name: p.name, line: p.intent, pattern: p })) };
-  const chapters = [T.get('oop'), T.get('principles'), patterns, T.get('concurrency')];
-  if (chapters.some((c) => !c)) fail('assets/lldtopics.js is missing one of the chapters oop, principles, concurrency');
+  const chapters = [T.get('oop'), T.get('principles'), patterns, T.get('concurrency'), w.YTBLLDProjects];
+  if (chapters.some((c) => !c)) fail('assets/lldtopics.js is missing one of the chapters oop, principles, concurrency (or assets/lldprojects.js is missing)');
   return {
     key: 'lld', title: 'Low level design', chapters: chapters.map((c) => ({ key: c.key, title: c.title, intro: c.intro, topics: c.items.map((it, i) => {
-      const free = i < FREE, p = it.pattern;
+      const free = i < FREE, p = it.pattern, pj = it.project;
+      if (pj) { // a project: what the page shows, minus the code
+        const ss = free ? [{ h: 'Functional requirements', items: pj.fr }, { h: 'Non-functional requirements', items: pj.nfr }, { h: 'Questions to ask first', items: pj.questions },
+          { h: 'Entities', items: pj.entities.map((e) => `${e.name}: ${e.info}`) }, { h: 'Design patterns to use', items: pj.patterns.map((x) => `${x.name}: ${x.why}`) }, { h: 'Must-know', items: pj.must }]
+          : [{ h: 'Functional requirements', items: pj.fr.slice(0, 3) }];
+        return { key: it.key, name: it.name, intro: it.line || '', free, sections: ss, aliases: [] };
+      }
       const parts = p ? Object.values(p.boxes || {}).map((b) => `${b.name}: ${b.info || ''}`) : [];
       const sections = !free ? [p ? { h: 'What each part does', items: parts.slice(0, 3) } : { h: 'Key ideas', items: (it.points || []).slice(0, 3) }]
         : p ? [{ h: 'Use it when', items: p.when ? [p.when] : [] }, { h: 'What each part does', items: parts }, { h: 'Interviewers look for', items: p.tip ? [p.tip] : [] }]
