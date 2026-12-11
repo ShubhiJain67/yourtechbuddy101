@@ -284,7 +284,7 @@ footer a:hover{color:var(--text)}
 .cmdk-list a .ic{width:28px;height:28px;border-radius:7px;background:var(--panel2);display:grid;place-items:center;flex:none;color:var(--muted)}
 .cmdk-list a .ic svg{width:15px;height:15px}
 .cmdk-list a .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cmdk-list a small{color:var(--faint);font-size:12.5px;white-space:nowrap}
+.cmdk-list a small{color:var(--faint);font-size:12.5px;white-space:nowrap;flex:0 1 auto;min-width:0;max-width:50%;overflow:hidden;text-overflow:ellipsis}
 .cmdk-list a.sel{background:var(--accent-soft)}
 .cmdk-list a.sel .ic{background:var(--accent);color:var(--on-accent)}
 .cmdk-empty{padding:28px;text-align:center;color:var(--muted);font-size:14px}

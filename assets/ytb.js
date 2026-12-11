@@ -718,7 +718,7 @@
     // keyboard users: one Tab press jumps past the sidebar to the page itself
     const mainEl = document.querySelector('main');
     if (mainEl && !document.querySelector('.skip-link')) {
-      if (!mainEl.id) mainEl.id = 'main';
+      if (!mainEl.id) mainEl.id = document.getElementById('main') ? 'page-main' : 'main'; // never take an id the page already uses (resume has a #main panel)
       if (!mainEl.hasAttribute('tabindex')) mainEl.setAttribute('tabindex', '-1');
       document.body.insertAdjacentHTML('afterbegin', `<a class="skip-link" href="#${mainEl.id}">Skip to content</a>`);
     }
@@ -1245,7 +1245,7 @@
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
     const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
-    return ['Unlimited LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 6 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
+    return ['Unlimited DSA, LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 6 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
   function paywall({ title = 'Buy the Premium package', text = '', compact = false } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
