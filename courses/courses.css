@@ -844,3 +844,16 @@ body.drawer-open .ytb-sbar{display:none}
 /* mock interview: back to the system design page */
 a.read-d{color:var(--accent);text-decoration:none;font-weight:600}
 a.read-d:hover{text-decoration:underline}
+
+/* ---- Before the sidebar is built (Dec 11) ----
+   The browser can paint the page before ytb.js turns <header> into the sidebar. Hold the sidebar's space with an empty
+   panel of the same colour, so the page never shows without it and nothing jumps when it fills in. */
+html:not(.embed) body:not(.shell):not([data-shell="off"]) > header{background:#0E1B21;border:0;margin:0;padding:0;z-index:30;view-transition-name:ytb-side}
+html:not(.embed) body:not(.shell):not([data-shell="off"]) > header > *{visibility:hidden}
+@media (min-width:901px){
+  html:not(.embed) body:not(.shell):not([data-shell="off"]):has(> header){padding-left:var(--side-w)}
+  html:not(.embed) body:not(.shell):not([data-shell="off"]) > header{position:fixed;inset:0 auto 0 0;width:var(--side-w);height:auto}
+}
+@media (max-width:900px){
+  html:not(.embed) body:not(.shell):not([data-shell="off"]) > header{position:sticky;top:0;height:56px;overflow:hidden;border-bottom:1px solid #24404A}
+}

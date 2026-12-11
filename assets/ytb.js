@@ -1508,11 +1508,19 @@
   function boot() {
     if (document.documentElement.classList.contains('embed')) { gate(); if (session) access(); return; } // inside an LLD project page: that page does the rest
     whenShown(() => { loadStats(); captureSource(); });
-    keepCouponInUrl(); buildShell(); placeTopics(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
+    keepCouponInUrl(); if (!shellEarly) buildShell(); placeTopics(); keepSidebar(); speculate(); mountThemeToggle(); mountBell(); renderAuth(document.getElementById('auth')); gate();
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = ROOT + 'manifest.webmanifest'; document.head.appendChild(l); } // lets iPhones add the site to the home screen (needed for pop-ups there)
     whenShown(() => { showWelcome(); resumeAfterSignIn(); });
     couponBanner(fromCouponLink); startSale();
     if (session) { access(); syncState(); }
+  }
+  // Build the sidebar the moment this script runs (everything above it, header and main, is already parsed), not after the page's
+  // own scripts have loaded: on a slow connection that left a paint or two with no sidebar, which then popped back in.
+  let shellEarly = false;
+  // (Not on a track overview opened with an old ?c= / ?t= link: that page rewrites its address first, and the sidebar follows the new one.)
+  const oldLink = /^\/(dsa|lld|hld)\/$/.test(here) && location.search.length > 1;
+  if (document.readyState === 'loading' && !oldLink && !document.documentElement.classList.contains('embed') && document.querySelector('body > header') && document.querySelector('main')) {
+    try { buildShell(); shellEarly = document.body.classList.contains('shell'); } catch (e) { console.error(e); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
