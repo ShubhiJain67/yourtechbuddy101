@@ -140,7 +140,7 @@ function show(key) {
   if (!t.vizs) $('legend').innerHTML = legendFor(t, t.viz).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
   if (locked) {
     $('codebox').hidden = true; $('runrow').hidden = true; $('lc').hidden = true; $('markrow').innerHTML = ''; $('yt').innerHTML = ''; $('vid').hidden = true;
-    $('lockbox').innerHTML = preview('How it works', (t.notes ? t.notes.how : []).slice(0, 3), [t.notes && `${t.notes.how.length} steps explained`, t.notes && `${t.notes.watch.length} mistakes to avoid`, t.viz && 'Step-by-step visual', 'Code you can run', t.links && t.links.length && `${t.links.length} practice questions`]) + YTB.paywall({ title: `Unlock ${t.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    $('lockbox').innerHTML = preview('How it works', (t.notes ? t.notes.how : []).slice(0, 3), [t.notes && `${t.notes.how.length} steps explained`, t.notes && `${t.notes.watch.length} mistakes to avoid`, t.viz && 'Step-by-step visual', 'Code you can run', t.links && t.links.length && `${t.links.length} practice questions`]) + YTB.paywall({ compact: true, title: `Unlock ${t.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
     drawList(); return;
   }
   drawMark(); drawVideo(t); drawNotes(t);
@@ -316,8 +316,8 @@ function drawOverview() {
   const r = read(), lastKey = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
   const li = lastKey ? list.findIndex((t) => t.key === lastKey) : -1;
   const next = list.slice(li + 1).find((t) => !r[t.key]) || list.find((t) => !r[t.key]);
-  $('ov').innerHTML = roadmap() + YTB.overview({
-    chapters: CH.map((c) => ({ title: c.title, blurb: BLURB[c.title], href: url(c.items[0].key), items: c.items.map((t) => ({ name: t.name, done: !!r[t.key], locked: isLocked(t) })) })),
+  $('ov').innerHTML = YTB.overview({ path: true,
+    chapters: CH.map((c) => ({ title: c.title, blurb: BLURB[c.title], href: url(c.items[0].key), items: c.items.map((t) => ({ name: t.name, href: url(t.key), done: !!r[t.key], locked: isLocked(t) })) })),
     cont: next && { href: url(next.key), label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.name} →` },
   });
   requestAnimationFrame(drawRmLines);

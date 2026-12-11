@@ -22,7 +22,7 @@
 <meta property="og:url" content="https://yourtechbuddy101.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="courses/courses.css">
 <style>
   svg .box{fill:var(--panel);stroke:var(--text);stroke-width:1.6}
@@ -183,6 +183,19 @@
   .h2-prog{display:flex;flex-direction:column;gap:6px;max-width:420px;font-size:13.5px;color:var(--muted)}
   .h2-prog .progress{display:block;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden} .h2-prog .progress i{display:block;height:100%;background:var(--ok)}
   body.returning .h2-kick,body.returning .h2-facts,body.returning #learn-h,body.returning .steps3{display:none}
+  /* design v2: the hero is the one dark card on the page */
+  .hero2{background:#0E1B21;background-image:none;border:0;color:#FFFFFF;border-radius:24px;padding:40px 40px 36px;
+    --panel:#132830;--panel2:#1C3A42;--border:#24404A;--border-strong:#3A5560;--text:#FFFFFF;--muted:#B4C2C9;--accent:#5CC6D0;--accent-soft:#1C3A42;--on-accent:#0E1B21}
+  .hero2 h1{font-family:var(--display);font-size:clamp(34px,4.4vw,56px);line-height:1.02;color:#FFFFFF}
+  .hero2 h1 em{background:none;color:#5CC6D0;padding:0}
+  .hero2 p{color:#C9D4DA;font-size:18px}
+  .h2-kick{font-size:14.5px;color:#8FD9E0}
+  .h2-facts{font-size:14.5px}
+  .hero2 .btn.primary{background:#5CC6D0;border-color:#5CC6D0;color:#0E1B21}
+  .hero2 .btn:not(.primary){background:transparent;border-color:#3A5560;color:#FFFFFF}
+  .h2-demo{transform:none;box-shadow:none}
+  .who{padding:22px 24px} .who b{font:700 19px var(--display)} .who p{font-size:16px}
+  .st3{padding:24px;border-radius:20px} .st3 b,.st3 h3{font:700 22px var(--display)} .st3 p{font-size:15.5px}
 </style>
 </head>
 <body>

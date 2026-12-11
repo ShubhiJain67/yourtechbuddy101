@@ -91,7 +91,7 @@ async function show(i, replace) {
   $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
   if (locked) $('lockbox').innerHTML = (it.project ? preview('Functional requirements', it.project.fr.slice(0, 3), ['Non-functional requirements', 'Questions to ask first', 'Entities', 'Design patterns', 'Must-know traps', 'Runnable Java for the core'])
     : it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
-    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
   drawMark();
   $('name').textContent = it.name; $('line').textContent = it.line;
   const p = it.pattern;
@@ -154,10 +154,19 @@ $('vid').addEventListener('click', (e) => {
   t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
 });
 // a project: try it yourself first (with a small live preview of the mock interview), then the walkthrough as cards
+// a project's three views: read the walkthrough, take the mock interview (in this pane), or code it in the playground
+function pjPlay(it) {
+  const P = it.project;
+  const starter = `// ${it.name}: design it yourself\n// Functional requirements:\n${P.fr.map((f) => `//  - ${f}`).join('\n')}\n\nclass Main {\n    public static void main(String[] args) {\n        // your design here\n    }\n}\n`;
+  return `/playground/#lang=java&code=${b64(starter)}`;
+}
+function pjTabs(it, active) {
+  const cur = (k) => (k === active ? ' aria-current="page"' : '');
+  return `<nav class="pj-tabs" aria-label="${esc(it.name)}: views"><a href="${url(it.key)}"${cur('walk')}>Walkthrough</a>${it.project.mock ? `<a href="${url(it.key)}?mock=new"${cur('mock')}>Mock interview</a>` : ''}<a href="${pjPlay(it)}">Code it</a></nav>`;
+}
 function projectHtml(it) {
   const P = it.project, li = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const starter = `// ${it.name}: design it yourself\n// Functional requirements:\n${P.fr.map((f) => `//  - ${f}`).join('\n')}\n\nclass Main {\n    public static void main(String[] args) {\n        // your design here\n    }\n}\n`;
-  const play = `/playground/#lang=java&code=${b64(starter)}`;
+  const play = pjPlay(it);
   const cls = P.entities.slice(0, 3).map((e) => e.name.split(/[ /(]/)[0]);
   // the preview: what a session feels like, played on a loop (see playTry)
   const preview = `<div class="pj-demo" aria-hidden="true">
@@ -173,7 +182,7 @@ function projectHtml(it) {
     <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="${url(it.key)}?mock=new">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
   const card = (title, ic, body, extra = '') => `<section class="pj-card ${extra}"><h3><span class="pj-ic">${ic}</span>${title}</h3>${body}</section>`;
   const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
-  return tryBox
+  return pjTabs(it, 'walk') + tryBox
     + `<div class="pj-two">${card('Functional requirements', '✓', li(P.fr))}${card('Non-functional requirements', '⚙', li(P.nfr))}</div>`
     + card('Questions to ask first', '?', `<div class="pj-qs">${P.questions.map((q, i) => `<div class="pj-q"><span>${i + 1}</span>${esc(q)}</div>`).join('')}</div>`)
     + card('Entities', '▣', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
@@ -226,7 +235,7 @@ function drawMock(it, locked) {
   document.body.classList.toggle('mock-open', on);
   if (!on) { if (!pane.hidden) { pane.hidden = true; pane.innerHTML = ''; } return; }
   pane.hidden = false;
-  const back = `<div class="mock-bar"><a class="btn sm" href="${url(it.key)}">‹ Back to the walkthrough</a><b>Mock interview · ${esc(it.name)}</b></div>`;
+  const back = `<div class="mock-bar">${pjTabs(it, 'mock')}</div>`;
   if (!YTB.user) { // sign in here; the page reloads and opens the interview
     pane.innerHTML = back + `<div class="mock-sign"><b>Sign in to start the ${esc(it.name)} mock interview</b><p>Your answers and the AI reviews are saved to your account.</p><div id="mock-gsi"></div></div>`;
     YTB.authOn && YTB.renderGoogleButton($('mock-gsi'), { size: 'large' });
@@ -339,8 +348,8 @@ function drawOverview() {
   const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
   const li = lastK ? flat.findIndex((x) => x.k === lastK) : -1;
   const next = flat.slice(li + 1).find((x) => !r[x.k]) || flat.find((x) => !r[x.k]);
-  $('ov').innerHTML = roadmap() + YTB.overview({
-    chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: url(c.items[0].key), items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
+  $('ov').innerHTML = YTB.overview({ path: true,
+    chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: url(c.items[0].key), items: c.items.map((it, i) => ({ name: it.name, href: url(it.key), done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
     cont: next && { href: url(next.it.key), label: `${li >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
   });
   requestAnimationFrame(drawRmLines);

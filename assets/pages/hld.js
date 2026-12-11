@@ -84,7 +84,7 @@ function showNow(i, replace) {
   // locked: only the title and the Premium box, nothing of the topic itself
   $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
   if (locked) $('lockbox').innerHTML = (design ? preview('Requirements', it.reqs, ['Scale calculator', 'API and data model', 'Clickable architecture diagram', `${it.deep.length} deep dives`, `${it.tradeoffs.length} trade-off decisions`, `${it.asks.length} interview questions with answers`, 'SDE2 / SDE3 / Staff expectations'])
-    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
   $('name').textContent = it.name; $('line').textContent = it.line;
   $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
   steps = buildSteps(it, design); step = 0; drawStep();
@@ -304,8 +304,8 @@ function drawOverview() {
   Object.entries(q).forEach(([k, v]) => { if (v === 'k') return; const [c, t] = k.split(':'); weak[c + ':' + t] = (weak[c + ':' + t] || 0) + 1; });
   const wl = Object.entries(weak).map(([k, n]) => { const [c, t] = k.split(':'), ch = getCh(c), it = ch && ch.items.find((x) => x.key === t); return it ? { c, it, n } : null; }).filter(Boolean);
   const revise = wl.length ? `<section class="panel" style="padding:16px 20px;margin-bottom:18px"><div class="rm-h" style="margin:0 0 10px"><h2>Revise</h2><p>${wl.reduce((n, x) => n + x.n, 0)} questions you missed or half-knew</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${wl.map((x) => `<a class="btn sm" href="?t=${x.c}&p=${x.it.key}&s=quiz">${esc(x.it.name)} · ${x.n}</a>`).join('')}</div></section>` : '';
-  $('ov').innerHTML = revise + roadmap() + YTB.overview({
-    chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: url(c.items[0].key), items: c.items.map((it, i) => ({ name: it.name, done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
+  $('ov').innerHTML = revise + YTB.overview({ path: true,
+    chapters: CHAPTERS.map((c) => ({ title: c.title, blurb: BLURB[c.key], href: url(c.items[0].key), items: c.items.map((it, i) => ({ name: it.name, href: url(it.key), done: !!r[c.key + ':' + it.key], locked: isLocked(i) })) })),
     cont: next && { href: url(next.it.key), label: `${li2 >= 0 ? 'Continue' : 'Start'}: ${next.it.name} →` },
   });
   requestAnimationFrame(drawRmLines);

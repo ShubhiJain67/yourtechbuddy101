@@ -547,7 +547,7 @@
     .ytb-cbar span{flex:1}.ytb-cbar s{color:var(--muted)}.ytb-cbar .x{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
     .pw .pw-cmsg b{font-family:var(--mono);color:var(--accent)}
     .ytb-sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:94;display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:max-content;max-width:min(860px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--panel);border:2px solid var(--accent);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.25);font-size:14px}
-    body.shell .ytb-sbar{left:calc(50% + 120px)}
+    body.shell .ytb-sbar{left:calc(50% + var(--side-w,240px) / 2)}
     .ytb-sbar s{color:var(--muted)} .ytb-sbar .sb-p{font-size:16px}
     .ytb-sbar .sb-l{color:var(--muted)} .ytb-sbar .sb-l b{font-family:var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
     .ytb-sbar .sb-min{border:1px solid var(--border);background:var(--panel);color:var(--muted);width:26px;height:26px;border-radius:7px;cursor:pointer;line-height:1;position:relative}
@@ -629,7 +629,14 @@
     .pw .pw-cpn form{display:flex;gap:6px} .pw .pw-cpn input{padding:7px 10px;border:1px solid var(--border-strong,var(--border));border-radius:6px;background:var(--bg);color:var(--text);font:500 14px var(--mono);text-transform:uppercase;width:170px}
     .pw .pw-link{background:none;border:0;padding:10px 4px;color:var(--accent);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
     .pw .fine{font-size:12.5px;color:var(--muted)} .pw .fine a{color:inherit} .pw .pw-try{font-size:13.5px;color:var(--text)} .pw .pw-try a{color:var(--accent);font-weight:600}
-    .pw .pw-msg:empty{display:none}`;
+    .pw .pw-msg:empty{display:none}
+    .pw.pw-c{flex-direction:row;align-items:flex-start;text-align:left;gap:28px;padding:22px 24px;border-width:1px;background:var(--panel)}
+    .pw-c .pw-c-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .pw-c h3{font-size:17px;max-width:none}
+    .pw-c .pw-c-r{flex:none;width:250px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+    .pw-c .pw-price{font-size:26px} .pw-c .pw-cpn{align-items:flex-start} .pw-c .pw-link{padding:2px 0}
+    .pw-more summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;width:max-content}
+    .pw-more ul{margin-top:10px;grid-template-columns:1fr;max-width:none}
+    @media (max-width:640px){ .pw.pw-c{flex-direction:column;gap:16px;padding:18px 16px} .pw-c .pw-c-r{width:100%} }`;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
@@ -1060,21 +1067,62 @@
     }).observe(pl, { childList: true, subtree: true });
   }
   /* overview({ chapters: [{ title, blurb, href, items: [{ name, done, locked }] }], cont: { href, label }, extra: [{ title, blurb, href }] }) */
-  function overview({ chapters, cont, extra = [] }) {
+  function overview({ chapters, cont, extra = [], mid = '', path = false }) {   // path: the winding road of chapters (design v2); mid: older roadmap
     const all = chapters.flatMap((c) => c.items), done = all.filter((x) => x.done).length, pct = all.length ? Math.round(done / all.length * 100) : 0;
     const locked = all.filter((x) => x.locked).length;
-    return `<section class="panel ov-top"><div class="ov-p"><b>${done ? `${done} of ${all.length} topics read` : `${all.length} topics in ${chapters.length} chapters`}</b>
+    const card = (x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`;
+    const top = `<section class="panel ov-top"><div class="ov-p"><b>${done ? `${done} of ${all.length} topics read` : `${all.length} topics in ${chapters.length} chapters`}</b>
         <small>${locked ? `${all.length - locked} free to start · the rest in the Premium package` : 'Topics count as read when you mark them as read.'}</small>
         <div class="ov-bar" title="${pct}% read"><i style="width:${pct}%"></i></div></div>
-        ${cont ? `<a class="btn primary" href="${cont.href}">${esc(cont.label)}</a>` : ''}</section>
-      <div class="ov-grid">${chapters.map((c) => {
+        ${cont ? `<a class="btn primary" href="${cont.href}">${esc(cont.label)}</a>` : ''}</section>`;
+    // the path already shows every chapter, so no chapter cards under it
+    if (path) return top + pathView(chapters) + (extra.length ? `<div class="ov-grid">${extra.map(card).join('')}</div>` : '');
+    return top + mid + `<div class="ov-grid">${chapters.map((c) => {
         // title, one line and progress: the topic list lives inside the chapter, not on the card
         const d = c.items.filter((x) => x.done).length;
         return `<a class="ov-card" href="${c.href}"><div class="ov-h"><b>${esc(c.title)}</b><span>${d ? `${d} of ` : ''}${c.items.length} topics</span></div>
           <p>${esc(c.blurb || '')}</p>
           <div class="ov-f"><div class="ov-bar"><i style="width:${c.items.length ? Math.round(d / c.items.length * 100) : 0}%"></i></div><span>${d === c.items.length && d ? 'Done' : d ? 'Continue' : 'Start'} →</span></div></a>`;
-      }).join('')}${extra.map((x) => `<a class="ov-card extra" href="${x.href}"><div class="ov-h"><b>${esc(x.title)}</b></div><p>${esc(x.blurb)}</p><div class="ov-f"><span>Open →</span></div></a>`).join('')}</div>`;
+      }).join('')}${extra.map(card).join('')}</div>`;
   }
+  /* The track as a path (design v2): a winding road of chapters on the left, the chosen chapter's topics on the right.
+     Click a stop or its name to see that chapter. Starts on the chapter you're in (the first one not finished). */
+  const PATH_GAP = 104;
+  function pathView(chapters) {
+    const here = Math.max(0, chapters.findIndex((c) => c.items.some((x) => !x.done && !x.locked)));
+    const pts = chapters.map((c, i) => ({ x: i % 2 ? 150 : 54, y: 48 + i * PATH_GAP }));
+    const curve = (n) => pts.slice(0, n + 1).map((p, i) => (i ? `C ${pts[i - 1].x} ${pts[i - 1].y + PATH_GAP / 2}, ${p.x} ${p.y - PATH_GAP / 2}, ${p.x} ${p.y}` : `M ${p.x} ${p.y}`)).join(' ');
+    const H = pts[pts.length - 1].y + 48;
+    const stops = chapters.map((c, i) => {
+      const n = c.items.filter((x) => x.done).length, all = c.items.length, full = n === all && all > 0, pct = all ? Math.round(n / all * 100) : 0;
+      const cls = full ? 'full' : i === here ? 'here' : '';
+      return `<button type="button" class="pth-dot ${cls}" data-pth="${i}" style="left:${pts[i].x - 28}px;top:${pts[i].y - 28}px;--p:${full ? 100 : pct}%" aria-label="${esc(c.title)}: ${n} of ${all} read"><span>${full ? '✓' : i + 1}</span></button>`
+        + `<button type="button" class="pth-lab ${i === here ? 'on' : ''}" data-pth="${i}" style="top:${pts[i].y - 32}px"><b>${esc(c.title)}</b><small>${n} of ${all}${full ? ' · done' : i === here ? ' · you are here' : ''}</small></button>`;
+    }).join('');
+    pathData = chapters; pathHere = here;
+    return `<section class="pth"><div class="pth-road panel"><h2>Your path · ${chapters.length} stops</h2><div class="pth-map" style="height:${H}px">
+      <svg width="210" height="${H}" viewBox="0 0 210 ${H}" aria-hidden="true"><path d="${curve(chapters.length - 1)}" class="pth-bed"></path><path d="${curve(chapters.length - 1)}" class="pth-dash"></path>${here > 0 ? `<path d="${curve(here)}" class="pth-done"></path>` : ''}</svg>
+      ${stops}</div></div><aside class="pth-side" aria-live="polite">${pathPanel(here)}</aside></section>`;
+  }
+  let pathData = [], pathHere = 0;
+  function pathPanel(i) {
+    const c = pathData[i]; if (!c) return '';
+    const n = c.items.filter((x) => x.done).length, all = c.items.length;
+    const next = c.items.find((x) => !x.done && !x.locked) || c.items[0];
+    const step = `Stop ${i + 1} of ${pathData.length}${i === pathHere ? ' · you are here' : n === all ? ' · finished' : ''}`;
+    return `<span class="pth-step">${step}</span><h2>${esc(c.title)}</h2>${c.blurb ? `<p>${esc(c.blurb)}</p>` : ''}
+      <div class="pth-prog"><div class="ov-bar"><i style="width:${all ? Math.round(n / all * 100) : 0}%"></i></div><span>${n} / ${all}</span></div>
+      <ul>${c.items.map((x) => `<li class="${x.done ? 'done' : ''} ${x === next && !x.done ? 'next' : ''}">${x.href ? `<a href="${x.href}">` : '<span>'}<i>${x.done ? '✓' : ''}</i><span>${esc(x.name)}</span>${x.locked ? '<em title="Premium">🔒</em>' : ''}${x.href ? '</a>' : '</span>'}</li>`).join('')}</ul>
+      <a class="btn primary lg" href="${(next && next.href) || c.href}">${n === all ? 'Review' : n ? 'Continue' : 'Start'}: ${esc(next ? next.name : c.title)}</a>`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pth]'); if (!b) return;
+    const i = +b.dataset.pth, side = b.closest('.pth')?.querySelector('.pth-side'); if (!side) return;
+    side.innerHTML = pathPanel(i);
+    b.closest('.pth').querySelectorAll('.pth-lab').forEach((l) => l.classList.toggle('on', +l.dataset.pth === i));
+    b.closest('.pth').querySelectorAll('.pth-dot').forEach((d) => d.classList.toggle('sel', +d.dataset.pth === i));
+    if (matchMedia('(max-width:900px)').matches) side.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   function buyCourse(_slug, coupon) { return buyPass(coupon); } // older pages call this; every course is in the pass now
   function priceText() { return `₹${CFG.passPrice || 499}`; } // the normal price; a function so it's ready before YTB is built
   /* Sale: everyone pays SALE.price until SALE.ends. Keep in step with SALE_* in api/wrangler.toml (the server decides what's charged). */
@@ -1105,6 +1153,11 @@
       <button class="sb-min" data-sale-min aria-label="${mini ? 'Show the sale' : 'Make smaller'}">${mini ? '+' : '–'}</button>`;
     document.body.appendChild(d);
     document.body.classList.add('has-sbar');
+    // wide screens: the sale lives in a card at the bottom of the sidebar instead of floating over the page
+    const foot = document.querySelector('.sn-foot');
+    if (foot && !document.querySelector('.sn-sale')) foot.insertAdjacentHTML('beforebegin', `<div class="sn-sale" data-sale-line>
+      <b>Premium <s>${priceText()}</s> ₹${S.price}</b><span>${esc(S.name)} · <b data-sale-short>${saleShort()}</b></span>
+      <button class="btn primary" data-pw-buy>Get Premium</button></div>`);
     // phones reading a topic already have the sticky "Mark as read" button above the tab bar: step aside so three bars don't stack
     const reading = () => matchMedia('(max-width:600px)').matches && [...document.querySelectorAll('.markrow')].some((m) => m.offsetParent && getComputedStyle(m).position === 'sticky');
     const fit = () => { const r = reading(); d.style.display = r ? 'none' : ''; document.body.classList.toggle('has-sbar', !r); };
@@ -1160,10 +1213,21 @@
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
     return ['Unlimited LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 6 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
-  function paywall({ title = 'Buy the Premium package', text = '' } = {}) {
+  function paywall({ title = 'Buy the Premium package', text = '', compact = false } = {}) {
     // the code from a creator's link may not be saved yet when the page first draws
     const c = LS.get('ytb:coupon', '') || (new URLSearchParams(location.search).get('coupon') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 30);
     if (c) setTimeout(() => document.querySelectorAll('.pw-cpn input').forEach((i) => applyPwCoupon(i.closest('.pw'), i.value || c)), 0);
+    // compact: under a locked topic's preview. One calm row, the full list of what Premium has folds away.
+    if (compact) return `<div class="pw pw-c"><div class="pw-c-l"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+        <details class="pw-more"><summary>What Premium includes</summary><ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details></div>
+      <div class="pw-c-r"><div class="pw-price">${basePriceHtml()}</div>
+        ${saleLive() ? `<span class="pw-sale" data-sale-line>${esc(saleCfg().name)} ends in <b data-sale-left>${saleLeft()}</b></span>` : ''}
+        <button class="btn primary" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
+        <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
+          <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
+          <span class="fine pw-cmsg"></span></div>
+        <span class="fine">One payment for a year, no auto-renew. <a href="${ROOT}refund.html">Refund policy</a></span>
+        <span class="fine pw-msg"></span></div></div>`;
     return `<div class="pw"><h3>🔒 ${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
       <ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="pw-price">${basePriceHtml()}</div>
