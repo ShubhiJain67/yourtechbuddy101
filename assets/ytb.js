@@ -634,6 +634,7 @@
     .pw-c .pw-c-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px} .pw-c h3{font-size:17px;max-width:none}
     .pw-c .pw-c-r{flex:none;width:250px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
     .pw-c .pw-price{font-size:26px} .pw-c .pw-cpn{align-items:flex-start} .pw-c .pw-link{padding:2px 0}
+    .pw-c .pw-cpn,.pw-c .pw-cpn form{width:100%} .pw-c .pw-cpn input{flex:1;min-width:0} .pw-c .pw-recap{line-height:1.45}
     .pw-more summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;width:max-content}
     .pw-more ul{margin-top:10px;grid-template-columns:1fr;max-width:none}
     @media (max-width:640px){ .pw.pw-c{flex-direction:column;gap:16px;padding:18px 16px} .pw-c .pw-c-r{width:100%} }`;
@@ -704,6 +705,37 @@
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
     tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   };
+  /* search: every typed word must match, exactly or with a small typo ("djikstra", "singelton"); best matches first */
+  function editWithin(a, b, max) { // Levenshtein distance <= max, with an early exit
+    if (Math.abs(a.length - b.length) > max) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i]; let low = i;
+      for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); low = Math.min(low, cur[j]); }
+      if (low > max) return false; prev = cur;
+    }
+    return prev[b.length] <= max;
+  }
+  function searchRank(all, words) {
+    const out = [];
+    all.forEach((x, idx) => {
+      const t = x.t.toLowerCase(), hay = (x.t + ' ' + (x.s || '') + ' ' + x.g).toLowerCase();
+      const toks = x._toks || (x._toks = hay.split(/[^a-z0-9+#]+/).filter(Boolean));
+      let score = 0;
+      for (const w of words) {
+        if (t.includes(w)) score += t.startsWith(w) ? 6 : 4;
+        else if (hay.includes(w)) score += 2;
+        else if (w.length >= 4 && toks.some((k) => k.length >= 3 && (editWithin(w, k, w.length >= 7 ? 2 : 1) || (k.length > w.length && editWithin(w, k.slice(0, w.length), 1))))) score += 1;
+        else return; // every word has to match something
+      }
+      out.push([score, idx, x]);
+    });
+    return out.sort((a, b) => b[0] - a[0] || a[1] - b[1]).map((r) => r[2]);
+  }
+  function remember(x) { // the last 5 places opened from search, shown when the box is empty
+    const r = LS.get('ytb:cmdk-recent', []).filter((y) => y.u !== x.u);
+    LS.set('ytb:cmdk-recent', [{ t: x.t, s: x.s, u: x.u, ic: x.ic }, ...r].slice(0, 5));
+  }
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
   const here = location.pathname.replace(/index\.html$/, '');
   const trackParam = new URLSearchParams(location.search).get('track');
@@ -889,9 +921,12 @@
       const draw = async () => {
         const q = input.value.trim().toLowerCase();
         const all = await cmdkIndex();
-        const words = q.split(/\s+/).filter(Boolean);
-        shown = all.filter((x) => words.every((w) => (x.t + ' ' + (x.s || '') + ' ' + x.g).toLowerCase().includes(w))).slice(0, 40);
-        if (!q) shown = all.filter((x) => x.g === 'Pages' || x.g === 'Studio').concat(all.filter((x) => x.g === 'Lessons').slice(0, 5)).slice(0, 40);
+        const words = q.split(/[^a-z0-9+#]+/).filter(Boolean);
+        shown = words.length ? searchRank(all, words).slice(0, 40) : [];
+        if (!q) {
+          const recent = LS.get('ytb:cmdk-recent', []).map((r) => ({ ...r, g: 'Recent' }));
+          shown = recent.concat(all.filter((x) => x.g === 'Pages' || x.g === 'Studio'), all.filter((x) => x.g === 'Lessons').slice(0, 5)).slice(0, 40);
+        }
         sel = Math.min(sel, Math.max(0, shown.length - 1));
         let g = '';
         list.innerHTML = shown.map((x, i) => (x.g !== g ? `<div class="cmdk-g">${esc((g = x.g))}</div>` : '') +
@@ -903,10 +938,10 @@
       input.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); draw(); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); draw(); }
-        else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); location.href = shown[sel].u; }
+        else if (e.key === 'Enter' && shown[sel]) { e.preventDefault(); remember(shown[sel]); location.href = shown[sel].u; }
       });
       list.addEventListener('mousemove', (e) => { const a = e.target.closest('[data-i]'); if (a && +a.dataset.i !== sel) { sel = +a.dataset.i; list.querySelectorAll('a').forEach((n) => n.classList.toggle('sel', +n.dataset.i === sel)); } });
-      cmdkEl.addEventListener('click', (e) => { if (e.target === cmdkEl) closeCmdk(); });
+      cmdkEl.addEventListener('click', (e) => { if (e.target === cmdkEl) closeCmdk(); const a = e.target.closest('a[data-i]'); if (a && shown[+a.dataset.i]) remember(shown[+a.dataset.i]); });
       cmdkEl._draw = draw;
     }
     cmdkEl.hidden = false;
@@ -985,8 +1020,16 @@
     const s = document.createElement('script'); s.src = ROOT + 'assets/gen/xlinks.js?v=' + /*BUILD:XLV*/'dev'/*END:XLV*/; s.onload = () => ok(window.YTBXL || null); s.onerror = () => ok(null); document.head.appendChild(s);
   }));
 
+  // Free taste of the dry run visualiser: 3 runs a day for signed-in free users (the API enforces it for the server languages).
+  const FREE_DRYRUNS = 3;
+  const istDay = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const freeDryRuns = {
+    max: FREE_DRYRUNS,
+    left() { const s = LS.get('ytb:dr-free', {}); return Math.max(0, FREE_DRYRUNS - (s.day === istDay() ? s.n || 0 : 0)); },
+    use() { const s = LS.get('ytb:dr-free', {}), n = (s.day === istDay() ? s.n || 0 : 0) + 1; LS.set('ytb:dr-free', { day: istDay(), n }); return Math.max(0, FREE_DRYRUNS - n); },
+  };
   window.YTB = {
-    config: CFG, apiOn, authOn, root: ROOT, api, esc, LS,
+    config: CFG, apiOn, authOn, root: ROOT, api, esc, LS, freeDryRuns,
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
@@ -1243,7 +1286,7 @@
     const D = window.YTBDSA || window.YTBDSAIndex, T = window.YTBLLDTopics, P = window.YTBPatterns, C = window.YTBCompanies;
     const lld = T && P ? ['oop', 'principles', 'concurrency'].reduce((n, k) => n + ((T.get(k) || {}).items || []).length, 0) + P.list.length + ((window.YTBLLDProjects || {}).items || []).length : 0;
     const topics = D && lld ? `All ${D.list.length} DSA and ${lld} LLD topics in full, with code and practice` : 'Every DSA and LLD topic in full, with code and practice';
-    const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google and Adobe';
+    const cos = C ? `Company checklists: ${C.list.map((c) => c.name).join(', ')}` : 'Company checklists for Amazon, Google, Adobe, Flipkart, Microsoft and Uber';
     const H = window.YTBHLDTopics, hld = H ? H.sections.reduce((n, s) => n + s.items.length, 0) : 0;
     return ['Unlimited DSA, LLD and system design mock interviews, with feedback on every step', topics, hld ? `All ${hld} system design topics, worked the way the interview runs` : 'Every system design topic, worked the way the interview runs', cos, 'Dry run visualiser: step through your code line by line in 6 languages', 'Your own prep plan: a day-by-day calendar for your interview date'];
   }
@@ -1256,9 +1299,10 @@
         <details class="pw-more"><summary>What Premium includes</summary><ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details></div>
       <div class="pw-c-r"><div class="pw-price">${basePriceHtml()}</div>
         ${saleLive() ? `<span class="pw-sale" data-sale-line>${esc(saleCfg().name)} ends in <b data-sale-left>${saleLeft()}</b></span>` : ''}
+        <span class="fine pw-recap">Every topic, unlimited mock interviews, your full prep plan and the dry run, for a year.</span>
         <button class="btn primary" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
-        <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
-          <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
+        <div class="pw-cpn">
+          <form><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
           <span class="fine pw-cmsg"></span></div>
         <span class="fine">One payment for a year, no auto-renew. <a href="${ROOT}refund.html">Refund policy</a></span>
         <span class="fine pw-msg"></span></div></div>`;
@@ -1266,8 +1310,8 @@
       <ul>${perks().map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="pw-price">${basePriceHtml()}</div>
       ${saleLive() ? `<span class="pw-sale" data-sale-line>🎉 ${esc(saleCfg().name)} ends in <b data-sale-left>${saleLeft()}</b></span>` : ''}
-      <div class="pw-cpn">${c ? '' : '<button type="button" class="pw-link" data-pw-cpn>Have a coupon code?</button>'}
-        <form ${c ? '' : 'hidden'}><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
+      <div class="pw-cpn">
+        <form><input maxlength="30" placeholder="Coupon code" value="${esc(c)}" autocomplete="off" aria-label="Coupon code"><button class="btn sm">Apply</button></form>
         <span class="fine pw-cmsg"></span></div>
       <button class="btn primary lg" data-pw-buy>${session ? 'Get Premium' : 'Sign in and get Premium'}</button>
       <span class="fine">${session ? '' : 'Signing in takes a few seconds with Google. '}Not a subscription: a full year, then it simply ends. Pay with UPI, cards or netbanking through Razorpay. <a href="${ROOT}refund.html">Refund policy</a></span>

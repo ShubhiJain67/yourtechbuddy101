@@ -48,6 +48,9 @@
   .step-h{display:flex;align-items:baseline;gap:10px;margin:4px 0 -6px} .step-h b{font-size:16px} .step-h span{color:var(--muted);font-size:13.5px}
   .cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:18px 20px;border:1.5px solid var(--accent);border-radius:var(--r);background:var(--accent-soft)}
   .cta span{flex:1 1 280px;line-height:1.5} .cta b{display:block;font-size:16px}
+  .seg{display:inline-flex;gap:4px;padding:4px;margin:0 0 16px;border-radius:12px;background:var(--panel2)}
+  .seg button{min-height:40px;padding:0 16px;border:0;border-radius:9px;background:none;color:var(--muted);font:600 14.5px var(--sans)}
+  .seg button[aria-selected="true"]{background:var(--panel);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.12)}
   @media (max-width:640px){ .two,.review .bd{grid-template-columns:1fr} .b{grid-template-columns:110px minmax(0,1fr) 30px;font-size:13px} .card{padding:16px} }
 </style>
 </head>
@@ -57,9 +60,10 @@
   <div id="auth"></div>
 </header>
 <main class="page">
-  <div class="ph"><div><h1>What the mock interview feedback looks like</h1><p>Every step you answer is scored and reviewed by the AI interviewer, and you get a report at the end. Below is an example for a Parking Lot low level design round.</p></div></div>
+  <div class="ph"><div><h1>What the mock interview feedback looks like</h1><p>Every step you answer is scored and reviewed by the AI interviewer, and you get a report at the end. Below are two examples: a Parking Lot low level design round and a DSA coding round.</p></div></div>
+  <div class="seg" role="tablist" aria-label="Example"><button role="tab" data-v="lld" aria-selected="true">Low level design</button><button role="tab" data-v="dsa" aria-selected="false">DSA coding round</button></div>
   <div class="note">📄 <span>This is a sample report, written to show the format. Your own report is built from your answers.</span></div>
-  <div class="rep">
+  <div class="rep" id="v-lld">
     <section class="panel card">
       <h2>Interview report</h2>
       <p class="hint">Parking Lot · low level design · all 5 steps</p>
@@ -90,13 +94,52 @@
     <div class="cta"><span><b>Try it on your own answers</b>Your first low level design and system design mock interviews are free. Each takes about 45 minutes, and you can stop and come back.</span>
       <a class="btn primary" href="./?track=lld">Start a free LLD mock</a><a class="btn" href="./?track=hld">System design mock</a></div>
   </div>
+  <div class="rep" id="v-dsa" hidden>
+    <section class="panel card">
+      <h2>Interview report</h2>
+      <p class="hint">Top K Frequent Elements · DSA coding round · all 4 steps · judged at SDE 2</p>
+      <div class="verdict"><span class="sig">Hire</span><span class="avg">average 7.0/10</span></div>
+      <div class="bars" id="bars-dsa"></div>
+    </section>
+    <div class="two">
+      <div class="box"><h3>Strengths</h3><ul>
+        <li>Asked about ties and the size of k, then started from sorting by count before improving it. <small>(Approach)</small></li>
+        <li>Count map plus a min-heap kept at size k; all 7 sample tests passed on the second run. <small>(Code)</small></li>
+        <li>Answered the "numbers arrive as a stream" follow-up by keeping the counts and re-heaping only on change. <small>(The follow-up)</small></li>
+      </ul></div>
+      <div class="box"><h3>Top things to improve</h3><ul>
+        <li>Said O(n log n) for the heap version: it is O(n log k), and that difference is the point of the heap. <small>(Complexity)</small></li>
+        <li>Didn't mention bucket sort by frequency, the O(n) answer an SDE 2 is expected to know. <small>(Approach)</small></li>
+        <li>The dry run skipped a tie between two counts. <small>(Complexity)</small></li>
+      </ul></div>
+    </div>
+    <div class="step-h"><b>One step in detail</b><span>what you see right after submitting each step</span></div>
+    <section class="review">
+      <div class="hd"><span class="score">7<small>/10</small></span><p><b>Code.</b> Correct and readable. The first run failed tests 3 and 6 because the heap compared values instead of counts; you found it from the failing input and fixed it.</p></div>
+      <div class="bd">
+        <div><h3>What's good</h3><ul><li>count.merge(x, 1, Integer::sum) builds the counts in one pass.</li><li>The heap never grows past k, so memory stays O(n + k).</li><li>Sample tests, last run: Java, 7/7 passed.</li></ul></div>
+        <div><h3>What to improve</h3><ul><li>Name the heap minHeap: "pq" hides which end you pop.</li><li>Fill the answer array with a plain loop; the stream adds noise in an interview.</li></ul></div>
+      </div>
+      <div class="fu"><b>Interviewer asks:</b> Your heap holds k items. What if k is close to n: is the heap still the right choice?</div>
+    </section>
+    <div class="cta"><span><b>Try it on your own code</b>Your first DSA coding interview is free: Two Sum or Valid Parentheses, in Python or Java, with real tests.</span>
+      <a class="btn primary" href="./?track=dsa">Start a free DSA mock</a><a class="btn" href="./session.html?p=two-sum">Open Two Sum</a></div>
+  </div>
 </main>
 <footer></footer>
 <script src="../assets/config.js"></script>
 <script src="../assets/ytb.js"></script>
 <script>
-  const S = [['Requirements', 7], ['Entities', 8], ['UML + patterns', 6], ['Implementation', 5], ['The twist', 7]];
-  document.getElementById('bars').innerHTML = S.map(([n, s]) => `<div class="b"><span>${n}</span><span class="tr"><i style="width:${s * 10}%;background:${s >= 7 ? 'var(--ok)' : s >= 5 ? 'var(--warn,#d98a2b)' : 'var(--err,#d9534f)'}"></i></span><span class="s">${s}</span></div>`).join('');
+  const bars = (S) => S.map(([n, s]) => `<div class="b"><span>${n}</span><span class="tr"><i style="width:${s * 10}%;background:${s >= 7 ? 'var(--ok)' : s >= 5 ? 'var(--warn,#d98a2b)' : 'var(--err,#d9534f)'}"></i></span><span class="s">${s}</span></div>`).join('');
+  document.getElementById('bars').innerHTML = bars([['Requirements', 7], ['Entities', 8], ['UML + patterns', 6], ['Implementation', 5], ['The twist', 7]]);
+  document.getElementById('bars-dsa').innerHTML = bars([['Approach', 8], ['Code', 7], ['Complexity & dry run', 6], ['The follow-up', 7]]);
+  // two examples: ?t=dsa opens the DSA one (links from the DSA mock pages)
+  const pick = (v) => {
+    document.querySelectorAll('.seg [data-v]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+    document.getElementById('v-lld').hidden = v !== 'lld'; document.getElementById('v-dsa').hidden = v !== 'dsa';
+  };
+  document.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pick(b.dataset.v); history.replaceState(null, '', b.dataset.v === 'dsa' ? '?t=dsa' : location.pathname); });
+  pick(new URLSearchParams(location.search).get('t') === 'dsa' ? 'dsa' : 'lld');
 </script>
 </body>
 </html>

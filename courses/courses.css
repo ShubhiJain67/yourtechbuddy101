@@ -857,3 +857,6 @@ html:not(.embed) body:not(.shell):not([data-shell="off"]) > header > *{visibilit
 @media (max-width:900px){
   html:not(.embed) body:not(.shell):not([data-shell="off"]) > header{position:sticky;top:0;height:56px;overflow:hidden;border-bottom:1px solid #24404A}
 }
+
+/* a track overview's first paint: the topic layout stays hidden until the page decides (assets/theme.js ov-first) */
+html.ov-first #pl{display:none}

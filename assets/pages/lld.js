@@ -31,7 +31,7 @@ const IMPORTANT = {
 let sec = CHAPTERS[0], idx = 0; // set from the address by route()
 const board = PX.mount({ svg: $('dg'), info: $('dg-info') });
 // the first few topics of each chapter are free; the rest are part of the Premium pass
-const FREE = 1; // only the first topic of each chapter is free
+const FREE = 3; // the first 3 topics of each LLD chapter are free (e.g. classes, encapsulation, abstraction; the first 3 projects)
 let acc = { unlocked: false, admin: false };
 const isLocked = (i) => !acc.unlocked && i >= FREE;
 const READ = 'ytb:lld-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read
@@ -91,7 +91,7 @@ async function show(i, replace) {
   $('tbody').hidden = locked; $('line').hidden = false; $('lockbox').hidden = !locked;
   if (locked) $('lockbox').innerHTML = (it.project ? preview('Functional requirements', it.project.fr.slice(0, 3), ['Non-functional requirements', 'Questions to ask first', 'Entities', 'Design patterns', 'Must-know traps', 'Runnable Java for the core'])
     : it.pattern ? preview('What each part does', Object.values(it.pattern.boxes).slice(0, 3).map((b) => `${b.name}: ${b.info || ''}`), ['Interactive class diagram', 'Runnable Python code', 'Java code on GitHub', 'A practice task with expected output'])
-    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
+    : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. The first 3 topics of every chapter are free.' });
   drawMark();
   $('name').textContent = it.name; $('line').textContent = it.line;
   relatedFor(it, locked);
@@ -374,7 +374,7 @@ function route() {
     if (key || u.get('t') || u.get('p')) history.replaceState(null, '', url('')); // an unknown topic: the overview
     $('vid').innerHTML = ''; YTB.markNav('lld/'); delete document.body.dataset.ch; drawOverview(); return;
   }
-  overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
+  overviewOn = false; $('ov').hidden = true; $('pl').hidden = false; document.documentElement.classList.remove('ov-first');
   sec = hit.c; openCh.add(sec.key);
   mockOn = u.get('mock') || null; // ?mock=new starts or resumes the interview, ?mock=<id> opens that attempt
   return show(hit.i, true);

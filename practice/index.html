@@ -252,7 +252,7 @@
     $('title').textContent = T.title; $('sub').textContent = T.sub;
     document.title = `${T.title} — YourTechBuddy`;
     $('track').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.track === track)));
-    $('flow').innerHTML = `<b>${T.steps.length} steps:</b> ${T.steps.map(esc).join(' → ')}`;
+    $('flow').innerHTML = `<b>${T.steps.length} steps:</b> ${T.steps.map(esc).join(' → ')}${track !== 'hld' ? ` · <a href="sample.html${track === 'dsa' ? '?t=dsa' : ''}">See a sample report</a>` : ''}`;
   }
 
   function drawRows() {

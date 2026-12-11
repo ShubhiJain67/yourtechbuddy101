@@ -933,6 +933,18 @@ async function practiceRoutes(req, env, path, m, url) {
       }
       return json({ twist: data.twist, attempt: attemptView(await saveAttempt(env, id, data, Math.max(row.step, last), row.status), p) });
     }
+    if (action === 'hint' && m === 'POST') {
+      // a nudge: one point from the step's hidden checklist, worded as something to think about. Costs a point on that step.
+      const stepName = str((await readJSON(req)).step, 30);
+      if (!STEPS.includes(stepName) || stepName === 'twist') throw httpError(400, 'No hints for this step');
+      if (STEPS.indexOf(stepName) + 1 > maxStep(data, STEPS)) throw httpError(400, 'Finish the earlier steps first');
+      const list = parseJSON(p.rubric, {})[stepName] || [];
+      data.hints ||= {}; const got = data.hints[stepName] || [];
+      if (got.length >= Math.min(HINTS_PER_STEP, list.length)) throw httpError(429, 'No more hints for this step: go with what you have.');
+      // easiest-looking first is fine: the checklist is written in the order a candidate meets it
+      data.hints[stepName] = [...got, list[got.length]];
+      return json({ hints: data.hints, attempt: attemptView(await saveAttempt(env, id, data, row.step, row.status), p) });
+    }
     if (action === 'ask' && m === 'POST') {
       // clarifying questions: the AI plays the interviewer and answers in a sentence or two
       const b = await readJSON(req);
@@ -980,7 +992,7 @@ function publicProblem(p, admin) {
 function attemptView(row, p) {
   const d = parseJSON(row.data, {});
   return { id: row.id, step: row.step, status: row.status, created_at: row.created_at, updated_at: row.updated_at,
-    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [], codeTask: d.codeTask || null, level: d.level || 'sde2',
+    answers: d.answers || {}, reviews: d.reviews || {}, twist: d.twist || null, report: d.report || null, chat: d.chat || [], codeTask: d.codeTask || null, level: d.level || 'sde2', hints: d.hints || {},
     problem: publicProblem(p, false) };
 }
 // the level saved on the account (migration 0024); empty if never chosen
@@ -1718,6 +1730,7 @@ const INTERVIEWER_RULES = `Rules:
 - If the answer would be good enough to move on in a real interview (score 7 or above), say so: start the summary with "This should suffice." and return gaps empty, or at most one item that really matters.
 - summary: 1-2 sentences. strengths: up to 3 short bullets. gaps: 0-4 short, actionable bullets (empty is fine). followUp: one question you would ask next in the interview.`;
 const SUFFICE = 7; // at or above this score a step is done: say so, and keep at most one gap
+const HINTS_PER_STEP = 2; // hints a candidate can take on one step; each costs a point in the review
 const interviewer = (track) => `${TRACKS[track].persona}\n${INTERVIEWER_RULES}${TRACKS[track].extraRules ? '\n' + TRACKS[track].extraRules : ''}`;
 
 async function reviewStep(env, p, data, stepName, T) {
@@ -1727,6 +1740,7 @@ async function reviewStep(env, p, data, stepName, T) {
   const prior = T.steps.slice(0, T.steps.indexOf(stepName))
     .filter((s) => s !== 'twist' && a[s])
     .map((s) => `#### ${T.info[s].name}\n${clip(a[s], s === 'code' ? 3000 : 1800)}`).join('\n\n');
+  const hinted = (data.hints || {})[stepName] || [];
   const answer = stepName === 'code' ? `Language: ${a.lang || 'unspecified'}\n${clip(a.code, 9000)}${!T.codeTask ? `\n\n### Sample test results from the candidate's last run (in the browser, before submitting)\n${a.tests ? clip(a.tests, 1500) : 'The candidate did not run the tests.'}\nUse these: failing tests are bugs to point at; passing all of them does not prove the solution is optimal or handles every edge case.` : ''}` : clip(a[stepName], 6000);
   const user = [
     `### Problem: ${p.title}\n${p.statement}`,
@@ -1744,6 +1758,7 @@ async function reviewStep(env, p, data, stepName, T) {
     `### Hidden checklist for this step (do not reveal verbatim)\n- ${(rubric[stepName === 'twist' ? T.twistRubric : stepName] || []).join('\n- ')}`,
     stepName === 'twist' ? `### ${T.twistJudge}` : '',
     prior ? `### Candidate's earlier steps (check consistency with these)\n${prior}` : '',
+    hinted.length ? `### Hints the candidate took on this step (${hinted.length})\n- ${hinted.join('\n- ')}\nA real interviewer notices when you needed a nudge: take 1 point off the score you would otherwise give for each hint. Do not list a hinted point as a strength.` : '',
     `### Candidate answer for this step\n${answer}`,
   ].filter(Boolean).join('\n\n');
   const r = await aiJSON(env, interviewer(trackOf(p)), user, REVIEW_SCHEMA);
@@ -1916,6 +1931,18 @@ const safeLC = (u) => (/^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/?$/.test
 async function requirePremium(env, user) {
   if (user.isAdmin || await passExpiry(env, user)) return;
   throw httpError(402, 'The prep planner is part of the Premium package.');
+}
+// Free plan: the whole plan is built and saved, but free users see only its first few study days.
+// Buying Premium shows the rest at once, with nothing to rebuild.
+const PLAN_FREE_DAYS = 3;
+function freeView(p) {
+  if (!p || !p.plan) return p;
+  const dates = [...new Set(p.plan.tasks.map((t) => t.date))].sort().slice(0, PLAN_FREE_DAYS);
+  const last = dates[dates.length - 1] || '';
+  const shown = p.plan.tasks.filter((t) => t.date <= last), hidden = p.plan.tasks.filter((t) => t.date > last && t.kind !== 'revise');
+  return { ...p, plan: { ...p.plan, tasks: shown, unscheduled: [] },
+    locked: hidden.length ? { from: last, dates: [...new Set(hidden.map((t) => t.date))], days: new Set(hidden.map((t) => t.date)).size, tasks: hidden.length, min: hidden.reduce((s, t) => s + t.min, 0),
+      mocks: hidden.filter((t) => t.kind === 'mock').length } : null };
 }
 
 function cleanIntake(b, today) {
@@ -2138,19 +2165,20 @@ async function reschedulePlan(env, user, b) {
 async function planRoutes(req, env, path, m) {
   if (!path.startsWith('/api/plan')) return null;
   const user = await requireUser(req, env);
-  await requirePremium(env, user);
-  if (path === '/api/plan' && m === 'GET') return json(await loadPlan(env, user) || { plan: null });
-  if (path === '/api/plan' && m === 'POST') return makePlan(env, user, await readJSON(req, 400_000));
+  const premium = user.isAdmin || !!(await passExpiry(env, user));
+  const view = async (res) => { if (premium) return res; const body = await res.json(); return json(freeView(body)); }; // free: the first days only
+  if (path === '/api/plan' && m === 'GET') return view(json(await loadPlan(env, user) || { plan: null }));
+  if (path === '/api/plan' && m === 'POST') return view(await makePlan(env, user, await readJSON(req, 400_000)));
   if (path === '/api/plan' && m === 'DELETE') { await env.DB.prepare('DELETE FROM prep_plans WHERE user_id = ?').bind(user.id).run(); return json({ ok: true }); }
   if (path === '/api/plan/done' && m === 'POST') {
     const b = await readJSON(req), k = str(b.k, 20);
     const p = await loadPlan(env, user);
-    if (!p || !p.plan.tasks.some((t) => t.k === k)) throw httpError(404, 'Task not found');
+    if (!p || !(premium ? p : freeView(p)).plan.tasks.some((t) => t.k === k)) throw httpError(404, 'Task not found');
     const done = new Set(p.done); b.done ? done.add(k) : done.delete(k);
     await env.DB.prepare('UPDATE prep_plans SET done = ?, updated_at = ? WHERE user_id = ?').bind(JSON.stringify([...done]), now(), user.id).run();
     return json({ done: [...done] });
   }
-  if (path === '/api/plan/reschedule' && m === 'POST') return reschedulePlan(env, user, await readJSON(req));
+  if (path === '/api/plan/reschedule' && m === 'POST') return view(await reschedulePlan(env, user, await readJSON(req)));
   return null;
 }
 
@@ -2160,10 +2188,11 @@ async function planRoutes(req, env, path, m) {
    (DRYRUN_URL, shared secret DRYRUN_KEY); this route checks Premium and a daily limit first. */
 const DRYRUN_LANGS = new Set(['java', 'c', 'cpp', 'go', 'js']);
 const dryrunDay = () => 'dryrun:' + dayKey();
-const dryrunLimit = (env, user) => user.isAdmin ? 1000 : (Number(env.DRYRUN_DAILY_LIMIT) || 150);
+const FREE_DRYRUNS = 3; // a taste for signed-in free users (assets/ytb.js freeDryRuns shows the same number)
+const dryrunLimit = (env, user, premium = true) => user.isAdmin ? 1000 : premium ? (Number(env.DRYRUN_DAILY_LIMIT) || 150) : FREE_DRYRUNS;
 async function dryrunRun(req, env) {
   const user = await requireUser(req, env);
-  if (!user.isAdmin && !(await passExpiry(env, user))) throw httpError(402, 'The dry run visualiser is part of Premium.');
+  const premium = user.isAdmin || !!(await passExpiry(env, user)); // free users: FREE_DRYRUNS a day (see the limit below)
   if (!env.DRYRUN_URL || !env.DRYRUN_KEY) throw httpError(503, 'Dry run for this language is not switched on yet.');
   const b = await readJSON(req, 64_000);
   const lang = String(b.lang || '');
@@ -2183,7 +2212,11 @@ async function dryrunRun(req, env) {
     'INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1 RETURNING count'
   ).bind(user.id, dryrunDay()).first();
   const refund = () => env.DB.prepare('UPDATE ai_usage SET count = MAX(count - 1, 0) WHERE user_id = ? AND day = ?').bind(user.id, dryrunDay()).run();
-  if (row.count > dryrunLimit(env, user)) { await refund(); throw httpError(429, `You've used today's ${dryrunLimit(env, user)} dry runs. They reset at 5:30 AM IST.`); }
+  if (row.count > dryrunLimit(env, user, premium)) {
+    await refund();
+    throw httpError(premium ? 429 : 402, premium ? `You've used today's ${dryrunLimit(env, user)} dry runs. They reset at 5:30 AM IST.`
+      : `You've used today's ${FREE_DRYRUNS} free dry runs. They come back at 5:30 AM IST, or get unlimited runs with Premium.`);
+  }
   let r;
   try {
     r = await fetch(env.DRYRUN_URL.replace(/\/+$/, '') + '/run', {

@@ -68,6 +68,8 @@
   .gate h2{margin:0;font:600 20px var(--sans)}
   .gate p{margin:0;color:var(--muted);line-height:1.55}
   @media (max-width:900px){ .rv{grid-template-columns:minmax(0,1fr)} .row2{grid-template-columns:minmax(0,1fr)} .rv-form{padding:18px} }
+  .ex{padding:20px 22px} .ex h2{margin:0 0 4px;font-size:17px} .ex .ex-sub{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+  .ex ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.5} .ex ol b{display:block}
 </style>
 </head>
 <body>
@@ -94,6 +96,15 @@
           <li>You get your top 3 fixes by reply email.</li>
         </ol>
       </div>
+      <div class="panel ex">
+        <h2>What the reply looks like</h2>
+        <p class="ex-sub">An example, for a backend SDE 2 resume:</p>
+        <ol>
+          <li><b>Lead with impact, not duties.</b> "Worked on search" becomes "Cut search p95 latency from 900 ms to 220 ms for 2M daily users by moving ranking to Elasticsearch."</li>
+          <li><b>Put the stack where recruiters look.</b> Go, Kafka and DynamoDB are buried in bullet 6 of your second job. Add them to each role's first line and to a skills row.</li>
+          <li><b>One page, newest first.</b> The college projects take a third of the page at 4 years' experience. Keep one, cut the rest.</li>
+        </ol>
+      </div>
       <div class="panel past" id="past" hidden></div>
     </aside>
   </div>
@@ -112,7 +123,8 @@
 
   function drawPast(list) {
     $('past').hidden = !list.length;
-    $('past').innerHTML = `<h2>Sent before</h2><ul>${list.map((r) => `<li><b>${esc(r.role || r.filename)}</b><span>${fmtDate(r.created_at)}</span></li>`).join('')}</ul>`;
+    $('past').innerHTML = `<h2>Sent before</h2><ul>${list.map((r) => `<li><b>${esc(r.role || r.filename)}</b><span>Sent ${fmtDate(r.created_at)}${r.filename && r.role ? ` · ${esc(r.filename)}` : ''}</span></li>`).join('')}</ul>
+      <p class="fine">Replies come by email to ${esc(YTB.user?.email || 'your Google email')}. Check spam or Promotions if you don't see one.</p>`;
   }
 
   function drawForm(st) {

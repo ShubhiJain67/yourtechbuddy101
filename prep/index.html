@@ -77,6 +77,21 @@
   .day:hover{border-color:var(--border-strong)}
   .day.out{opacity:.35;cursor:default;background:transparent}
   .day.off{background:var(--panel2)}
+  .day.lk{background:repeating-linear-gradient(135deg,var(--panel),var(--panel) 6px,var(--panel2) 6px,var(--panel2) 12px)}
+  .day.lk .more{display:block}
+  .freebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;margin:0 0 16px;border:1px dashed var(--border-strong);border-radius:var(--r);font-size:14.5px}
+  .rest{margin-top:18px;max-width:760px}
+  .rest h2{margin:0 0 6px;font-size:22px} .rest > p{margin:0 0 14px;color:var(--muted)}
+  .sample{padding:18px 20px;margin:0 0 18px;max-width:760px}
+  .sample h2{margin:0 0 4px;font-size:20px} .sample > p{margin:0 0 12px;color:var(--muted);font-size:14px}
+  .sdays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .sday{border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px}
+  .sday b{display:block;font-size:13px;margin-bottom:6px}
+  .sday ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:13.5px}
+  .sday li{border-left:3px solid var(--c);padding-left:8px}
+  .sday small{color:var(--muted)}
+  .sample .gate-a{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  @media (max-width:640px){ .sdays{grid-template-columns:1fr} }
   .day.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
   .day.sel{background:var(--accent-soft);border-color:var(--accent)}
   .day.iv{border-color:var(--err)}
@@ -132,10 +147,29 @@
       <div class="panel"><b>2. Get a calendar</b><p>Topics are picked for your gaps and spread over your days so no day is overloaded. Revision days included.</p></div>
       <div class="panel"><b>3. Follow it</b><p>Every task links to the notes, problems or mock interview. Tick it off; missed tasks move forward in one click.</p></div>
     </div>
+    <section class="panel sample" id="sample" hidden>
+      <h2>What a plan looks like</h2>
+      <p>Example: SDE 2 at Amazon, interview in 14 days, 2 hours on weekdays. Every task opens the lesson, the problems or the mock interview.</p>
+      <div class="sdays">
+        <div class="sday"><b>Day 1 · Mon · 2 h</b><ul>
+          <li style="--c:var(--t-dsa)">Arrays &amp; Hash Maps <small>· DSA · 40 min</small></li>
+          <li style="--c:var(--t-dsa)">Two Sum, Contains Duplicate <small>· LeetCode</small></li>
+          <li style="--c:var(--t-lld)">Classes and objects <small>· LLD · 30 min</small></li></ul></div>
+        <div class="sday"><b>Day 2 · Tue · 2 h</b><ul>
+          <li style="--c:var(--t-dsa)">Sliding window <small>· DSA · 45 min</small></li>
+          <li style="--c:var(--t-hld)">How to approach a system design round <small>· HLD · 30 min</small></li>
+          <li style="--c:var(--t-lp)">Amazon: Customer Obsession, 2 STAR stories <small>· 30 min</small></li></ul></div>
+        <div class="sday"><b>Day 9 · Tue · 2 h</b><ul>
+          <li style="--c:var(--t-lld)">Mock interview: Parking Lot <small>· AI-scored · 75 min</small></li>
+          <li style="--c:var(--t-rev)">Revise days 6 to 8 <small>· 30 min</small></li></ul></div>
+      </div>
+      <div class="gate-a"><span id="sample-gsi"></span><span class="fine">Sign in to build yours. The first 3 days are free.</span></div>
+    </section>
     <div class="lock" id="pw"></div>
   </section>
 
   <!-- the questions -->
+  <p class="freebar" id="freebar" hidden><b>Free plan:</b> your whole plan is built, and you see its first 3 days. Premium shows every day, and you never rebuild it.</p>
   <form id="intake" class="panel intake" hidden novalidate>
     <fieldset class="q"><legend>What are you preparing for?</legend>
       <div class="pills">
@@ -220,6 +254,7 @@
       </div>
       <aside class="panel dp" id="dp" aria-live="polite"></aside>
     </div>
+    <section class="panel rest" id="rest" hidden></section>
     <div class="acts">
       <button class="btn" id="edit">Change my answers and rebuild</button>
       <button class="btn ghost" id="del">Delete plan</button>
@@ -254,7 +289,8 @@
   };
   let data = null, month = null, sel = today();
 
-  const show = (which) => ['loading', 'locked', 'intake', 'busy', 'view'].forEach((id) => { $(id).hidden = id !== which; });
+  let free = false; // signed in without Premium: the plan comes back with only its first days
+  const show = (which) => { ['loading', 'locked', 'intake', 'busy', 'view'].forEach((id) => { $(id).hidden = id !== which; }); $('freebar').hidden = !(free && which === 'intake'); };
   const loaded = {};
   const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = `../assets/${f}.js`; s.onload = ok; s.onerror = () => no(new Error("Couldn't load the topic list. Check your connection and try again.")); document.head.appendChild(s); }));
 
@@ -336,7 +372,14 @@
       : `<span style="font-size:20px">${I.interview ? 'Interview day is here. Good luck!' : 'This plan has ended. Make a new one below.'}</span>`;
     const real = P.tasks.filter((t) => t.kind !== 'revise'), nd = real.filter((t) => done.has(t.k)).length;
     $('pbar').style.width = real.length ? Math.round(nd / real.length * 100) + '%' : '0';
-    $('ptext').textContent = `${nd} of ${real.length} tasks done`;
+    const L = data.locked;
+    $('ptext').textContent = `${nd} of ${real.length} tasks done` + (L ? ` · ${L.tasks} more in Premium` : '');
+    $('rest').hidden = !L;
+    if (L) {
+      $('rest').innerHTML = `<h2>🔒 ${L.days} more day${L.days > 1 ? 's' : ''} of your plan ${L.days > 1 ? 'are' : 'is'} ready</h2>
+        <p>${L.tasks} task${L.tasks > 1 ? 's' : ''}, about ${hrs(L.min)}${L.mocks ? `, including ${L.mocks} mock interview${L.mocks > 1 ? 's' : ''}` : ''}, laid out up to your ${I.interview ? 'interview' : 'end date'}. Premium shows them straight away: nothing to rebuild.</p>`
+        + YTB.paywall({ title: 'Unlock the rest of your plan', text: 'Every day of your plan, plus every topic and unlimited mock interviews.', compact: true });
+    }
     const wk = P.tasks.filter((t) => t.date >= t0 && t.date < addD(t0, 7) && !done.has(t.k));
     $('week').textContent = wk.length ? `Next 7 days: ${wk.length} task${wk.length > 1 ? 's' : ''}, ${hrs(wk.reduce((s, x) => s + x.min, 0))}` : '';
     const late = P.tasks.filter((t) => t.date < t0 && !done.has(t.k) && t.kind !== 'revise');
@@ -363,9 +406,10 @@
       const mins = list.reduce((a, t) => a + t.min, 0);
       const chips = list.slice(0, 3).map((t) => `<span class="chipt ${done.has(t.k) ? 'done' : ''}" style="--c:${col(t.track)}" title="${esc(t.title)}">${esc(short(t))}</span>`).join('');
       const out = !inMonth || !inPlan;
-      html += `<button type="button" class="day ${out ? 'out' : ''} ${off ? 'off' : ''} ${s === t0 ? 'today' : ''} ${s === sel && !out ? 'sel' : ''} ${iv ? 'iv' : ''}" data-d="${s}" ${out ? 'tabindex="-1"' : ''} aria-label="${esc(nice(s))}${list.length ? `, ${list.length} tasks` : ''}">`
+      const lk = !!data.locked && inPlan && !iv && (data.locked.dates ? data.locked.dates.includes(s) : s > data.locked.from && !off); // days with planned tasks you'll see with Premium
+      html += `<button type="button" class="day ${out ? 'out' : ''} ${off ? 'off' : ''} ${lk && !out ? 'lk' : ''} ${s === t0 ? 'today' : ''} ${s === sel && !out ? 'sel' : ''} ${iv ? 'iv' : ''}" data-d="${s}" ${out ? 'tabindex="-1"' : ''} aria-label="${esc(nice(s))}${list.length ? `, ${list.length} tasks` : ''}">`
         + `<span class="dn">${d.getDate()}${allDone ? '<span class="ok" aria-label="all done">✓</span>' : mins ? `<em>${hrs(mins)}</em>` : ''}</span>`
-        + `${iv ? '<span class="ivtag">🎯 Interview</span>' : off && !list.length ? '<span class="more">Day off</span>' : ''}${chips}${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ''}</button>`;
+        + `${iv ? '<span class="ivtag">🎯 Interview</span>' : off && !list.length ? '<span class="more">Day off</span>' : lk && !out ? '<span class="more">🔒 Premium</span>' : ''}${chips}${list.length > 3 ? `<span class="more">+${list.length - 3} more</span>` : ''}</button>`;
     }
     $('grid').innerHTML = html;
   }
@@ -382,7 +426,7 @@
     };
     $('dp').innerHTML = `<h3>${sel === today() ? 'Today' : esc(nice(sel, { weekday: 'long' }))}</h3><p class="sub">${esc(nice(sel, { day: 'numeric', month: 'long', year: 'numeric' }))}${mins ? ` · ${hrs(mins)}` : ''}</p>`
       + (list.length ? `<ul class="tasks">${list.map(task).join('')}</ul>`
-        : `<div class="empty">${iv ? '🎯 Interview day. Sleep well, eat, and trust the work you put in.' : sel < I.start || sel > I.end ? 'Outside your plan.' : off ? 'Day off. Rest is part of the plan.' : 'Nothing planned for this day.'}</div>`);
+        : `<div class="empty">${iv ? '🎯 Interview day. Sleep well, eat, and trust the work you put in.' : sel < I.start || sel > I.end ? 'Outside your plan.' : off ? 'Day off. Rest is part of the plan.' : data.locked && (data.locked.dates || []).includes(sel) ? '🔒 This day is planned. Premium shows it.' : 'Nothing planned for this day.'}</div>`);
   }
   $('grid').addEventListener('click', (e) => { const b = e.target.closest('.day:not(.out)'); if (!b) return; sel = b.dataset.d; drawCal(); drawDay(); if (innerWidth < 1000) $('dp').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('prev').addEventListener('click', () => { month.setMonth(month.getMonth() - 1); drawCal(); });
@@ -412,12 +456,18 @@
 
   /* ---------- start ---------- */
   function locked() { $('pw').innerHTML = YTB.paywall({ title: 'The prep planner is part of Premium', text: 'Get a day-by-day plan built for your gaps and your interview date, on a calendar, with every task linked.' }); show('locked'); }
+  function signedOut() { // see an example first; signing in gives a free plan with its first 3 days
+    $('sample').hidden = false;
+    if (YTB.authOn) YTB.renderGoogleButton($('sample-gsi'), { size: 'large' });
+    $('pw').innerHTML = YTB.paywall({ title: 'Or unlock every day of it now', text: 'Premium shows your whole plan, every topic and unlimited mock interviews.', compact: true });
+    show('locked');
+  }
   async function start() {
     fillForm(); companies();
-    if (!YTB.user) return locked(); // signed out: see what the planner does first; signing in happens at the buy button
+    if (!YTB.user) return signedOut();
     let a = YTB.accessNow();
     if (!a || !a.unlocked) a = await YTB.access(); // the remembered answer can be stale right after buying
-    if (!a.unlocked) return locked();
+    free = !a.unlocked;
     try {
       const r = await YTB.api('/api/plan');
       if (r.plan) { data = r; drawPlan(); show('view'); } else show('intake');

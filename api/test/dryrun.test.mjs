@@ -30,3 +30,23 @@ test('dry run: second identical run is served from the saved table without calli
     await call('bad'); await call('bad'); assert.equal(serverCalls, 4);
   } finally { globalThis.fetch = real; }
 });
+test('dry run: a free signed-in user gets 3 server runs a day, then a Premium answer (402)', async () => {
+  let counted = 0;
+  const stmt = (sql) => ({ bind: (...a) => ({ sql, a,
+    first: async () => /INSERT INTO ai_usage/.test(sql) ? { count: ++counted } : /UPDATE ai_usage/.test(sql) ? null : null,
+    run: async () => { if (/UPDATE ai_usage SET count = MAX/.test(sql)) counted = Math.max(0, counted - 1); return {}; }, all: async () => ({ results: [] }) }) });
+  const DB = { prepare: stmt, batch: async () => [] };   // no purchases, no grants, nothing cached: a free user
+  const env = { DB, SESSION_SECRET: 's', ADMIN_EMAILS: 'boss@x.co', DRYRUN_URL: 'https://dr.test', DRYRUN_KEY: 'k', ALLOWED_ORIGINS: 'https://yourtechbuddy101.com' };
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ steps: [{ line: 1 }], out: 'ok', cut: false }));
+  try {
+    const tok = await session('s', 'free@x.co');
+    const call = (code) => worker.fetch(new Request('https://api.test/api/dryrun/run', { method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ lang: 'java', code, stdin: '' }) }), env);
+    for (let i = 0; i < 3; i++) assert.equal((await call('class A' + i + '{}')).status, 200);
+    const r4 = await call('class A4{}');
+    assert.equal(r4.status, 402);
+    assert.match((await r4.json()).error, /3 free dry runs/);
+    assert.equal(counted, 3);                                   // the refused run gives its count back
+  } finally { globalThis.fetch = real; }
+});

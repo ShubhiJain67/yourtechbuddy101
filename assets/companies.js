@@ -561,7 +561,268 @@
     ],
   };
 
-  const LIST = [AMAZON, GOOGLE, ADOBE];
+    /* ---------- Flipkart: a machine coding round (working code in about 90 minutes), problem-solving DSA rounds,
+     high level design for SDE 2 and above, and a hiring manager round. Draft from commonly reported interviews. ---------- */
+  const FLIPKART = {
+    key: 'flipkart', name: 'Flipkart',
+    lpLabel: 'Hiring manager round',
+    blurb: 'Famous for the machine coding round: about 90 minutes to build a working, extensible program, then a review. Then problem-solving DSA rounds (two problems in an hour), high level design for SDE 2 and above, and a hiring manager round on your projects.',
+    tips: [
+      'Practise machine coding against a timer: working code first, then clean classes. An unfinished but beautiful design usually fails.',
+      'Keep it in memory (no database) unless asked, and write a small demo that runs the main flows.',
+      'In DSA rounds, say the brute force, then optimise, then code. Two problems in an hour means about 25 minutes each.',
+      'SDE 2 and above: expect a full high level design round on a commerce system (catalogue, cart, orders, inventory).',
+    ],
+    dsa: [
+      { group: 'Most asked', sections: [
+        { name: 'Reported most often in Flipkart problem-solving rounds', items: ['*Number of Islands', '*Merge Intervals', '*LRU Cache', '*Trapping Rain Water', '*Longest Increasing Subsequence', '*Course Schedule II', '*Sliding Window Maximum', '*Top K Frequent Elements', 'Rotting Oranges', 'Word Break'] },
+      ] },
+      { group: 'Arrays, strings & hashing', sections: [
+        { name: 'Core', items: ['*Two Sum', '*3Sum', '*Longest Substring Without Repeating Characters', '*Subarray Sum Equals K', 'Minimum Window Substring', 'Next Permutation', 'Product of Array Except Self'] },
+      ] },
+      { group: 'Trees, graphs & heaps', sections: [
+        { name: 'Trees', items: ['*Lowest Common Ancestor', '*Binary Tree Right Side View', 'Diameter of Binary Tree', 'Serialize / Deserialize Binary Tree'] },
+        { name: 'Graphs', items: ['*Course Schedule', '*Network Delay Time', 'Cheapest Flights Within K Stops', 'Accounts Merge'] },
+        { name: 'Heaps', items: ['*Merge K Sorted Lists', '*Find Median from Data Stream', 'Kth Largest Element'] },
+      ] },
+      { group: 'Binary search & DP', sections: [
+        { name: 'Binary search', items: ['*Search in Rotated Sorted Array', '*Koko Eating Bananas', 'Allocate Minimum Pages'] },
+        { name: 'Dynamic programming', items: ['*Coin Change', '*Edit Distance', 'Longest Common Subsequence', 'Partition Equal Subset Sum', 'Burst Balloons'] },
+      ] },
+    ],
+    lld: [
+      { group: 'Machine coding round (about 90 minutes, working code)', sections: [
+        { name: 'Reported machine coding problems', items: [
+          '*Splitwise | Users, groups, expenses split equally / exactly / by percent · balances simplified · trap: rounding paise',
+          '*Snake and Ladder | Board, players, dice · configurable board · trap: a snake at the end of a ladder',
+          '*Parking Lot | Floors, spot sizes, tickets, fees · trap: two cars, one spot',
+          '*Cab Booking | Riders, drivers, nearest-driver matching, trip states · trap: one driver matched twice',
+          '*Shopping Cart & Checkout | Cart, coupons, inventory reservation · Strategy for discounts',
+          'Library Management | Members, books, issue and return, fines',
+          'Meeting Room Scheduler | Book rooms for time slots · trap: overlapping bookings',
+          'Vending Machine | State pattern: idle → has money → dispensing',
+        ] },
+        { name: 'What the reviewers check', items: [
+          '*It runs: a demo in main() covering every requirement',
+          '*Extensible: adding a new split type or vehicle type touches one class',
+          'Separation: models, services and a thin driver, no logic in main()',
+          'Edge cases handled with clear errors, not silent nulls',
+        ] },
+      ] },
+    ],
+    hld: [
+      { group: 'High level design (SDE 2 and above)', sections: [
+        { name: 'Reported designs', items: [
+          '*Flash Sale (Big Billion Days) | Millions at 12:00 · queue in front, atomic stock, no overselling',
+          '*E-commerce Product Search | Inverted index, filters, ranking · stock and price updates',
+          '*Shopping Cart & Checkout | Cart service, order saga, inventory reservation, payments',
+          'Notification System | Order and delivery updates on SMS, push and email',
+          'Recommendation System | "Similar products" and "frequently bought together"',
+          'URL Shortener | Base62 IDs, cache in front of the DB',
+        ] },
+      ] },
+    ],
+    practice: {
+      'Splitwise': 'splitwise', 'Snake and Ladder': 'snake-ladder', 'Parking Lot': 'parking-lot', 'Cab Booking': 'cab-booking', 'Shopping Cart & Checkout': 'shopping-cart',
+      'Library Management': 'library-management', 'Meeting Room Scheduler': 'meeting-scheduler', 'Vending Machine': 'vending-machine',
+      'Notification System': 'notification-system', 'URL Shortener': 'url-shortener',
+    },
+    links: {
+      'Number of Islands': [LC('number-of-islands')], 'Merge Intervals': [LC('merge-intervals')], 'LRU Cache': [LC('lru-cache')], 'Trapping Rain Water': [LC('trapping-rain-water')],
+      'Longest Increasing Subsequence': [LC('longest-increasing-subsequence')], 'Course Schedule II': [LC('course-schedule-ii')], 'Sliding Window Maximum': [LC('sliding-window-maximum')],
+      'Top K Frequent Elements': [LC('top-k-frequent-elements')], 'Rotting Oranges': [LC('rotting-oranges')], 'Word Break': [LC('word-break')],
+      'Two Sum': [LC('two-sum')], '3Sum': [LC('3sum')], 'Longest Substring Without Repeating Characters': [LC('longest-substring-without-repeating-characters')],
+      'Subarray Sum Equals K': [LC('subarray-sum-equals-k')], 'Minimum Window Substring': [LC('minimum-window-substring')], 'Next Permutation': [LC('next-permutation')],
+      'Product of Array Except Self': [LC('product-of-array-except-self')], 'Lowest Common Ancestor': [LC('lowest-common-ancestor-of-a-binary-tree')],
+      'Binary Tree Right Side View': [LC('binary-tree-right-side-view')], 'Diameter of Binary Tree': [LC('diameter-of-binary-tree')],
+      'Serialize / Deserialize Binary Tree': [LC('serialize-and-deserialize-binary-tree')], 'Course Schedule': [LC('course-schedule')], 'Network Delay Time': [LC('network-delay-time')],
+      'Cheapest Flights Within K Stops': [LC('cheapest-flights-within-k-stops')], 'Accounts Merge': [LC('accounts-merge')], 'Merge K Sorted Lists': [LC('merge-k-sorted-lists')],
+      'Find Median from Data Stream': [LC('find-median-from-data-stream')], 'Kth Largest Element': [LC('kth-largest-element-in-an-array')],
+      'Search in Rotated Sorted Array': [LC('search-in-rotated-sorted-array')], 'Koko Eating Bananas': [LC('koko-eating-bananas')],
+      'Allocate Minimum Pages': [L('LeetCode (same idea)', 'https://leetcode.com/problems/split-array-largest-sum/')], 'Coin Change': [LC('coin-change')],
+      'Edit Distance': [LC('edit-distance')], 'Longest Common Subsequence': [LC('longest-common-subsequence')], 'Partition Equal Subset Sum': [LC('partition-equal-subset-sum')],
+      'Burst Balloons': [LC('burst-balloons')],
+    },
+    lp: [
+      { group: 'Hiring manager round', sections: [
+        { key: 'flipkart-project', name: 'Your project, in depth', gist: 'Walk through your best project: the problem, the design, your part and the numbers.', look: 'Clear ownership, one hard trade-off and a measurable result.',
+          items: ['*Walk me through the most complex system you have built.', '*What broke in production, and what did you change after?', 'What would you build differently now?'] },
+        { key: 'flipkart-ownership', name: 'Ownership and speed', gist: 'Flipkart moves fast around big sale days. Show you own outcomes and ship under pressure.', look: 'A tight deadline, what you cut, and what you shipped.',
+          items: ['*Tell me about shipping something important under a hard deadline.', 'Describe a time you fixed something nobody asked you to.'] },
+        { key: 'flipkart-motivation', name: 'Motivation', gist: 'Why Flipkart, this team and this role.', look: 'A specific reason tied to Flipkart\'s products or scale.',
+          items: ['*Why Flipkart?', 'Where do you see yourself in two years?'] },
+      ] },
+    ],
+  };
+
+  /* ---------- Microsoft: an online assessment, then three or four interviews that are mostly DSA, a design round
+     for experienced hires, and an "as appropriate" final round with a senior manager. Draft from commonly reported interviews. ---------- */
+  const MICROSOFT = {
+    key: 'microsoft', name: 'Microsoft',
+    lpLabel: 'Behavioural & AA round',
+    blurb: 'An online assessment, then three or four rounds that are mostly DSA (arrays, strings, linked lists, trees), a design round for experienced hires, and a final "as appropriate" (AA) round with a senior manager that mixes design, projects and behaviour.',
+    tips: [
+      'Do every ⭐ first. Microsoft favours classic problems done cleanly: linked lists, trees and strings come up a lot.',
+      'Talk through edge cases and test your code by hand: interviewers watch how you verify, not just whether it compiles.',
+      'With 3+ years, expect LLD or HLD in at least one round, often an object-oriented design asked in code.',
+      'The AA round decides the offer: prepare your project story and why Microsoft.',
+    ],
+    dsa: [
+      { group: 'Most asked', sections: [
+        { name: 'Reported most often in Microsoft interviews', items: ['*Reverse Linked List', '*LRU Cache', '*Lowest Common Ancestor', '*Merge Intervals', '*Number of Islands', '*Longest Palindromic Substring', '*Valid Parentheses', '*Spiral Matrix', 'Serialize / Deserialize Binary Tree', 'Copy List with Random Pointer'] },
+      ] },
+      { group: 'Arrays & strings', sections: [
+        { name: 'Core', items: ['*Two Sum', '*Rotate Image', '*Group Anagrams', '*String to Integer (atoi)', 'Reverse Words in a String', 'Maximum Subarray', 'Set Matrix Zeroes', 'First Missing Positive'] },
+      ] },
+      { group: 'Linked lists & trees', sections: [
+        { name: 'Linked lists', items: ['*Merge Two Sorted Lists', '*Linked List Cycle II', '*Add Two Numbers', 'Reverse Nodes in k-Group', 'Intersection of Two Linked Lists'] },
+        { name: 'Trees', items: ['*Level Order Traversal', '*Validate BST', '*Binary Tree Zigzag Level Order Traversal', 'Construct Tree from Preorder + Inorder', 'Populating Next Right Pointers'] },
+      ] },
+      { group: 'Graphs, DP & design', sections: [
+        { name: 'Graphs', items: ['*Course Schedule', '*Clone Graph', 'Word Search', 'Word Ladder'] },
+        { name: 'Dynamic programming', items: ['*Climbing Stairs', '*Coin Change', '*Longest Increasing Subsequence', 'Edit Distance', 'Maximal Square'] },
+        { name: 'Data structure design', items: ['*Min Stack', '*Implement Trie', 'Design Hit Counter', 'Insert Delete GetRandom O(1)'] },
+      ] },
+    ],
+    lld: [
+      { group: 'Object-oriented design (often asked in code)', sections: [
+        { name: 'Reported problems', items: [
+          '*Elevator System | Controller, elevators, requests · scheduling strategy',
+          '*Parking Lot | Floors, spot sizes, tickets · trap: two cars, one spot',
+          '*LRU Cache | HashMap + doubly linked list · follow-up: thread-safe',
+          'File System (Unix find) | Files and directories · filters combined with AND / OR',
+          'Chess | Board, pieces, moves · validate moves per piece',
+          'Meeting Room Scheduler | Rooms, bookings, conflicts',
+        ] },
+      ] },
+    ],
+    hld: [
+      { group: 'High level design (experienced hires)', sections: [
+        { name: 'Reported designs', items: [
+          '*Collaborative Editor | Office / Teams documents · OT or CRDTs, presence',
+          '*Chat App | Teams chat · connections, fan-out, offline sync',
+          '*Cloud File Storage | OneDrive · chunked upload, sync conflicts',
+          'Notification System | Teams and Outlook notifications',
+          'URL Shortener | Base62 IDs, caching',
+          'Distributed Rate Limiter | Per tenant across servers',
+        ] },
+      ] },
+    ],
+    practice: {
+      'Elevator System': 'elevator', 'Parking Lot': 'parking-lot', 'LRU Cache': 'lru-cache', 'File System (Unix find)': 'file-system', 'Chess': 'chess', 'Meeting Room Scheduler': 'meeting-scheduler',
+      'Collaborative Editor': 'collaborative-editor', 'Chat App': 'chat-app', 'Cloud File Storage': 'cloud-storage', 'Notification System': 'notification-system',
+      'URL Shortener': 'url-shortener', 'Distributed Rate Limiter': 'distributed-rate-limiter',
+    },
+    links: {
+      'Reverse Linked List': [LC('reverse-linked-list')], 'LRU Cache': [LC('lru-cache')], 'Lowest Common Ancestor': [LC('lowest-common-ancestor-of-a-binary-tree')],
+      'Merge Intervals': [LC('merge-intervals')], 'Number of Islands': [LC('number-of-islands')], 'Longest Palindromic Substring': [LC('longest-palindromic-substring')],
+      'Valid Parentheses': [LC('valid-parentheses')], 'Spiral Matrix': [LC('spiral-matrix')], 'Serialize / Deserialize Binary Tree': [LC('serialize-and-deserialize-binary-tree')],
+      'Copy List with Random Pointer': [LC('copy-list-with-random-pointer')], 'Two Sum': [LC('two-sum')], 'Rotate Image': [LC('rotate-image')], 'Group Anagrams': [LC('group-anagrams')],
+      'String to Integer (atoi)': [LC('string-to-integer-atoi')], 'Reverse Words in a String': [LC('reverse-words-in-a-string')], 'Maximum Subarray': [LC('maximum-subarray')],
+      'Set Matrix Zeroes': [LC('set-matrix-zeroes')], 'First Missing Positive': [LC('first-missing-positive')], 'Merge Two Sorted Lists': [LC('merge-two-sorted-lists')],
+      'Linked List Cycle II': [LC('linked-list-cycle-ii')], 'Add Two Numbers': [LC('add-two-numbers')], 'Reverse Nodes in k-Group': [LC('reverse-nodes-in-k-group')],
+      'Intersection of Two Linked Lists': [LC('intersection-of-two-linked-lists')], 'Level Order Traversal': [LC('binary-tree-level-order-traversal')],
+      'Validate BST': [LC('validate-binary-search-tree')], 'Binary Tree Zigzag Level Order Traversal': [LC('binary-tree-zigzag-level-order-traversal')],
+      'Construct Tree from Preorder + Inorder': [LC('construct-binary-tree-from-preorder-and-inorder-traversal')], 'Populating Next Right Pointers': [LC('populating-next-right-pointers-in-each-node')],
+      'Course Schedule': [LC('course-schedule')], 'Clone Graph': [LC('clone-graph')], 'Word Search': [LC('word-search')], 'Word Ladder': [LC('word-ladder')],
+      'Climbing Stairs': [LC('climbing-stairs')], 'Coin Change': [LC('coin-change')], 'Longest Increasing Subsequence': [LC('longest-increasing-subsequence')],
+      'Edit Distance': [LC('edit-distance')], 'Maximal Square': [LC('maximal-square')], 'Min Stack': [LC('min-stack')], 'Implement Trie': [LC('implement-trie-prefix-tree')],
+      'Design Hit Counter': [LC('design-hit-counter')], 'Insert Delete GetRandom O(1)': [LC('insert-delete-getrandom-o1')],
+    },
+    premium: ['Design Hit Counter'],
+    lp: [
+      { group: 'Behavioural & AA round', sections: [
+        { key: 'microsoft-growth', name: 'Growth mindset', gist: 'Microsoft hires for learning: show you seek feedback and change.', look: 'A real mistake, what you learned and what you do differently now.',
+          items: ['*Tell me about a time you failed and what you learned.', '*Describe feedback that changed how you work.'] },
+        { key: 'microsoft-collab', name: 'Collaboration', gist: 'Work across teams and disagree well.', look: 'A disagreement, how you listened, and the outcome for the customer.',
+          items: ['*Tell me about a conflict with another team and how you resolved it.', 'Describe a time you helped someone else succeed.'] },
+        { key: 'microsoft-motivation', name: 'Motivation and impact', gist: 'Why Microsoft, and the impact you want to have.', look: 'A specific product or team and how your experience fits.',
+          items: ['*Why Microsoft, and why this team?', 'What is the project you are proudest of, and why?'] },
+      ] },
+    ],
+  };
+
+  /* ---------- Uber: a phone screen, then two coding rounds, a system design round and a collaboration & leadership round;
+     some teams add a "depth" round in your specialty. Draft from commonly reported interviews. ---------- */
+  const UBER = {
+    key: 'uber', name: 'Uber',
+    lpLabel: 'Collaboration & leadership',
+    blurb: 'A coding phone screen, then two coding rounds (often graphs, heaps, intervals and design-flavoured problems), a system design round built around real-time and geo problems, and a collaboration & leadership round. Code quality and test cases matter as much as the algorithm.',
+    tips: [
+      'Do every ⭐ first. Graphs, heaps and interval problems come up a lot, often wrapped in a ride or map story.',
+      'Write production-style code: clear names, small functions and your own test cases at the end.',
+      'System design is usually about Uber itself: matching, location tracking, surge, payments. Know geo indexes (geohash, quadtree, H3).',
+      'In the leadership round, bring stories with data: what you measured before and after.',
+    ],
+    dsa: [
+      { group: 'Most asked', sections: [
+        { name: 'Reported most often in Uber coding rounds', items: ['*Merge Intervals', '*Meeting Rooms II', '*Number of Islands', '*Top K Frequent Elements', '*Course Schedule II', '*LRU Cache', '*Word Search', '*Cheapest Flights Within K Stops', 'Evaluate Division', 'Bus Routes'] },
+      ] },
+      { group: 'Arrays, intervals & heaps', sections: [
+        { name: 'Intervals and scheduling', items: ['*Insert Interval', '*Non-overlapping Intervals', 'Employee Free Time', 'Car Pooling'] },
+        { name: 'Heaps', items: ['*K Closest Points to Origin', '*Merge K Sorted Lists', 'Find Median from Data Stream', 'Task Scheduler'] },
+      ] },
+      { group: 'Graphs & search', sections: [
+        { name: 'Graphs', items: ['*Network Delay Time', '*Rotting Oranges', '*Accounts Merge', 'Alien Dictionary', 'Shortest Path in Binary Matrix'] },
+        { name: 'Binary search', items: ['*Search in Rotated Sorted Array', 'Koko Eating Bananas', 'Time Based Key-Value Store'] },
+      ] },
+      { group: 'Strings & DP', sections: [
+        { name: 'Core', items: ['*Longest Substring Without Repeating Characters', '*Minimum Window Substring', '*Word Break', 'Decode Ways', 'Coin Change'] },
+      ] },
+    ],
+    lld: [
+      { group: 'Low level design and machine coding', sections: [
+        { name: 'Reported problems', items: [
+          '*Cab Booking | Riders, drivers, matching, trip states, fare strategy · trap: one driver matched twice',
+          '*Rate Limiter | Token bucket per user · thread-safe',
+          '*Food Delivery | Orders, restaurants, partners, assignment · Uber Eats style',
+          'Parking Lot | Floors, spots, tickets',
+          'Logging Framework | Levels, appenders, async writes',
+        ] },
+      ] },
+    ],
+    hld: [
+      { group: 'System design', sections: [
+        { name: 'Reported designs', items: [
+          '*Ride Hailing | Driver location ingestion, geo index, matching, trip state machine',
+          '*Food Delivery Platform | Orders, partner assignment, ETAs',
+          '*Payment System | Idempotency, ledger, retries with the payment provider',
+          'Notification System | Trip updates on push and SMS',
+          'Distributed Rate Limiter | Per rider and per API key',
+          'Unique ID Generator | Trip and order IDs at scale',
+        ] },
+      ] },
+    ],
+    practice: {
+      'Cab Booking': 'cab-booking', 'Rate Limiter': 'rate-limiter', 'Food Delivery': 'food-delivery', 'Parking Lot': 'parking-lot', 'Logging Framework': 'logging-framework',
+      'Ride Hailing': 'ride-hailing', 'Food Delivery Platform': 'food-delivery-platform', 'Payment System': 'payment-system', 'Notification System': 'notification-system',
+      'Distributed Rate Limiter': 'distributed-rate-limiter', 'Unique ID Generator': 'unique-id-generator',
+    },
+    links: {
+      'Merge Intervals': [LC('merge-intervals')], 'Meeting Rooms II': [LC('meeting-rooms-ii')], 'Number of Islands': [LC('number-of-islands')], 'Top K Frequent Elements': [LC('top-k-frequent-elements')],
+      'Course Schedule II': [LC('course-schedule-ii')], 'LRU Cache': [LC('lru-cache')], 'Word Search': [LC('word-search')], 'Cheapest Flights Within K Stops': [LC('cheapest-flights-within-k-stops')],
+      'Evaluate Division': [LC('evaluate-division')], 'Bus Routes': [LC('bus-routes')], 'Insert Interval': [LC('insert-interval')], 'Non-overlapping Intervals': [LC('non-overlapping-intervals')],
+      'Employee Free Time': [LC('employee-free-time')], 'Car Pooling': [LC('car-pooling')], 'K Closest Points to Origin': [LC('k-closest-points-to-origin')],
+      'Merge K Sorted Lists': [LC('merge-k-sorted-lists')], 'Find Median from Data Stream': [LC('find-median-from-data-stream')], 'Task Scheduler': [LC('task-scheduler')],
+      'Network Delay Time': [LC('network-delay-time')], 'Rotting Oranges': [LC('rotting-oranges')], 'Accounts Merge': [LC('accounts-merge')], 'Alien Dictionary': [LC('alien-dictionary')],
+      'Shortest Path in Binary Matrix': [LC('shortest-path-in-binary-matrix')], 'Search in Rotated Sorted Array': [LC('search-in-rotated-sorted-array')],
+      'Koko Eating Bananas': [LC('koko-eating-bananas')], 'Time Based Key-Value Store': [LC('time-based-key-value-store')],
+      'Longest Substring Without Repeating Characters': [LC('longest-substring-without-repeating-characters')], 'Minimum Window Substring': [LC('minimum-window-substring')],
+      'Word Break': [LC('word-break')], 'Decode Ways': [LC('decode-ways')], 'Coin Change': [LC('coin-change')],
+    },
+    premium: ['Meeting Rooms II', 'Employee Free Time', 'Alien Dictionary'],
+    lp: [
+      { group: 'Collaboration & leadership', sections: [
+        { key: 'uber-impact', name: 'Impact with data', gist: 'Show what you changed and how you measured it.', look: 'A before-and-after number and your part in it.',
+          items: ['*Tell me about the project with the biggest impact you have shipped.', '*How did you decide what to build first?'] },
+        { key: 'uber-conflict', name: 'Disagree and decide', gist: 'Push back with data, then commit.', look: 'A real disagreement, the data you brought, the decision and what happened.',
+          items: ['*Tell me about a time you disagreed with a technical decision.', 'Describe a time you changed your mind.'] },
+        { key: 'uber-motivation', name: 'Motivation', gist: 'Why Uber, and which problem you want to work on.', look: 'A specific product area (matching, maps, payments, Eats) and why it excites you.',
+          items: ['*Why Uber?', 'Which Uber product would you improve, and how?'] },
+      ] },
+    ],
+  };
+  const LIST = [AMAZON, GOOGLE, ADOBE, FLIPKART, MICROSOFT, UBER];
   const TRACKS = [['dsa', 'DSA'], ['lld', 'LLD'], ['hld', 'HLD'], ['lp', 'Leadership principles']];
 
   /* The lesson on this site that teaches an item: the company's own pick first, else the build's match

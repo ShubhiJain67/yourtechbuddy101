@@ -345,7 +345,7 @@ function route() {
     cur = null; viz.stop(); $('yt').innerHTML = ''; YTB.markNav('dsa/'); delete document.body.dataset.ch;
     YTB.setMeta({ title: 'DSA: patterns and algorithms — YourTechBuddy', path: url('') }); drawOverview(); return;
   }
-  $('ov').hidden = true; $('pl').hidden = false;
+  $('ov').hidden = true; $('pl').hidden = false; document.documentElement.classList.remove('ov-first');
   go(pick, true);
 }
 YTB.inPage(route, YTB.root + 'dsa/');

@@ -502,23 +502,30 @@ $('stdin').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && 
 $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); });
 // Python only: step through the code line by line in the dry run visualiser
 // Premium only: free users get the Premium box instead
-const dryrunLocked = (a) => !(a && (a.unlocked || a.admin));
+const dryrunPremium = (a) => !!(a && (a.unlocked || a.admin));
+const dryrunLocked = (a) => !dryrunPremium(a) && !(window.YTB && YTB.user && YTB.freeDryRuns.left()); // signed-in free users get 3 a day
+const dryrunLabel = (a) => dryrunPremium(a) ? 'Dry run' : dryrunLocked(a) ? 'Dry run 🔒' : `Dry run · ${YTB.freeDryRuns.left()} free`;
 const DR_LANG = { python: 'py', javascript: 'js', java: 'java', cpp: 'cpp', c: 'c', go: 'go' };   // no Rust dry run
 addEventListener('load', () => { // the site script (YTB) loads after this one
   if (!window.YTB) return;
-  if (dryrunLocked(YTB.accessNow())) $('dryrun').textContent = 'Dry run 🔒';
-  YTB.access().then((x) => { $('dryrun').textContent = dryrunLocked(x) ? 'Dry run 🔒' : 'Dry run'; });
+  $('dryrun').textContent = dryrunLabel(YTB.accessNow());
+  YTB.access().then((x) => { $('dryrun').textContent = dryrunLabel(x); });
 });
 $('dryrun').addEventListener('click', async () => {
   if (!window.YTB) return;
   if (dryrunLocked(YTB.accessNow() || await YTB.access())) {
     const d = document.createElement('div'); d.className = 'ytb-modal';
-    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true"><button class="x" aria-label="Close">×</button>${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through this code line by line and watch every variable change. Part of Premium.' })}</div>`;
+    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true"><button class="x" aria-label="Close">×</button>${YTB.paywall({ title: 'Unlock the dry run visualiser', text: YTB.user ? `You've used today's ${YTB.freeDryRuns.max} free dry runs. They come back tomorrow, or run as many as you like with Premium.` : `Step through this code line by line and watch every variable change. Sign in for ${YTB.freeDryRuns.max} free runs a day, or get unlimited runs with Premium.` })}</div>`;
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.remove(); });
     document.body.appendChild(d); return;
   }
   if (!window.YTBDryRun) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = '../assets/dryrun.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
-  YTBDryRun.open(editor.get(), { stdin: $('stdin').value, lang: DR_LANG[currentLang], title: 'Dry run · ' + LANGS[currentLang].file });
+  const a = YTB.accessNow();
+  const beforeRun = dryrunPremium(a) ? null : async () => { // free: each run uses one of today's 3
+    if (!YTB.freeDryRuns.left()) { document.querySelector('.ytb-dr-modal')?.remove(); $('dryrun').textContent = dryrunLabel(a); $('dryrun').click(); return false; }
+    YTB.freeDryRuns.use(); $('dryrun').textContent = dryrunLabel(a); return true;
+  };
+  YTBDryRun.open(editor.get(), { stdin: $('stdin').value, lang: DR_LANG[currentLang], title: 'Dry run · ' + LANGS[currentLang].file, beforeRun });
 });
 $('reset').addEventListener('click', () => {
   if (!confirmReset()) return;

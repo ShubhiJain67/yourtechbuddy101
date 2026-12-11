@@ -11,6 +11,14 @@
   try { if (localStorage.getItem('ytb:side-mini') === '1') document.documentElement.classList.add('side-mini'); } catch (e) {}
   // course topic pages put their topic list inside the sidebar (ytb.js placeTopics); set the wider layout before the first paint so nothing jumps
   try { if (!document.documentElement.classList.contains('side-mini') && /^\/(dsa|lld|hld)\/[^/]+\/?$/.test(location.pathname) && matchMedia('(min-width: 901px)').matches) document.documentElement.classList.add('side-tree'); } catch (e) {}
+  // a track's overview (/dsa/, /lld/, /hld/): don't paint the empty topic layout the page also holds; the page script
+  // lifts this the moment it knows what to show (and it lifts itself after 4 s, so a script error never leaves a blank page)
+  try {
+    if (/^\/(dsa|lld|hld)\/$/.test(location.pathname) && !location.search) {
+      document.documentElement.classList.add('ov-first');
+      setTimeout(function () { document.documentElement.classList.remove('ov-first'); }, 4000);
+    }
+  } catch (e) {}
   // Sign-in wall: every page except those marked <html data-public> needs a signed-in visitor.
   // Hide the page before it paints; ytb.js then shows the sign-in screen (or lifts this if logins aren't set up).
   var root = document.documentElement, signedIn = false;

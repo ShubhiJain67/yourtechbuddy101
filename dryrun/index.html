@@ -34,6 +34,7 @@
   .dr-lock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
   .dr-lock .pw{margin:0}
   @media (max-width:860px){ .dr-lock{grid-template-columns:minmax(0,1fr)} }
+  .dr-free{margin:0 0 12px;padding:10px 14px;border:1px dashed var(--border-strong);border-radius:var(--r-sm);font-size:14.5px}
 </style>
 </head>
 <body>
@@ -44,6 +45,7 @@
 <main class="page">
   <div class="ph"><div><h1>Dry run visualiser</h1><p>Paste code in Python, Java, C++, C, Go or JavaScript and step through it line by line. See every variable change, which index each pointer is on, every function call and every print. Part of Premium.</p></div></div>
   <div id="lock" hidden></div>
+  <p class="dr-free" id="drfree" hidden></p>
   <div class="dr-ex" id="ex" role="group" aria-label="Examples" hidden></div>
   <div id="dr"></div>
   <p class="dr-tips">Tips: use small inputs, so the run stays short and readable. Keyboard: ← and → step back and forward; Ctrl/⌘ + Enter runs. Variables named i, j, lo, hi, mid, left, right, slow or fast are drawn under the array they point into. Python runs in your browser. Other languages run in a locked-down sandbox on our server and are not stored. A program must have a main function and finish within a few seconds.</p>
@@ -99,11 +101,20 @@
   const box = document.getElementById('ex');
   const unb64 = (s) => { try { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } catch { return ''; } };
   const draw = () => { box.innerHTML = names.map((n) => `<button type="button" aria-pressed="${n === pick}">${YTB.esc(n)}</button>`).join(''); };
-  let dr = null;
-  function start() {
+  let dr = null, free = false;
+  // free (signed in, no Premium): 3 runs a day, then the Premium box
+  const freeLine = () => { const n = YTB.freeDryRuns.left(), el = document.getElementById('drfree');
+    el.hidden = !free; el.innerHTML = n ? `<b>Free:</b> ${n} of ${YTB.freeDryRuns.max} dry runs left today. Premium runs as many as you like.` : `<b>That's today's ${YTB.freeDryRuns.max} free dry runs.</b> They come back tomorrow, or unlock unlimited runs with Premium.`; };
+  async function beforeRun() {
+    if (!free) return true;
+    if (!YTB.freeDryRuns.left()) { lockBox(); return false; }
+    YTB.freeDryRuns.use(); freeLine(); return true;
+  }
+  function start(isFree = false) {
+    free = isFree; freeLine();
     if (dr) return;
     document.getElementById('lock').hidden = true; box.hidden = false; draw();
-    dr = YTBDryRun.mount(document.getElementById('dr'), {
+    dr = YTBDryRun.mount(document.getElementById('dr'), { beforeRun,
       code: (fromLink && unb64(fromLink)) || EXL[lang][names[0]], lang, langs: LANGS,
       onLang(l) { lang = l; names = Object.keys(EXL[l]); pick = names[0]; draw(); dr.setLang(l); dr.setCode(EXL[l][pick]); },
     });
@@ -115,12 +126,18 @@
     <pre style="margin:0;padding:10px 12px;border-radius:10px;background:var(--bg);font:13px/1.6 var(--mono);overflow:auto"><span style="color:var(--faint)">3 </span>    while lo <= hi:
 <span style="display:block;background:rgba(20,120,140,.16);border-left:3px solid var(--accent)"><span style="color:var(--faint)">4 </span>        mid = (lo + hi) // 2</span><span style="color:var(--faint)">5 </span>        if nums[mid] == target:</pre>
     <div style="display:flex;gap:4px;flex-wrap:wrap;font:600 13px var(--mono)">${[2, 5, 8, 12, 16, 23, 37, 56].map((v, i) => `<span style="position:relative;min-width:30px;padding:6px 6px 18px;text-align:center;border:1px solid ${[4, 5, 7].includes(i) ? 'var(--accent)' : 'var(--border)'};border-radius:6px">${v}<small style="position:absolute;bottom:2px;left:0;right:0;font-size:10px;color:var(--accent)">${{ 4: 'lo', 5: 'mid', 7: 'hi' }[i] || ''}</small></span>`).join('')}</div>
-    <p class="fine" style="margin:0">The line running now, every variable, where each pointer sits, and every function call: step forward and back through code in 6 languages.</p></div>`;
+    <p class="fine" style="margin:0">The line running now, every variable, where each pointer sits, and every function call: step forward and back through code in 6 languages.</p>${YTB.user ? '' : '<p class="fine" style="margin:0"><b>Signed in, you get 3 free dry runs a day.</b></p>'}</div>`;
   function gate(a) {
     if (a && (a.unlocked || a.admin)) return start();
+    if (YTB.user && YTB.freeDryRuns.left()) return start(true);
+    if (YTB.user && dr) return start(true);
     if (dr) return;
+    lockBox();
+  }
+  function lockBox() {
     const lock = document.getElementById('lock'); lock.hidden = false;
     lock.innerHTML = `<div class="dr-lock">${PREVIEW}${YTB.paywall({ title: 'Unlock the dry run visualiser', text: 'Step through your own code line by line, in Python, Java, C++, C, Go or JavaScript. It is part of Premium, with everything else on the site.' })}</div>`;
+    if (dr) lock.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const known = YTB.accessNow();
   if (known) gate(known);

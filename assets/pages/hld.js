@@ -109,9 +109,26 @@ function buildSteps(it, design) {
     S.push(['You decide', () => decideBlock(it.tradeoffs)]);
   } else S.push(['Learn', learn]);
   S.push(['Quiz', () => quizBlock(it)]);
-  S.push([design ? 'Your turn' : 'Apply', () => `<div class="self"><b>${design ? 'Follow-up question' : 'Think it through'}</b><p>${esc(it.practice)}</p><div class="acts">${design ? `<a class="btn primary" href="${YTB.links.hldMock[it.key] ? mockHref(YTB.links.hldMock[it.key]) : '/practice/?track=hld'}">${YTB.links.hldMock[it.key] ? `Try the ${esc(it.name)} mock interview` : 'Try a system design mock interview'}</a>` : ''}<label class="selfdone"><input type="checkbox" id="self-done" ${YTB.solved.has('hld:' + keyOf()) ? 'checked' : ''}> I've worked it out</label></div></div>${it.levels ? `<h3 class="sub-h">What each level is expected to cover</h3><div class="lv">${['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('')}</div>` : ''}`]);
+  S.push([design ? 'Your turn' : 'Apply', () => `<div class="self"><b>${design ? 'Follow-up question' : 'Think it through'}</b><p>${esc(it.practice)}</p>${it.answer ? yourTurn(it) : ''}<div class="acts">${design ? `<a class="btn primary" href="${YTB.links.hldMock[it.key] ? mockHref(YTB.links.hldMock[it.key]) : '/practice/?track=hld'}">${YTB.links.hldMock[it.key] ? `Try the ${esc(it.name)} mock interview` : 'Try a system design mock interview'}</a>` : ''}<label class="selfdone"><input type="checkbox" id="self-done" ${YTB.solved.has('hld:' + keyOf()) ? 'checked' : ''}> I've worked it out</label></div></div>${it.levels ? `<h3 class="sub-h">What each level is expected to cover</h3><div class="lv">${['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('')}</div>` : ''}`]);
   return S;
 }
+// write your own answer to the follow-up, then compare it with what a strong answer covers (saved in this browser)
+function yourTurn(it) {
+  const k = 'ytb:hld-ans:' + it.key, mine = YTB.LS.get(k, '');
+  return `<div class="yt"><label for="yt-a" class="yt-l">Your answer <small>(a few lines; saved in this browser)</small></label>
+    <textarea id="yt-a" data-k="${esc(k)}" rows="5" placeholder="What changes in your design, and why?">${esc(mine)}</textarea>
+    <button type="button" class="btn sm" id="yt-go" ${mine.trim().length < 20 ? 'disabled' : ''}>Compare with a strong answer</button>
+    <div class="yt-ans" id="yt-ans" hidden><b>What a strong answer covers</b><ul>${it.answer.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <small>Tick off what you had. Anything missing is what an interviewer would push on.</small></div></div>`;
+}
+document.addEventListener('input', (e) => {
+  const t = e.target.closest('#yt-a'); if (!t) return;
+  YTB.LS.set(t.dataset.k, t.value); const b = document.getElementById('yt-go'); if (b) b.disabled = t.value.trim().length < 20;
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#yt-go')) return;
+  const a = document.getElementById('yt-ans'); a.hidden = false; e.target.closest('#yt-go').remove(); a.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
 const seenSteps = new Set();
 function drawStep() {
   seenSteps.add(keyOf() + ':' + step);
@@ -357,7 +374,7 @@ function route() {
     if (key || u.get('t') || u.get('p')) history.replaceState(null, '', url('')); // an unknown topic: the overview
     $('vid').innerHTML = ''; YTB.markNav('hld/'); delete document.body.dataset.ch; drawOverview(); return;
   }
-  overviewOn = false; $('ov').hidden = true; $('pl').hidden = false;
+  overviewOn = false; $('ov').hidden = true; $('pl').hidden = false; document.documentElement.classList.remove('ov-first');
   sec = hit.c;
   show(hit.i, true).then(() => {
     if (u.get('s') === 'quiz' && steps.length) { step = steps.findIndex(([n]) => n === 'Quiz'); drawStep(); }

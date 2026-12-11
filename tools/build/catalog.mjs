@@ -4,6 +4,7 @@ import path from 'node:path';
 import { runScripts, slug, fail } from './util.mjs';
 
 const FREE = 1; // the first topic of each chapter is free (same rule as the pages: assets/pages/*.js)
+const FREE_LLD = 3; // LLD: the first 3 of each chapter (assets/pages/lld.js)
 
 // a topic: { key, name, chapter: { key, title }, intro, free, sections: [{ h, items: [text] | [[question, answer]] , ol }] }
 // sections are the whole topic when it's free, and only the preview a visitor sees when it's Premium
@@ -60,7 +61,7 @@ function lld(src) {
   if (chapters.some((c) => !c)) fail('assets/lldtopics.js is missing one of the chapters oop, principles, concurrency (or assets/lldprojects.js is missing)');
   return {
     key: 'lld', title: 'Low level design', chapters: chapters.map((c) => ({ key: c.key, title: c.title, intro: c.intro, topics: c.items.map((it, i) => {
-      const free = i < FREE, p = it.pattern, pj = it.project;
+      const free = i < FREE_LLD, p = it.pattern, pj = it.project;
       if (pj) { // a project: what the page shows, minus the code
         const ss = free ? [{ h: 'Functional requirements', items: pj.fr }, { h: 'Non-functional requirements', items: pj.nfr }, { h: 'Questions to ask first', items: pj.questions },
           { h: 'Entities', items: pj.entities.map((e) => `${e.name}: ${e.info}`) }, { h: 'Design patterns to use', items: pj.patterns.map((x) => `${x.name}: ${x.why}`) }, { h: 'Must-know', items: pj.must }]

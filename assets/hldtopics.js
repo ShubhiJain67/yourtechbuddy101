@@ -2948,6 +2948,7 @@
     ],
     "tip": "Clean code generation without collisions and keeping the redirect path to one cache lookup.",
     "practice": "how do you stop people from guessing short codes to find private links?",
+    "answer": ["Make codes long and random: 7+ characters from a 62-letter alphabet drawn from a secure random source, never a counter, so there are trillions of codes and almost none are used.", "Rate-limit redirects per IP and alert on many 404s from one source: guessing shows up as a burst of misses.", "For truly private links, don't rely on the code alone: require sign-in or a second secret (a token in the link) and check access on redirect.", "Never list or sitemap private links, and let owners expire or revoke them."],
     "asks": [
      [
       "Why not use a hash of the long URL as the code?",
@@ -3018,6 +3019,7 @@
     ],
     "tip": "Atomic counters, the fail-open decision, and comparing two algorithms.",
     "practice": "limit OTP SMS to 3 per hour per phone number and 10 per day per IP. What changes?",
+    "answer": ["Keep two independent limits, each with its own key: phone → 3 per sliding hour, IP → 10 per day. A request must pass both.", "Use a sliding-window log or counter in Redis per key, with an atomic Lua script so check-and-increment can't race.", "Count only OTPs actually sent, and answer a blocked request with 429 and a Retry-After so the app can show a timer.", "Watch for abuse that spreads across phones from one IP (the per-IP limit) and many IPs for one phone (the per-phone limit)."],
     "asks": [
      [
       "Fail open or fail closed if Redis is down?",
@@ -3088,6 +3090,7 @@
     ],
     "tip": "Decoupling with queues per channel, idempotent sends and respecting user preferences.",
     "practice": "a campaign to 50M users must finish in 1 hour. Work out the send rate and how you scale workers.",
+    "answer": ["50M in 1 hour is about 14,000 sends per second on average; plan for a peak around 2×, so ~30k/s.", "Split the audience into batches (say 1,000 users each) on a queue; stateless workers pull batches, render and hand off to providers.", "Size workers from provider throughput: if one worker sends 500/s, you need ~60 workers, plus headroom, autoscaled on queue depth.", "Respect each provider's rate limits with per-channel queues, retry with backoff, and dedupe by (campaign, user) so a retry never double-sends."],
     "asks": [
      [
       "How do you avoid sending the same push twice?",
@@ -3157,6 +3160,7 @@
     ],
     "tip": "Separating metadata from content and handling expiry cleanly.",
     "practice": "How would you add syntax highlighting without slowing reads?",
+    "answer": ["Highlight once, at write time (or lazily on first read) in a background worker, and store the rendered HTML next to the raw text.", "Reads serve the stored HTML from the CDN/cache, so they cost the same as before.", "Alternatively ship the raw text and highlight in the browser: zero server cost, at some client CPU for huge pastes.", "Cap highlighting for very large pastes (show plain text past a size) so one paste can't stall a worker."],
     "asks": [
      [
       "Why put paste content in blob storage?",
@@ -3221,6 +3225,7 @@
     ],
     "tip": "Using a sorted set and explaining how to scale past one Redis node.",
     "practice": "Show a player their rank among their friends only. What changes?",
+    "answer": ["A global sorted set can't answer \"rank among friends\" directly: you need the scores of just that user's friends.", "Fetch the friend list (usually hundreds), read their scores in one batch (ZMSCORE / pipeline), and sort in memory: cheap at that size.", "Cache the friends' leaderboard per user for a short time and refresh on demand.", "For users with huge friend lists, precompute or cap to the top N friends by activity."],
     "asks": [
      [
       "Why not ORDER BY score in SQL?",
@@ -3305,6 +3310,7 @@
     ],
     "tip": "Enforcing usage limits correctly under concurrency.",
     "practice": "A code allows 1,000 uses and 5,000 people apply it in the same second. Walk through what your system does.",
+    "answer": ["Keep the remaining count in one place that can decrement atomically: a Redis DECR (or Lua script), or a database row with UPDATE ... SET left = left − 1 WHERE left > 0.", "Exactly 1,000 decrements succeed; the other 4,000 see zero and get a clear \"code fully used\" error.", "Make redemption idempotent per (user, code) so retries or double clicks don't use two.", "Write the redemption to the order in the same transaction (or reconcile Redis to the DB) so a crash can't lose or double-count a use."],
     "asks": [
      [
       "How do you stop a code being used more than its limit?",
@@ -3368,6 +3374,7 @@
     ],
     "tip": "Seeing that the write path is trivial and the read fan-out is the design.",
     "practice": "The SSE fleet goes down during the last over. What do clients see and how do they recover?",
+    "answer": ["Clients lose the stream and reconnect with exponential backoff and jitter, so the recovering fleet isn't stampeded.", "On reconnect they send Last-Event-ID; the server replays missed events from a short buffer (Redis stream), or the client fetches the current score snapshot first.", "Meanwhile the app keeps the last score on screen and falls back to polling a cached /score endpoint every few seconds.", "Spread SSE servers across zones behind a load balancer so one failure doesn't take the whole fleet."],
     "asks": [
      [
       "Polling or push for live scores?",
@@ -3413,6 +3420,7 @@
     ],
     "tip": "The connection registry, per-chat ordering and offline delivery.",
     "practice": "a user is logged in on phone and laptop. How does each device get every message once?",
+    "answer": ["Each message gets a per-conversation sequence number when it's stored; delivery is per device, not per user.", "The server fans out to every connected session of the recipient (phone and laptop are separate connections).", "Each device keeps its own last-seen sequence and, on reconnect, syncs everything after it, so offline devices catch up.", "Clients dedupe by message id, so a resend after a flaky ack never shows twice."],
     "asks": [
      [
       "How do you guarantee message order in a chat?",
@@ -3484,6 +3492,7 @@
     ],
     "tip": "Comparing push vs pull with numbers and solving the celebrity case.",
     "practice": "a user unfollows someone. What happens to the posts already in their feed cache?",
+    "answer": ["Update the follow graph first, so no new posts from that author fan out to this user.", "The posts already cached can be cleaned up two ways: a background job removes that author's post ids from the cached feed, or the feed is filtered at read time.", "Read-time filtering is the common choice: when posts are loaded, drop authors the user no longer follows and backfill so the page stays full. It's immediate and needs no big cache rewrite.", "A cleanup job can still tidy the cache later, so it doesn't keep the filtered posts forever."],
     "asks": [
      [
       "Push vs pull for a feed?",
@@ -3553,6 +3562,7 @@
     ],
     "tip": "Precomputing top-k per prefix instead of searching at read time.",
     "practice": "a news event makes a new query popular. How fast can it appear in suggestions in your design?",
+    "answer": ["If suggestions come from a trie rebuilt daily, a new trend can take up to a day: too slow for news.", "Add a fast path: stream recent queries (Kafka) into a sliding-window counter of the last minutes or hours.", "Merge trending candidates with the stable trie at query time, boosting fast-rising prefixes.", "With this, a spike can appear in minutes, limited by the counter window and cache TTLs."],
     "asks": [
      [
       "Why precompute top results per prefix?",
@@ -3619,6 +3629,7 @@
     ],
     "tip": "The upload → transcode → CDN pipeline and adaptive bitrate.",
     "practice": "a transcoding worker crashes halfway through a 2-hour video. How does your pipeline recover?",
+    "answer": ["Split the video into chunks (for example 10-second segments) and transcode each chunk as its own task.", "Tasks sit on a queue; a worker that crashes stops heartbeating, its task's lease expires and another worker retries just that chunk.", "Store finished chunks in object storage and track per-chunk status, so recovery resumes where it stopped.", "Make each task idempotent (same input, same output path), so a retry never corrupts the result."],
     "asks": [
      [
       "What is adaptive bitrate streaming?",
@@ -3690,6 +3701,7 @@
     ],
     "tip": "Preventing double booking with an atomic conditional update and handling hold expiry.",
     "practice": "two users click the same seat in the same millisecond. Walk through exactly what each sees.",
+    "answer": ["Both requests try to hold the seat with an atomic conditional write: UPDATE seats SET status='held', user=? WHERE id=? AND status='free' (or a Redis SETNX with a TTL).", "Exactly one update succeeds; that user sees the seat held for a few minutes to pay.", "The other gets 0 rows updated and sees \"this seat was just taken\", with the seat map refreshed.", "The hold expires if payment doesn't finish, returning the seat to free."],
     "asks": [
      [
       "How do you stop two users booking the same seat?",
@@ -3755,6 +3767,7 @@
     ],
     "tip": "Precomputed aggregates for a read-heavy page and the verified-purchase check.",
     "practice": "a moderator removes 1,000 fake reviews of one product. How does the average get corrected?",
+    "answer": ["Store the rating aggregate as count and sum (or a per-star histogram), not just the average.", "Removing a review subtracts its stars from the sum and 1 from the count; the average is sum ÷ count.", "For 1,000 removals, run a batch job that recomputes the aggregate from the remaining reviews and writes it once.", "Then invalidate the product's cached rating so pages show the corrected value."],
     "asks": [
      [
       "Why not compute the average with AVG() on every page load?",
@@ -3820,6 +3833,7 @@
     ],
     "tip": "Consistent hashing, the LRU structure inside a node, and hot-key handling.",
     "practice": "Implement LRU eviction in O(1). Which two data structures do you use and why?",
+    "answer": ["A hash map from key to node gives O(1) lookup.", "A doubly linked list ordered by recency gives O(1) move-to-front on access and O(1) removal of the tail on eviction.", "On get: find via the map, move the node to the head. On put: insert at the head; if over capacity, drop the tail and delete it from the map.", "A singly linked list or a heap would make removal O(n) or O(log n)."],
     "asks": [
      [
       "How does a node implement LRU in O(1)?",
@@ -3883,6 +3897,7 @@
     ],
     "tip": "Partitioned aggregation and the approximate-vs-exact trade-off.",
     "practice": "Why can merging each worker's local top 10 give a wrong global top 10, and how do you reduce the error?",
+    "answer": ["An item can be just outside the top 10 on every worker yet be in the true global top 10 once its counts are added up.", "So merging local top 10s can miss it entirely, or rank items wrongly.", "Reduce the error by having each worker send more than k (say top 100), or count with a Count-Min Sketch so everything has an estimate.", "For exact answers, route all events for an item to the same worker (shard by item) so each local count is complete."],
     "asks": [
      [
       "How do you count items in a stream with limited memory?",
@@ -3946,6 +3961,7 @@
     ],
     "tip": "Geospatial indexing and noticing the data is mostly static.",
     "practice": "The user zooms the map out to a whole city. How does your query change?",
+    "answer": ["The search area becomes huge, so querying fine geohash cells or radius search returns far too many places.", "Switch to a coarser index level (bigger geohash cells / higher quadtree level) for that zoom.", "Return clusters or only the top-ranked places per cell, not every place.", "Cache results per (cell, zoom), since many users view the same city map."],
     "asks": [
      [
       "How do you store places for nearby search?",
@@ -4010,6 +4026,7 @@
     ],
     "tip": "Partitioned scanning with leases and idempotent execution.",
     "practice": "A job must not overlap with its previous run if that run is still going. How do you enforce it?",
+    "answer": ["Before starting a run, take a lock for that job (a database row lease or Redis SET NX with a TTL).", "If the lock is held, the previous run is still going: skip this run or queue it, by the job's policy.", "The running worker renews the lease as a heartbeat; if it dies, the lease expires so the job isn't stuck forever.", "Use a fencing token so a worker that lost its lease can't keep writing results."],
     "asks": [
      [
       "How do you avoid two scanners enqueuing the same job?",
@@ -4076,6 +4093,7 @@
     ],
     "tip": "Chunking with content hashes, dedup and the change-notification flow.",
     "practice": "A user edits one line in a 1 GB file. How much data goes over the network in your design?",
+    "answer": ["Files are split into blocks (for example 4 MB), each identified by its content hash.", "Editing one line changes one block (or two at a boundary), so the client uploads only those, about 4 to 8 MB.", "With content-defined chunking, inserted bytes don't shift every later block, so this holds even for inserts.", "The server stores a new file version as the list of block hashes; unchanged blocks are shared."],
     "asks": [
      [
       "Why split files into chunks?",
@@ -4141,6 +4159,7 @@
     ],
     "tip": "The order state machine, dispatch with geo indexing and the real-time tracking path.",
     "practice": "The assigned partner's phone dies after pickup. What does each part of your system do?",
+    "answer": ["The partner's location stops updating; after a timeout the system marks them as lost contact.", "Ops and the customer see the last known location and an updated ETA; support is alerted.", "The order stays assigned, since the food is with that partner: reassigning would be wrong.", "When the phone comes back, it resyncs its state. Repeated loss for in-flight orders escalates to a call."],
     "asks": [
      [
       "How do you assign a delivery partner?",
@@ -4206,6 +4225,7 @@
     ],
     "tip": "Per-store inventory, atomic reservation and keeping browse reads off the inventory database.",
     "practice": "Two users checkout the last 1 unit of milk in the same store at the same moment. Walk through both requests.",
+    "answer": ["Stock per (store, item) is decremented atomically at checkout: UPDATE stock SET qty = qty − 1 WHERE qty > 0, or a Redis DECR with a check.", "The first request reserves the unit; the second sees zero and gets \"out of stock\" before payment.", "The reservation has a TTL so it's released if payment fails.", "Never show stock as confirmed until this reservation succeeds."],
     "asks": [
      [
       "How do you stop overselling?",
@@ -4270,6 +4290,7 @@
     ],
     "tip": "Date-range inventory modelling and the transactional check.",
     "practice": "How does your design change for Airbnb where each listing is unique (one unit) vs a hotel with 50 identical rooms?",
+    "answer": ["A hotel room type has an inventory count per night; booking decrements the count for each night of the stay.", "An Airbnb listing is a single unit, so a booking is an exclusive lock on the date range.", "Model it as availability per (listing, date) or as reservations with a no-overlapping-ranges constraint.", "Concurrency is stricter for single units: any two overlapping requests conflict, so use row locks on the dates or the exclusion constraint."],
     "asks": [
      [
       "How do you model availability over date ranges?",
@@ -4354,6 +4375,7 @@
     ],
     "tip": "Media pipeline and CDN, plus the counters for viral posts.",
     "practice": "A celebrity posts and gets 2M likes in 10 minutes. Trace the writes and how the count stays fast to read.",
+    "answer": ["Each like is written to a likes store keyed by (post, user), so duplicates are ignored.", "A counter is incremented asynchronously: batched or in Redis, so one post's hot row isn't hammered.", "For hot posts, shard the counter into N sub-counters and sum them on read.", "Reads serve a cached count that is a few seconds stale, which is fine for likes."],
     "asks": [
      [
       "How do you make images load fast worldwide?",
@@ -4416,6 +4438,7 @@
     ],
     "tip": "Time-based index partitioning and a fast ingest path.",
     "practice": "A hashtag explodes during an event. Which parts of your system feel it and how do you protect them?",
+    "answer": ["Ingestion and indexing get the spike first, then the hot shards for that hashtag.", "Buffer writes in Kafka so indexing absorbs the burst at its own pace.", "Cache results for the hot query for a few seconds: many users search the same hashtag.", "Add replicas for hot shards, and degrade gracefully (recent results first, fewer per page) under load."],
     "asks": [
      [
       "How is a tweet searchable within seconds?",
@@ -4480,6 +4503,7 @@
     ],
     "tip": "Comment tree storage and vote counting at scale.",
     "practice": "Load a 50k-comment thread: what does the first request return and what loads later?",
+    "answer": ["The first request returns the top-level comments ranked by score, each with only its first few replies and a reply count.", "Deeper replies and lower-ranked comments come later via \"load more\" links that fetch by parent id and cursor.", "Store comments with parent ids and precomputed scores so one level can be fetched quickly.", "Cache the first page of popular threads."],
     "asks": [
      [
       "How do you store nested comments?",
@@ -4544,6 +4568,7 @@
     ],
     "tip": "Sandboxing untrusted code and queueing for spikes.",
     "practice": "Someone submits code that forks processes forever. Which layers stop it?",
+    "answer": ["Run each submission in a sandbox with a process limit (cgroups pids.max or seccomp blocking fork), so a fork bomb hits the limit.", "CPU time and wall-clock limits kill it if it keeps running.", "A memory limit caps total memory.", "The sandbox runs in a throwaway container or VM with no network, destroyed after each run, so nothing leaks to the next one."],
     "asks": [
      [
       "How do you run untrusted code safely?",
@@ -4608,6 +4633,7 @@
     ],
     "tip": "Buffering for reliability and tiering for cost.",
     "practice": "One service starts logging 10× normal volume after a bad deploy. How does your pipeline protect everyone else?",
+    "answer": ["Rate-limit or sample per service at the collector, so one noisy service can't use everyone's capacity.", "Partition Kafka topics by service (or use quotas) so its backlog doesn't delay other services' logs.", "Drop or sample low-priority levels first (debug, info) and keep errors.", "Alert the owning team on the volume spike."],
     "asks": [
      [
       "Why put Kafka between agents and the index?",
@@ -4653,6 +4679,7 @@
     ],
     "tip": "Geospatial indexing and keeping location writes in memory.",
     "practice": "two riders are matched to the same driver at the same time. How do you stop it?",
+    "answer": ["Assigning a driver is an atomic conditional write: set driver.state = matched where state = available (row lock, compare-and-set or Redis SETNX).", "Only one match succeeds; the other rider's matcher sees the failure and picks the next candidate.", "Shard matching by area so each driver is owned by one matcher, which avoids most races in the first place.", "The driver's acceptance is a second confirmation step before the trip starts."],
     "asks": [
      [
       "How do you find nearby drivers fast?",
@@ -4718,6 +4745,7 @@
     ],
     "tip": "Idempotency, the state machine and reconciliation.",
     "practice": "the provider's webhook arrives twice and once never arrives. How does your design handle both?",
+    "answer": ["Webhooks are processed idempotently by provider event id: a duplicate is recognised and ignored.", "For one that never arrives, a reconciliation job polls the provider's API for payments still pending after N minutes.", "Payment state moves through a state machine (pending → paid/failed), so late or out-of-order events can't move it backwards.", "Every change is recorded in a ledger for audit."],
     "asks": [
      [
       "How do you make sure a payment is not charged twice?",
@@ -4788,6 +4816,7 @@
     ],
     "tip": "Separating source of truth from the search index and the retrieve-then-rank flow.",
     "practice": "an item goes out of stock. How quickly does search stop showing it, and how?",
+    "answer": ["Inventory changes publish an event (via change data capture or the inventory service).", "A consumer updates the item's in_stock flag in the search index within seconds.", "Search filters on in_stock, or ranks out-of-stock items lower.", "As a safety net, re-check stock when the product page or cart loads."],
     "asks": [
      [
       "How do you handle typos?",
@@ -4851,6 +4880,7 @@
     ],
     "tip": "Politeness, deduplication and the frontier design.",
     "practice": "how would you recrawl news sites every hour but personal blogs once a month?",
+    "answer": ["Give each site a recrawl interval based on how often it actually changes, tracked from past crawls.", "Schedule by next-due time in a priority queue: news sites come due hourly, blogs monthly.", "Use sitemaps, RSS and conditional GETs (ETag, If-Modified-Since) to make cheap checks.", "Keep per-domain politeness limits so frequent recrawls don't hammer one site."],
     "asks": [
      [
       "How do you avoid crawling the same URL twice?",
@@ -4916,6 +4946,7 @@
     ],
     "tip": "Combining partitioning, replication, quorums, versioning and failure handling coherently.",
     "practice": "A node is down for 2 hours. Trace what happens to writes for its keys and how it catches up when it returns.",
+    "answer": ["While the node is down, other replicas accept writes for its keys (sloppy quorum).", "Writes meant for it are stored as hints on another node (hinted handoff).", "When it returns, the hints are replayed to it.", "Anti-entropy with Merkle trees then repairs anything missed, and read repair fixes stale values on read."],
     "asks": [
      [
       "How does the store stay writable during failures?",
@@ -4981,6 +5012,7 @@
     ],
     "tip": "The log abstraction, replication with ISR and the consumer group model.",
     "practice": "A consumer crashes after processing a batch but before committing the offset. What happens and how do you make it safe?",
+    "answer": ["The offset wasn't committed, so after restart the consumer re-reads that batch: you get at-least-once delivery.", "The batch is processed twice unless processing is idempotent.", "Make it safe with an idempotency key per message (dedupe table), or by writing results and the offset in one transaction.", "Kafka's transactions give exactly-once for read-process-write within Kafka."],
     "asks": [
      [
       "Why is a log faster than a traditional queue?",
@@ -5045,6 +5077,7 @@
     ],
     "tip": "Why concurrent edits need OT or CRDTs, and routing a document to one session.",
     "practice": "User A inserts \"x\" at position 5 while B deletes position 2, both on version 10. Show what each client must do to converge.",
+    "answer": ["Both operations are based on version 10, so the server transforms them against each other (operational transformation).", "If B's delete at position 2 is ordered first, A's insert at 5 shifts to 4 (one character before it was removed).", "The server applies them in order and broadcasts the transformed operations with version numbers.", "Each client transforms its own pending operations against what it receives, so both converge to the same text."],
     "asks": [
      [
       "Why can't you just apply edits in the order they arrive?",
@@ -5110,6 +5143,7 @@
     ],
     "tip": "Accuracy for billing: dedupe, event-time windows and batch reconciliation.",
     "practice": "A data centre outage delays 10 minutes of clicks which arrive an hour late. How does your system count them correctly?",
+    "answer": ["Aggregate by event time, not arrival time, in windows.", "Late events update the old windows: keep windows open for an allowed lateness, or recompute them in a batch job.", "Dedupe clicks by click id, since retries can resend them.", "Mark the affected windows as revised so downstream billing uses the corrected totals."],
     "asks": [
      [
       "How do you avoid counting a click twice?",
@@ -5176,6 +5210,7 @@
     ],
     "tip": "Time-series storage, downsampling and the cardinality problem.",
     "practice": "A team adds user_id as a metric tag. Explain what happens to your system and how you guard against it.",
+    "answer": ["Every user id becomes a new time series, so cardinality explodes from thousands to millions.", "Memory, index size and query time blow up, and the ingester may fall over.", "Guard with per-metric cardinality limits that reject or drop new series past a threshold.", "Block high-cardinality labels like user_id in review, and suggest logs or traces for per-user data."],
     "asks": [
      [
       "Why a special time-series database?",
@@ -5241,6 +5276,7 @@
     ],
     "tip": "Shedding load before it reaches the core, and atomic stock control.",
     "practice": "Redis crashes 30 seconds into the sale. How do you avoid overselling or losing reservations?",
+    "answer": ["Redis holds the fast stock counter, but the source of truth is the database: reservations are also written durably or through a log.", "Run Redis with replication and persistence (AOF), so a failover keeps most state.", "On a crash, rebuild the counter from the database: stock minus confirmed and pending reservations.", "Pause sales briefly during recovery instead of guessing, which is what causes overselling."],
     "asks": [
      [
       "How do you prevent overselling?",
@@ -5306,6 +5342,7 @@
     ],
     "tip": "CDN-first delivery, pre-scaling and degrading gracefully at peak.",
     "practice": "Viewers jump from 20M to 45M in 5 minutes when a famous batter comes out. Which components feel it first?",
+    "answer": ["The CDN edge and origin feel it first (more segment requests), along with the manifest and segment origin.", "Pre-warm and scale the CDN ahead of a big moment; segments are cacheable, so the CDN absorbs most of it.", "The auth/entitlement API and chat or comment services get join spikes: cache tokens, and autoscale or shed chat.", "If needed, lower the default bitrate, since adaptive bitrate clients step down by themselves."],
     "asks": [
      [
       "Why is live harder than video on demand?",
@@ -5372,6 +5409,7 @@
     ],
     "tip": "Deterministic single-threaded matching, the sequencer and replayable logs.",
     "practice": "A buy limit order at ₹101 for 500 shares arrives; the sell side has 200 at ₹100 and 400 at ₹101. Walk through the matches.",
+    "answer": ["Sells are matched by price, then time: best (lowest) price first.", "First 200 shares at ₹100 (better than the ₹101 limit).", "Then 300 of the 400 at ₹101.", "The buy order is fully filled (500); 100 shares remain on the sell side at ₹101."],
     "asks": [
      [
       "Why is the matching engine single-threaded?",
@@ -5437,6 +5475,7 @@
     ],
     "tip": "The ledger model, atomic balance checks and cross-shard transfers.",
     "practice": "A transfer debits A, then the service crashes before crediting B (different shard). How does your design end up correct?",
+    "answer": ["Never do a cross-shard transfer as two independent writes.", "Use a saga or transfer log: record the transfer as pending, debit A, credit B, mark it complete, each step idempotent with a transfer id.", "On crash, a recovery worker finds pending transfers and completes the credit (or reverses the debit).", "Double-entry ledger entries make every step auditable."],
     "asks": [
      [
       "Why store a ledger and not just balances?",
@@ -5520,6 +5559,7 @@
     ],
     "tip": "Per-train-day partitioning, admission control and segment-aware inventory.",
     "practice": "Two users book the last seat on different segments (Delhi–Agra and Agra–Bhopal). Can both succeed? Show the data model that decides it.",
+    "answer": ["Yes, both can succeed: the seat is free on each segment separately.", "Model seat availability per (seat, segment) with the train's stops as ordered segments.", "Delhi–Agra uses the first segment and Agra–Bhopal the second; booking takes the seat only on its segments.", "Atomically check all segments of a journey are free and mark them, so overlapping journeys can't both take it."],
     "asks": [
      [
       "How do you avoid overselling at 10:00?",
@@ -5587,6 +5627,7 @@
     ],
     "tip": "Separating static (tiles, graph) from live (traffic) data, and precomputation for routing.",
     "practice": "A road closes due to an accident. Trace how routes for drivers already on that road change.",
+    "answer": ["Traffic and incident data marks the road segment closed (edge weight to infinity) in the live routing graph.", "Active navigation sessions on affected routes are notified.", "Their routes are recomputed from the current position; drivers get a reroute prompt.", "Routes not using that segment are unchanged."],
     "asks": [
      [
       "Why not run Dijkstra for every route request?",
@@ -5656,6 +5697,7 @@
     ],
     "tip": "User-partitioned storage and the spam pipeline.",
     "practice": "One email with a 10 MB attachment is sent to 50,000 users in your system. How much do you store?",
+    "answer": ["Store the 10 MB attachment once in object storage.", "Each of the 50,000 mailbox entries references it (content-addressed by hash) instead of copying it.", "Total stored is about 10 MB plus small per-mailbox metadata, not 500 GB.", "Reference counting deletes the blob only when the last copy is deleted."],
     "asks": [
      [
       "How do you store a billion mailboxes?",
@@ -5720,6 +5762,7 @@
     ],
     "tip": "Scatter-gather with tail-latency control and multi-stage ranking.",
     "practice": "A query fans out to 1,000 shards and one is slow. What does the user experience and how do you prevent it?",
+    "answer": ["Without care, the slowest shard sets the latency for every query (tail latency).", "Send hedged or backup requests to a replica if a shard is slow.", "Set a deadline: answer with the results from the shards that responded in time.", "Replicate shards and drop the occasional straggler's results; for most queries the loss is unnoticeable."],
     "asks": [
      [
       "Why does fan-out hurt tail latency?",
@@ -5783,6 +5826,7 @@
     ],
     "tip": "The multi-stage funnel, online/offline split and how success is measured.",
     "practice": "A user binge-watches a new genre tonight. How quickly does your home page reflect it, and through which path?",
+    "answer": ["A real-time path: streaming events update the user's short-term signals (recently watched genres) within minutes.", "The ranking model uses these signals at request time to blend in the new genre.", "The batch path (nightly retraining and candidate generation) picks it up the next day.", "Cache invalidation on the home page lets it change on the next visit."],
     "asks": [
      [
       "What are the stages of a recommender?",
@@ -5848,6 +5892,7 @@
     ],
     "tip": "Retrieval quality, permissions, evaluation and cost, beyond \"call the LLM\".",
     "practice": "An employee asks about a salary document they don't have access to. Trace how your system makes sure it is never used in the answer.",
+    "answer": ["Store access permissions as metadata on every document chunk when it is indexed.", "At query time, filter retrieval by the user's permissions before ranking, so the vector search can't return chunks they can't see.", "Never rely on the language model to hide content: restricted chunks must never reach the prompt.", "Log retrievals for audit, and test with access-control red-team queries."],
     "asks": [
      [
       "How do you enforce document permissions in RAG?",
@@ -5914,6 +5959,7 @@
     ],
     "tip": "Signalling vs media separation, SFU and simulcast.",
     "practice": "One participant is on weak 3G. How does your system keep the call good for everyone else?",
+    "answer": ["Use an SFU so each client sends one stream and the server forwards it.", "With simulcast, each sender uploads several qualities, and the SFU sends the weak user only a low-quality layer.", "Congestion control adapts the weak user's own upload (lower resolution or audio only).", "Others aren't held back: no shared mixing, so one slow link only affects that user."],
     "asks": [
      [
       "Why UDP for video calls?",
@@ -5980,6 +6026,7 @@
     ],
     "tip": "Strict latency budget, auction logic and budget pacing.",
     "practice": "An advertiser has ₹10,000 per day. How do you avoid spending it all in the first hour, and avoid overspending at all?",
+    "answer": ["Pace the budget: spread it across the day by targeting a spend rate (budget ÷ remaining time).", "Enter only a fraction of auctions, adjusted by a feedback controller from actual spend.", "Prevent overspending with an atomic budget counter checked before bidding, plus a reservation for in-flight bids.", "Stop bidding when the remaining budget can't cover a max bid, and reconcile with actual spend."],
     "asks": [
      [
       "How do you choose which ad to show?",
