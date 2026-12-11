@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BuildError, marked, runSource } from './build/util.mjs';
 import { splitData } from './build/data.mjs';
+import { crossLinks } from './build/xlinks.mjs';
 import { catalog } from './build/catalog.mjs';
 import { generatePages, sitemap } from './build/pages.mjs';
 import { minify } from './build/minify.mjs';
@@ -37,6 +38,7 @@ try {
   fs.mkdirSync(OUT, { recursive: true });
   copy(SRC, OUT);
   const info = splitData(SRC, OUT);
+  info.push(crossLinks(SRC, OUT));
   // the pages load the split files; the big source files aren't needed on the published site
   for (const f of ['assets/dsa.js', 'assets/hldtopics.js']) fs.rmSync(path.join(OUT, f), { force: true });
 
@@ -47,6 +49,8 @@ try {
   const nav = Object.fromEntries(tracks.map((t) => [t.key, t.chapters.map((c) => [c.key, c.title, c.topics[0].key])]));
   const n = marked(ytb, 'NAV', 'assets/ytb.js');
   ytb = n.before + JSON.stringify(nav) + n.after;
+  const xv = marked(ytb, 'XLV', 'assets/ytb.js');
+  ytb = xv.before + JSON.stringify(crossLinks.version) + xv.after;
   fs.writeFileSync(ytbFile, ytb);
   const meta = marked(ytb, 'META', 'assets/ytb.js').body;
   const topicMeta = runSource(`${meta}\nwindow.topicMeta = topicMeta;`, 'ytb.js (topic titles)').topicMeta;

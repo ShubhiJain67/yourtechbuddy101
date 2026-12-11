@@ -158,6 +158,7 @@
 <script src="../assets/config.js"></script>
 <script src="../assets/ytb.js"></script>
 <script src="../assets/companies.js"></script>
+<script src="../assets/gen/xlinks.js"></script>
 <script>
   const C = YTBCompanies, esc = YTB.esc, root = document.getElementById('root');
   const PAT = { Singleton: 'singleton', Factory: 'factory', 'Abstract Factory': 'abstract-factory', Builder: 'builder', Strategy: 'strategy', State: 'state', Observer: 'observer', Composite: 'composite', 'Chain of Responsibility': 'chain', Decorator: 'decorator', Adapter: 'adapter', Command: 'command' };
@@ -244,13 +245,16 @@
     drawTabs();
   }
   const lcKey = (i) => { const l = (i.links || []).find(([, u]) => /leetcode\.com\/problems\//.test(u)); return l ? YTB.solved.key(l[1]) : ''; };
+  // LLD mocks open inside their project page, like everywhere else on the site; system design mocks open the practice room
+  const mockHref = (i) => i.track === 'lld' && window.YTBXL && YTBXL.names['lld:' + i.practice.slug]
+    ? `../lld/${encodeURIComponent(i.practice.slug)}/?mock=new` : `../practice/session.html?p=${encodeURIComponent(i.practice.slug)}`;
   function itemHtml(i) {
     const st = store(co.key), done = !!st[i.id] || YTB.solved.has(lcKey(i));
     const chips = [
-      i.practice ? `<a class="mock ${i.practice.closest ? 'closest' : ''}" href="../practice/session.html?p=${encodeURIComponent(i.practice.slug)}">${i.practice.closest ? 'Practise a similar mock' : 'Practise in a mock interview'}</a>` : '',
-      i.site ? `<a class="own" href="../${i.site}">On this site</a>` : '',
+      i.practice ? `<a class="mock ${i.practice.closest ? 'closest' : ''}" href="${mockHref(i)}">${i.practice.closest ? 'Practise a similar mock' : 'Practise in a mock interview'}</a>` : '',
+      i.site ? `<a class="own" href="../${esc(i.site.href)}">${i.site.name ? `Learn: ${esc(i.site.name)}` : 'On this site'}</a>` : '',
       ...i.links.map(([n, u]) => `<a class="ext" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)} ↗</a>`),
-      ...[...new Set(i.patterns.map((p) => p[0]))].map((p) => PAT[p] ? `<a class="pat" href="../patterns/?p=${PAT[p]}">${esc(p)}</a>` : `<span class="pat">${esc(p)}</span>`),
+      ...[...new Set(i.patterns.map((p) => p[0]))].map((p) => PAT[p] ? `<a class="pat" href="../lld/${PAT[p]}/">${esc(p)}</a>` : `<span class="pat">${esc(p)}</span>`),
     ].filter(Boolean).join('');
     return `<li class="it ${i.star ? '' : 'nostar'} ${done ? 'done' : ''}">
       <input type="checkbox" id="${esc(i.id)}" data-id="${esc(i.id)}" ${done ? 'checked' : ''}>

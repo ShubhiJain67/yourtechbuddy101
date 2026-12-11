@@ -87,6 +87,7 @@ function showNow(i, replace) {
     : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, it.flow && 'Diagram', `${it.asks.length} interview questions with answers`, 'A practice question'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
   $('name').textContent = it.name; $('line').textContent = it.line;
   $('cat').hidden = !design; $('cat').textContent = design ? `${it.level} design` : '';
+  relatedFor(it, design, locked);
   steps = buildSteps(it, design); step = 0; drawStep();
   drawMark();
   YTB.showTopic('hld', it.key, it.name, it.line);
@@ -108,7 +109,7 @@ function buildSteps(it, design) {
     S.push(['You decide', () => decideBlock(it.tradeoffs)]);
   } else S.push(['Learn', learn]);
   S.push(['Quiz', () => quizBlock(it)]);
-  S.push([design ? 'Your turn' : 'Apply', () => `<div class="self"><b>${design ? 'Follow-up question' : 'Think it through'}</b><p>${esc(it.practice)}</p><div class="acts">${design ? '<a class="btn primary" href="/practice/?track=hld">Try a system design mock interview</a>' : ''}<label class="selfdone"><input type="checkbox" id="self-done" ${YTB.solved.has('hld:' + keyOf()) ? 'checked' : ''}> I've worked it out</label></div></div>${it.levels ? `<h3 class="sub-h">What each level is expected to cover</h3><div class="lv">${['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('')}</div>` : ''}`]);
+  S.push([design ? 'Your turn' : 'Apply', () => `<div class="self"><b>${design ? 'Follow-up question' : 'Think it through'}</b><p>${esc(it.practice)}</p><div class="acts">${design ? `<a class="btn primary" href="${YTB.links.hldMock[it.key] ? mockHref(YTB.links.hldMock[it.key]) : '/practice/?track=hld'}">${YTB.links.hldMock[it.key] ? `Try the ${esc(it.name)} mock interview` : 'Try a system design mock interview'}</a>` : ''}<label class="selfdone"><input type="checkbox" id="self-done" ${YTB.solved.has('hld:' + keyOf()) ? 'checked' : ''}> I've worked it out</label></div></div>${it.levels ? `<h3 class="sub-h">What each level is expected to cover</h3><div class="lv">${['SDE2', 'SDE3', 'Staff'].map((l, i) => `<div><b>${l}</b>${esc(it.levels[i])}</div>`).join('')}</div>` : ''}`]);
   return S;
 }
 const seenSteps = new Set();
@@ -203,6 +204,43 @@ $('pane').addEventListener('click', (e) => {
   const pop = $('dgpop'); pop.hidden = false;
   pop.innerHTML = `<b>${esc(bx.textContent)} · ${esc(t)}</b>${esc(d)}${tp && tp.it !== sec.items[idx] ? ` <a href="${url(tp.it.key)}">Learn: ${esc(tp.it.name)} →</a>` : ''}`;
 });
+
+/* ---------- links to other sections, at the end of the topic ---------- */
+// the concepts a design's diagram uses: specific tech by name (Redis, Kafka, CDN…), else what the box is (cache, queue, storage…).
+// Clients and plain services are left out: every design has them.
+function conceptsOf(design) {
+  const out = [];
+  for (const line of (design.flow || '').split('\n')) for (const x of line.split(/→|⇄/)) {
+    const t = x.replace(/^[A-Z][A-Za-z ]{1,24}:\s+/, '').trim(); if (!t) continue;
+    const kind = kindOf(t), named = TOPIC_OF.find(([re]) => re.test(t));
+    const k = named ? named[1] : kind === 'client' || kind === 'svc' ? null : (WHAT[kind] || [])[2];
+    if (k && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+const designsCh = () => CHAPTERS.find((c) => c.key === 'designs');
+const mockHref = (slug) => `/practice/session.html?p=${encodeURIComponent(slug)}`;
+function relatedFor(it, design, locked) {
+  YTB.related([]);
+  if (locked) return;
+  const mock = YTB.links.hldMock[it.key], rows = [];
+  if (mock) rows.push(['Practise it', [[`${it.name}: AI mock interview`, mockHref(mock), 'Design it yourself, get a review']]]);
+  if (design) {
+    const l = YTB.links.hldLld[it.key];
+    if (l) rows.push(['The same product as an LLD project', [[`Classes and code for ${it.name}`, `/lld/${l}/`, 'One machine, the object design']]]);
+    rows.push(['Concepts this design uses', conceptsOf(it).map(findTopic).filter(Boolean).map((tp) => [tp.it.name, url(tp.it.key)])]);
+    YTB.related(rows);
+    return;
+  }
+  YTB.related(rows);
+  // a concept: the designs whose diagram uses it (the designs chapter may still need loading)
+  const dc = designsCh(); if (!dc) return;
+  (T.loaded(dc.key) ? Promise.resolve() : T.load(dc.key)).then(() => {
+    if (sec.items[idx] !== it) return; // the reader has moved on
+    const uses = dc.items.filter((d) => conceptsOf(d).includes(it.key));
+    if (uses.length) YTB.related([...rows, [`Used in ${uses.length === 1 ? 'this design' : `these ${uses.length} designs`}`, uses.map((d) => [d.name, url(d.key)])]]);
+  }).catch(() => {});
+}
 
 function drawMark() {
   const done = !!read()[keyOf()];

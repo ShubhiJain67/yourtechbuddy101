@@ -952,6 +952,34 @@
   });
   const thumb = (id, q = 'mqdefault') => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${q}.jpg`;
 
+  /* ---------- links between sections ---------- */
+  // system design page → its AI mock interview (practice problem slug); the mock links back
+  const HLD_MOCK = { 'url-shortener': 'url-shortener', chat: 'chat-app', 'news-feed': 'news-feed', notifications: 'notification-system',
+    youtube: 'video-streaming', uber: 'ride-hailing', leaderboard: 'leaderboard', 'rate-limiter': 'distributed-rate-limiter', typeahead: 'typeahead',
+    'web-crawler': 'web-crawler', 'hotel-booking': 'hotel-reservation', 'metrics-monitoring': 'metrics-monitoring', 'job-scheduler': 'job-scheduler',
+    'distributed-cache': 'distributed-cache', 'ticket-booking': 'event-ticketing', payments: 'payment-system', dropbox: 'cloud-storage',
+    'food-delivery': 'food-delivery-platform', 'google-docs': 'collaborative-editor', 'unique-ids': 'unique-id-generator' };
+  // the same product as an LLD project (classes, one machine) and as a system design (many machines)
+  const LLD_HLD = { 'rate-limiter': 'rate-limiter', 'lru-cache': 'distributed-cache', 'pub-sub': 'message-queue', 'logging-framework': 'distributed-logging',
+    'food-delivery': 'food-delivery', 'hotel-booking': 'hotel-booking', bookmyshow: 'ticket-booking', 'digital-wallet': 'digital-wallet',
+    'cab-booking': 'uber', 'file-system': 'dropbox' };
+  const flip = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
+  const links = { hldMock: HLD_MOCK, mockHld: flip(HLD_MOCK), lldHld: LLD_HLD, hldLld: flip(LLD_HLD) };
+  // the "related" block at the end of a topic, just above Mark as read. rows: [title, [[label, href, note?], …]]; empty rows are dropped
+  function related(rows) {
+    const m = document.getElementById('markrow'); if (!m) return;
+    let el = document.getElementById('xl');
+    if (!el) { el = document.createElement('section'); el.id = 'xl'; el.className = 'xl'; el.setAttribute('aria-label', 'Related on this site'); m.before(el); }
+    const keep = (rows || []).filter((r) => r && r[1] && r[1].length);
+    el.hidden = !keep.length;
+    el.innerHTML = keep.map(([t, xs]) => `<div class="xl-row"><b>${esc(t)}</b><div class="xl-chips">${xs.map(([l, h, n]) => `<a class="xl-c" href="${esc(h)}">${esc(l)}${n ? `<small>${esc(n)}</small>` : ''}</a>`).join('')}</div></div>`).join('');
+  }
+  // the build's cross-link data (assets/gen/xlinks.js), loaded once when a page first asks
+  let xlP = null;
+  const xlinks = () => xlP || (xlP = window.YTBXL ? Promise.resolve(window.YTBXL) : new Promise((ok) => {
+    const s = document.createElement('script'); s.src = ROOT + 'assets/gen/xlinks.js?v=' + /*BUILD:XLV*/'dev'/*END:XLV*/; s.onload = () => ok(window.YTBXL || null); s.onerror = () => ok(null); document.head.appendChild(s);
+  }));
+
   window.YTB = {
     config: CFG, apiOn, authOn, root: ROOT, api, esc, LS,
     get session() { return session; },
@@ -959,7 +987,7 @@
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
     learnState, inPage, topicUrl, chapterUrl, topicMeta, showTopic, pathTopic, setMeta, syncState, track, nudgeSignIn, perks, solved, creatorLine, nowPrice, saleLive, saleCfg, saleLeft, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
-    get theme() { return getTheme(); }, icon, thumb,
+    get theme() { return getTheme(); }, icon, thumb, links, related, xlinks,
   };
 
   /* Sign-in wall (theme.js hides locked pages before paint). Logins not set up → nothing to sign in with, so show the page. */

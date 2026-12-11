@@ -553,6 +553,16 @@
   const LIST = [AMAZON, GOOGLE, ADOBE];
   const TRACKS = [['dsa', 'DSA'], ['lld', 'LLD'], ['hld', 'HLD'], ['lp', 'Leadership principles']];
 
+  /* The lesson on this site that teaches an item: the company's own pick first, else the build's match
+     (assets/gen/xlinks.js, from the topics' practice problems and names). { href, name } or null. */
+  function lesson(co, track, name) {
+    const X = window.YTBXL, own = (co.site || {})[name];
+    if (own) { const k = (own.match(/^dsa\/([\w-]+)/) || [])[1]; return { href: own, name: (X && k && X.names[k]) || '' }; }
+    const k = X && (X[track] || {})[X.norm(name)];
+    if (!k) return null;
+    return track === 'dsa' ? { href: `dsa/${k}/`, name: X.names[k] } : { href: `${track}/${k}/`, name: X.names[track + ':' + k] };
+  }
+
   /* Flatten one company's track into groups → sections → items with stable ids. */
   function items(co, track) {
     return (co[track] || []).map((g) => ({
@@ -565,7 +575,7 @@
           const p = (co.practice || {})[name];
           return {
             id: `${track}:${name}`, name, hint: hint || '', star,
-            links: (co.links || {})[name] || [], premium: (co.premium || []).includes(name), site: (co.site || {})[name] || null,
+            links: (co.links || {})[name] || [], premium: (co.premium || []).includes(name), site: lesson(co, track, name), track,
             practice: p ? { slug: p.replace(/^~/, ''), closest: p.startsWith('~') } : null,
             patterns: (co.patterns || {})[name] || [],
           };

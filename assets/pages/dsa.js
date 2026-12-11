@@ -130,6 +130,12 @@ function show(key) {
   $('lockbox').hidden = !locked; $('tbody').hidden = locked; $('intent').hidden = false;
   $('cat').textContent = t.cat; $('cat').hidden = t.cat === ch.title; /* the page heading already says it */ $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
   YTB.showTopic('dsa', t.key, t.name, t.intent);
+  // which company lists ask this topic's problems (worked out at build time, assets/gen/xlinks.js)
+  YTB.related([]);
+  if (!locked) YTB.xlinks().then((X) => {
+    const cos = X && X.asked[t.key];
+    if (cos && cos.length && $('name').textContent === t.name) YTB.related([['Asked at', cos.map((c) => [X.cos[c] || c, `/companies/?c=${c}&t=dsa`])]]);
+  });
   $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
   if (t.viz && !locked) showViz(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }
   $('cx').hidden = !t.cx;

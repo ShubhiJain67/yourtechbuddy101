@@ -443,7 +443,7 @@
                 <span class="emb-tools">${usage ? `<span>AI reviews left today: ${Math.max(0, usage.limit - usage.used)}/${usage.limit}</span>` : ''}${Object.keys(attempt.reviews).length ? `<button class="btn sm" data-act="report">${attempt.report ? 'View summary' : 'Finish & see summary'}</button>` : ''}</span>
                 ${Object.keys(attempt.reviews).length
                   ? `<span class="lvl" title="Your answers are judged against this level's bar">Judged at the ${LEVELS[attempt.level || 'sde2'].label} bar</span>`
-                  : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}</div></div>
+                  : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}${YTB.links && YTB.links.mockHld[p.slug] ? `<a class="lvl read-d" href="/hld/${YTB.links.mockHld[p.slug]}/">Read the design ↗</a>` : ''}</div></div>
           <ol class="steps" aria-label="Interview steps">
             ${STEPS.map((s, i) => {
               const r = attempt.reviews[s.id];

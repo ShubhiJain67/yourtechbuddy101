@@ -94,6 +94,7 @@ async function show(i, replace) {
     : preview('Key ideas', it.points.slice(0, 3), [`${it.points.length} key ideas`, 'Runnable Java example', 'What interviewers look for', 'A practice task'])) + YTB.paywall({ compact: true, title: `Unlock ${it.name}`, text: 'This topic is part of Premium. Only the first topic of every chapter is free.' });
   drawMark();
   $('name').textContent = it.name; $('line').textContent = it.line;
+  relatedFor(it, locked);
   const p = it.pattern;
   $('pat').hidden = !p; $('cat').hidden = !p; $('java').hidden = true;
   $('tbody').classList.toggle('is-proj', !!it.project);
@@ -186,10 +187,26 @@ function projectHtml(it) {
     + `<div class="pj-two">${card('Functional requirements', '✓', li(P.fr))}${card('Non-functional requirements', '⚙', li(P.nfr))}</div>`
     + card('Questions to ask first', '?', `<div class="pj-qs">${P.questions.map((q, i) => `<div class="pj-q"><span>${i + 1}</span>${esc(q)}</div>`).join('')}</div>`)
     + card('Entities', '▣', `<div class="pj-ents">${P.entities.map((e) => `<div><b>${esc(e.name)}</b><span>${esc(e.info)}</span></div>`).join('')}</div>`)
-    + card('Design patterns to use', '◇', `<div class="pj-pats">${P.patterns.map((x) => `<div><b>${esc(x.name)}</b><span>${esc(x.why)}</span></div>`).join('')}</div>`)
+    + card('Design patterns to use', '◇', `<div class="pj-pats">${P.patterns.map((x) => { const pt = patternOf(x.name); return `<div>${pt ? `<a href="${url(pt.key)}" title="Learn the ${esc(pt.name)} pattern">${esc(x.name)}</a>` : `<b>${esc(x.name)}</b>`}<span>${esc(x.why)}</span></div>`; }).join('')}</div>`)
     + card('Must-know: take care of these', '!', `<div class="pj-must">${P.must.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`, 'warn')
     + card('Implementation of the core', '{ }', `<p class="pj-impl-t">${esc(P.impl.title)}</p><details class="code" open><summary>Java</summary><pre tabindex="0">${esc(P.impl.java)}</pre></details>
         <div class="acts"><a class="btn primary" href="/playground/#lang=java&code=${b64(P.impl.java)}">▶ Run this code</a>${gh}</div>`);
+}
+// a pattern named in a project ("Factory", "Chain of Responsibility (…)") → that pattern's lesson
+const patternOf = (name) => YTB.match(name, PX.list, (x) => [x.name, ...(x.aliases || [])]);
+// links to other sections at the end of the topic: pattern ↔ the projects that use it, project ↔ the same product as a system design
+function relatedFor(it, locked) {
+  if (locked) return YTB.related([]);
+  const rows = [];
+  if (it.pattern) {
+    const uses = PROJECTS.items.map((pj) => [pj, pj.project.patterns.find((x) => patternOf(x.name) === it.pattern)]).filter(([, x]) => x);
+    rows.push([`Used in ${uses.length === 1 ? 'this project' : `these ${uses.length} projects`}`, uses.map(([pj, x]) => [pj.name, url(pj.key), uses.length <= 6 ? x.why : ''])]);
+  }
+  if (it.project) {
+    const h = YTB.links.lldHld[it.key];
+    if (h) rows.push(['The same product as a system design', [[`Design ${it.name} at scale`, `/hld/${h}/`, 'Many servers, millions of users']]]);
+  }
+  YTB.related(rows);
 }
 // the mock interview page is a separate page: fetch it (and its scripts) quietly in the background, once
 function prefetchMock() {

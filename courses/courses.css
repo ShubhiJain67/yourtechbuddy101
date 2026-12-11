@@ -828,3 +828,19 @@ body.drawer-open .ytb-sbar{display:none}
 /* the menu's divider line is for the open drawer; in the closed phone header it only took 28px of the row */
 @media (max-width:900px){ body.shell:not(.drawer-open) > header .sn-div{display:none} }
 @media (max-width:340px){ body.shell:not(.drawer-open) > header .sn-brand span{display:none} }
+/* ---- Related on this site: the links to other sections at the end of a topic (YTB.related) ---- */
+.xl{display:grid;gap:14px;margin:6px 0 18px;padding:18px 20px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
+.xl-row{display:grid;gap:8px}
+.xl-row > b{font:600 14px var(--sans);color:var(--muted)}
+.xl-chips{display:flex;flex-wrap:wrap;gap:8px}
+.xl-c{display:inline-flex;flex-direction:column;gap:2px;padding:9px 13px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel2);color:var(--text);font:600 15px var(--sans);text-decoration:none;max-width:100%;transition:border-color .15s,transform .15s}
+.xl-c small{font:400 13.5px var(--sans);color:var(--muted)}
+.xl-c:hover{border-color:var(--accent);transform:translateY(-1px)}
+.xl-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){ .xl-c,.xl-c:hover{transition:none;transform:none} }
+/* project page: a pattern's name links to its lesson */
+.pj-pats a{font-weight:700;color:var(--accent);text-decoration:none}
+.pj-pats a:hover{text-decoration:underline}
+/* mock interview: back to the system design page */
+a.read-d{color:var(--accent);text-decoration:none;font-weight:600}
+a.read-d:hover{text-decoration:underline}
