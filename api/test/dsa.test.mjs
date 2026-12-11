@@ -32,9 +32,9 @@ async function token(secret, uid, email) {
 }
 
 test('DSA coding round: run data is public, code goes straight to review with the test results, admin saves keep the tests', async () => {
-  const DB = d1(), prompts = [];
+  const DB = d1(), prompts = [], systems = [];
   DB.db.prepare("INSERT INTO users (id, google_sub, email, name, created_at, last_login) VALUES (1, 'g1', 'boss@x.co', 'Boss', 0, 0)").run();
-  const AI = { run: async (_m, { messages }) => { prompts.push(messages[1].content); return { response: { score: 7, verdict: 'ready', summary: 'Good.', strengths: ['clear'], gaps: [], followUp: 'What if sorted?', nextLevel: '', question: 'The array is now sorted: use O(1) extra space.', focus: 'space', answer: 'Yes, it can be empty.', kind: 'answered' } }; } };
+  const AI = { run: async (_m, { messages }) => { prompts.push(messages[1].content); systems.push(messages[0].content); return { response: { score: 7, verdict: 'ready', summary: 'Good.', strengths: ['clear'], gaps: [], followUp: 'What if sorted?', nextLevel: '', question: 'The array is now sorted: use O(1) extra space.', focus: 'space', answer: 'Yes, it can be empty.', kind: 'answered' } }; } };
   const env = { DB, AI, SESSION_SECRET: 's', ADMIN_EMAILS: 'boss@x.co', ALLOWED_ORIGINS: 'https://yourtechbuddy101.com' };
   const tok = await token('s', 1, 'boss@x.co');
   const call = async (p, method = 'GET', body, ok = 200) => {
@@ -51,6 +51,7 @@ test('DSA coding round: run data is public, code goes straight to review with th
   // the chat sits on the approach step and uses its checklist
   await call(`/api/practice/attempts/${attempt.id}/ask`, 'POST', { question: 'Can the input be empty?' });
   assert.match(prompts.at(-1), /What a good candidate clarifies here[\s\S]*hash map/i);
+  assert.doesNotMatch(systems.at(-1), /3 floors/); assert.match(systems.at(-1), /n is up to 10\^5/);   // the DSA example, not the parking lot's
   await call(`/api/practice/attempts/${attempt.id}/review`, 'POST', { step: 'approach', answers: { approach: 'Brute force checks every pair, O(n^2). Better: one pass with a hash map of value to index. O(n) time.' } });
   assert.match(prompts.at(-1), /Clarifying questions the candidate asked you[\s\S]*Can the input be empty/);
   assert.match(prompts.at(-1), /never ask for code here/);
@@ -62,6 +63,9 @@ test('DSA coding round: run data is public, code goes straight to review with th
   assert.doesNotMatch(prompts.at(-1), /implement ONLY these methods/);
   await call(`/api/practice/attempts/${attempt.id}/review`, 'POST', { step: 'complexity', answers: { complexity: 'O(n) time, O(n) space. Dry run on [2,7,11,15] target 9 returns [0,1].' } });
   const tw = await call(`/api/practice/attempts/${attempt.id}/twist`, 'POST', {});
+  assert.match(prompts.at(-1), /Candidate's solution/);                                        // not "design"
+  assert.match(prompts.at(-1), /forces a different approach/);                                 // the DSA follow-up levels
+  assert.doesNotMatch(prompts.at(-1), /concurrent-access/);
   assert.match(tw.twist.question, /sorted/);
   const fin = (await call(`/api/practice/attempts/${attempt.id}/finish`, 'POST')).attempt;
   assert.equal(fin.report.steps.length, 3);

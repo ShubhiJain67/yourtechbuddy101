@@ -741,7 +741,8 @@ const TRACKS = Object.fromEntries(Object.entries(SharedTracks.TRACKS).map(([k, t
   steps: t.steps.map((s) => s.id),
   info: Object.fromEntries(t.steps.map((s) => [s.id, { name: s.long || s.name, expect: s.expect }])),
   twistRubric: t.twistRubric, twistJudge: t.twistJudge, persona: t.persona, extraRules: t.extraRules || '',
-  chatStep: t.chatStep || 'requirements', codeTask: t.codeTask !== false, // codeTask: the interviewer picks the methods to write (LLD); off = write the whole solution (DSA)
+  chatStep: t.chatStep || 'requirements', codeTask: t.codeTask !== false,
+  work: t.work || 'design', clarifyExample: t.clarifyExample || 'Assume 3 floors with about 200 spots each.', twistLevels: t.twistLevels || '', // codeTask: the interviewer picks the methods to write (LLD); off = write the whole solution (DSA)
 }]));
 const trackOf = (p) => (TRACKS[p && p.track] ? p.track : 'lld');
 const ALL_STEP_IDS = [...new Set(Object.values(TRACKS).flatMap((t) => t.steps))];
@@ -1325,7 +1326,7 @@ async function answerClarifying(env, p, data, question) {
 Right now you are only answering the candidate's clarifying questions at the start of the interview, out loud, the way a real interviewer does.
 Rules:
 - Reply in 1-3 short sentences, spoken style. No bullet lists, no headings.
-- Make concrete, reasonable decisions when asked about scope or numbers ("Assume 3 floors with about 200 spots each."). Prefer common, realistic choices.
+- Make concrete, reasonable decisions when asked about scope or numbers ("${T.clarifyExample}"). Prefer common, realistic choices.
 - Stay consistent with everything you already said in this conversation.
 - Only answer what was asked. Do not volunteer requirements the candidate has not asked about.
 - If they ask you to design, choose classes, patterns, databases or algorithms for them, or ask what you expect them to say, do not answer it: reply briefly that it's their call and ask what they would choose (kind "your-call").
@@ -1824,10 +1825,10 @@ async function makeTwist(env, p, data, T) {
     .map((s) => `${T.info[s].name}${s === 'code' ? ` (${a.lang || ''})` : ''}:\n${clip(a[s], s === 'code' ? 3500 : 1600)}`).join('\n\n');
   const user = [
     `### Problem: ${p.title}\n${p.statement}`,
-    `### Candidate's design\n${design}`,
-    `### Possible follow-ups (pick or adapt the one that best stress-tests THIS design's weak spots)\n- ${(rubric.twist || []).join('\n- ')}`,
-    `### Candidate's level: ${(LEVELS[data.level] || LEVELS.sde2).label}. Match the follow-up to it: SDE 1 gets a small feature change that tests extensibility; SDE 2 an edge case or a concurrent-access problem; SDE 3 a scale, failure or consistency problem that forces a trade-off.`,
-    'Write ONE concrete follow-up change request, 2-3 sentences, as the interviewer speaking to the candidate. focus: one or two words (e.g. "extensibility", "concurrency", "scale").',
+    `### Candidate's ${T.work}\n${design}`,
+    `### Possible follow-ups (pick or adapt the one that best stress-tests THIS ${T.work}'s weak spots)\n- ${(rubric.twist || []).join('\n- ')}`,
+    `### Candidate's level: ${(LEVELS[data.level] || LEVELS.sde2).label}. Match the follow-up to it: ${T.twistLevels || 'SDE 1 gets a small feature change that tests extensibility; SDE 2 an edge case or a concurrent-access problem; SDE 3 a scale, failure or consistency problem that forces a trade-off.'}`,
+    `Write ONE concrete follow-up change request, 2-3 sentences, as the interviewer speaking to the candidate. focus: one or two words (e.g. ${T.work === 'solution' ? '"edge cases", "space", "streaming"' : '"extensibility", "concurrency", "scale"'}).`,
   ].join('\n\n');
   const r = await aiJSON(env, interviewer(trackOf(p)), user, TWIST_SCHEMA, 300);
   const question = str(r.question, 600);

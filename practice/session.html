@@ -320,7 +320,7 @@
       // daily limit: still show the problem so they can think it through, plus a live option
       let p = null;
       if (q.get('p')) { try { p = (await YTB.api('/api/practice/problems/' + encodeURIComponent(q.get('p')))).problem; } catch {} }
-      const key = p && (p.track || 'lld') === 'lld' ? 'mock-lld' : null;
+      const key = p ? YTBTracks.get(p.track).session || ((p.track || 'lld') === 'lld' ? 'mock-lld' : null) : null;
       root.innerHTML = `<div class="gate wide">
         <b>${p ? esc(p.title) : "That's today's interview done"}</b>
         ${p ? `<span class="stmt-t">${esc(p.statement)}</span>` : ''}
@@ -340,11 +340,13 @@
   })();
 
   /* ---------------- experience level: the AI judges against this bar ---------------- */
-  const LEVELS = {
+  const LEVELS_BASE = {
     sde1: { label: 'SDE 1', sub: '0-2 years · new grad or junior', bar: 'Working design and code. Senior depth isn\'t expected.' },
     sde2: { label: 'SDE 2', sub: '2-5 years · mid-level', bar: 'Clean design with reasons, edge cases, safe shared state.' },
     sde3: { label: 'SDE 3', sub: '5+ years · senior', bar: 'Trade-offs, failure modes, extensibility and scale.' },
   };
+  // a track can say what each level means for it (DSA: code and complexity, not design)
+  const LEVELS = new Proxy(LEVELS_BASE, { get: (o, k) => (o[k] && typeof attempt !== 'undefined' && attempt && YTBTracks.get(attempt.problem.track).levels?.[k] ? { ...o[k], bar: YTBTracks.get(attempt.problem.track).levels[k] } : o[k]) });
   // first mock ever: a small pop-up over the interview (the page itself stays as it is). Closing it keeps SDE 2.
   function askLevel() {
     const d = document.createElement('div'); d.className = 'ytb-modal lvl-modal';
@@ -546,7 +548,7 @@
       editor = attempt.twist
         ? `<div class="twistq"><b>Interviewer</b>${esc(attempt.twist.question)}</div>
            <textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a.twist || s.template)}</textarea>`
-        : `<div class="twistq"><b>Ready for the follow-up?</b>The interviewer will read your design and change a requirement, the way it happens in real interviews.</div>
+        : `<div class="twistq"><b>Ready for the follow-up?</b>The interviewer will read your ${esc(trackDef().work || 'design')} and change a ${esc(trackDef().change || 'requirement')}, the way it happens in real interviews.</div>
            <div><button class="btn primary" data-act="twist" ${busy ? 'disabled' : ''}>${busy ? 'Thinking…' : 'Get the follow-up question'}</button></div>`;
     } else if (s.id === chatStep()) {
       editor = `<div class="req"><textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a[s.id] || s.template)}</textarea>${chatHtml()}</div>`;
@@ -576,7 +578,7 @@
     const c = attempt.chat || [];
     if (!c.length) {
       const ex = EXAMPLES[attempt.problem.track] || EXAMPLES.lld;
-      return `<div class="empty">Ask what you'd ask a real interviewer before designing. They'll answer the way an interviewer would, and pick sensible assumptions.<i>Try: "${esc(ex[0])}"</i><i>or "${esc(ex[1])}"</i></div>`;
+      return `<div class="empty">Ask what you'd ask a real interviewer before ${trackDef().work === 'solution' ? 'solving' : 'designing'}. They'll answer the way an interviewer would, and pick sensible assumptions.<i>Try: "${esc(ex[0])}"</i><i>or "${esc(ex[1])}"</i></div>`;
     }
     return c.map((m) => `<div class="bub me">${esc(m.q)}</div><div class="bub ai">${esc(m.a)}</div>`).join('')
       + (asking ? '<div class="bub ai typing">Interviewer is typing…</div>' : '');
@@ -651,7 +653,7 @@
           <div class="box"><h3>Top things to improve</h3><ul>${R.improvements.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('') || '<li>—</li>'}</ul></div>
         </div>
         ${R.nextLabel && (R.toNext || []).length ? `<div class="box next-lvl"><h3>To reach ${esc(R.nextLabel)}</h3><ul>${R.toNext.map((x) => `<li>${esc(x.text)} <small>(${esc(x.step)})</small></li>`).join('')}</ul></div>` : ''}
-        ${YTB.offer(YTBTracks.get(attempt.problem.track).key === 'lld' ? 'mock-lld' : null, { title: 'Go deeper with a live mock', text: `Walk through ${attempt.problem.title} with me: I'll push on the weak spots above, like a real interviewer would.` })}
+        ${YTB.offer(trackDef().session || (trackDef().key === 'lld' ? 'mock-lld' : null), { title: 'Go deeper with a live mock', text: `Walk through ${attempt.problem.title} with me: I'll push on the weak spots above, like a real interviewer would.` })}
         <div class="row no-print"><button class="btn primary" data-act="print">Print / save as PDF</button><span class="saved">Prints the report and the full summary below.</span></div>
         <div class="row btn-group">
           ${!R.complete ? '<button class="btn primary" data-act="resume">Continue the interview</button>' : ''}

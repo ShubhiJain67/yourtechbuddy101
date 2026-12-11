@@ -5,7 +5,7 @@
 (function (root) {
   const TRACKS = {
     lld: {
-      key: 'lld', course: 'lld', label: 'LLD', tag: 'Low Level Design · classes & code', round: 'Low level design round', icon: 'layers', time: '~45 min',
+      key: 'lld', session: 'mock-lld', course: 'lld', label: 'LLD', tag: 'Low Level Design · classes & code', round: 'Low level design round', icon: 'layers', time: '~45 min',
       title: 'Low level design mock interviews',
       sub: 'Design the classes, draw the UML, write the code. An AI interviewer scores each step and asks a follow-up.',
       desc: 'Turn a vague problem like a parking lot or BookMyShow into clean classes: requirements, entities, a UML diagram with design patterns, working code, then a twist.',
@@ -80,6 +80,16 @@
       persona: 'You are a senior software engineer running a 45-minute DSA coding round for an SDE role at an Indian product company (the style used at Amazon, Google, Flipkart and similar).',
       extraRules: '- Reward talking through a brute force before optimising, correct complexity with a reason, and code that handles edge cases. Penalise jumping to code with no plan, or claiming a complexity the code does not have.',
       chatStep: 'approach',   // where the "Ask the interviewer" chat sits
+      work: 'solution',       // what the candidate builds ("your solution"; design tracks say "design")
+      change: 'constraint',   // what the follow-up changes
+      session: 'mock-dsa',    // the 1:1 offered after the report (assets/config.js sessions)
+      clarifyExample: 'Assume n is up to 10^5 and the values fit in a 32-bit int.',
+      levels: {               // what "judged at the SDE n bar" means here (the level picker)
+        sde1: 'A working solution, its complexity, and the obvious edge cases.',
+        sde2: 'Brute force first, then the optimal idea; clean, correct code; complexity with reasons.',
+        sde3: 'Compares approaches, airtight edge cases and overflow, adapts fast when the constraint changes.',
+      },
+      twistLevels: 'SDE 1 gets an input variant that tests edge cases (duplicates, negatives, empty input, ties); SDE 2 a constraint change that forces a different approach (sorted input, O(1) extra space, return all answers instead of one); SDE 3 a scale or online version (a data stream, too big for memory, many queries) that forces a time/space trade-off.',
       codeTask: false,        // the candidate writes the whole solution; no methods are picked for them
       twistRubric: 'code',
       twistJudge: 'Judge: does the answer adapt the solution correctly, state the new time and space complexity, and handle the new edge cases?',
