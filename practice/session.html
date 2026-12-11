@@ -139,6 +139,18 @@
   .tasklist{margin:4px 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:6px}
   .tasklist code{font:600 13.5px var(--mono);overflow-wrap:anywhere}
   .tasklist span{display:block;color:var(--muted);font-size:13.5px}
+  /* coding rounds: sample test results */
+  .tests{border:1.5px solid var(--border);border-radius:6px;padding:12px 14px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+  .tests .th{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .tests .th small{color:var(--muted);font-size:12.5px;margin-left:auto}
+  .tests .tsum{color:var(--muted);font-size:14px} .tests .tsum.ok{color:var(--ok);font-weight:600} .tests .tsum.bad{color:var(--err);font-weight:600}
+  .tcases{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+  .tcases li{font-size:13px;border:1px solid var(--border);border-radius:4px;padding:3px 8px}
+  .tcases li.ok{color:var(--ok)} .tcases li.bad{color:var(--err);flex-basis:100%;border-color:var(--err)}
+  .tcases li code{display:block;margin-top:3px;font:12.5px var(--mono);color:var(--text);overflow-wrap:anywhere;white-space:pre-wrap}
+  .tests .lab{font:600 12.5px var(--mono);color:var(--muted)}
+  .tout{margin:0;font:12.5px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:var(--bg);border-radius:4px;padding:8px 10px}
+  .tout.err{color:var(--err)}
   .twistq small{color:var(--muted);font-size:13px}
   .twistq b{font:600 13px var(--mono);color:var(--accent);display:block;margin-bottom:6px}
 
@@ -251,6 +263,12 @@
   const root = document.getElementById('root');
   let STEPS = YTBTracks.get('lld').steps; // step definitions live in assets/tracks.js
   const LANGS = { java: 'Java', python: 'Python', cpp: 'C++', go: 'Go', typescript: 'TypeScript', javascript: 'JavaScript', csharp: 'C#' };
+  // coding rounds (DSA): the whole solution in one function, run against the problem's sample tests
+  const RUN_LANGS = { java: 'Java', python: 'Python' }, RUN_KEY = { java: 'java', python: 'py' };
+  const trackDef = () => YTBTracks.get(attempt.problem.track);
+  const pickedTask = () => trackDef().codeTask !== false;   // LLD: the interviewer picks the methods to write
+  const chatStep = () => trackDef().chatStep || 'requirements';
+  const starterFor = (l) => attempt.problem.run?.[RUN_KEY[l]]?.starter || '';
   let attempt = null, cur = 0, busy = false, saveTimer = null, monacoEd = null, mermaidMod = null, usage = null, view = 'step';
 
   const cls = (s) => s >= 7 ? 'hi' : s >= 5 ? 'mid' : 'lo';
@@ -443,7 +461,7 @@
                 <span class="emb-tools">${usage ? `<span>AI reviews left today: ${Math.max(0, usage.limit - usage.used)}/${usage.limit}</span>` : ''}${Object.keys(attempt.reviews).length ? `<button class="btn sm" data-act="report">${attempt.report ? 'View summary' : 'Finish & see summary'}</button>` : ''}</span>
                 ${Object.keys(attempt.reviews).length
                   ? `<span class="lvl" title="Your answers are judged against this level's bar">Judged at the ${LEVELS[attempt.level || 'sde2'].label} bar</span>`
-                  : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}${YTB.links && YTB.links.mockHld[p.slug] ? `<a class="lvl read-d" href="/hld/${YTB.links.mockHld[p.slug]}/">Read the design ↗</a>` : ''}</div></div>
+                  : `<label class="lvl">Judged at the <select id="lvl-sel" aria-label="Your level">${Object.entries(LEVELS).map(([k, L]) => `<option value="${k}" ${k === (attempt.level || 'sde2') ? 'selected' : ''}>${L.label}</option>`).join('')}</select> bar</label>`}${YTB.links && YTB.links.mockHld[p.slug] ? `<a class="lvl read-d" href="/hld/${YTB.links.mockHld[p.slug]}/">Read the design ↗</a>` : ''}${YTB.links && YTB.links.mockDsa && YTB.links.mockDsa[p.slug] ? `<a class="lvl read-d" href="/dsa/${YTB.links.mockDsa[p.slug]}/" title="Opens the lesson for this pattern">Learn the pattern ↗</a>` : ''}</div></div>
           <ol class="steps" aria-label="Interview steps">
             ${STEPS.map((s, i) => {
               const r = attempt.reviews[s.id];
@@ -506,6 +524,15 @@
             <div class="preview" id="preview"><span class="msg">Rendering…</span></div></div>
         </div>`}
         <div><span class="lbl">${s.notesLabel}</span><textarea class="ed" id="uml-p" spellcheck="false" style="min-height:110px" placeholder="${s.notesPh}">${esc(u.patterns)}</textarea></div>`;
+    } else if (s.id === 'code' && !pickedTask()) {
+      const l = RUN_LANGS[a.lang] ? a.lang : 'java';
+      if (!a.code) { a.code = starterFor(l); a.lang = l; }
+      editor = `<div class="row"><label class="lbl" for="lang" style="margin:0">Language</label>
+          <select id="lang">${Object.entries(RUN_LANGS).map(([k, v]) => `<option value="${k}" ${k === l ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <span class="sp"></span><button class="btn" data-act="runtests" ${running ? 'disabled' : ''}>${running ? 'Running…' : '▶ Run tests'}</button></div>
+        <div id="monaco"></div>
+        <textarea class="ed" id="code-fb" spellcheck="false" style="display:none;min-height:420px">${esc(a.code || '')}</textarea>
+        <section class="tests" id="tests" aria-live="polite">${testsHtml()}</section>`;
     } else if (s.id === 'code' && !attempt.codeTask) {
       editor = `<div class="twistq"><b>Ready to code?</b>Like a real interviewer, they'll pick 2–3 methods from your design for you to implement. You only write those, plus the bare class skeleton they need.</div>
         <div><button class="btn primary" data-act="task" ${busy ? 'disabled' : ''}>${busy ? 'Picking…' : 'Get the methods to implement'}</button></div>`;
@@ -521,12 +548,12 @@
            <textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a.twist || s.template)}</textarea>`
         : `<div class="twistq"><b>Ready for the follow-up?</b>The interviewer will read your design and change a requirement, the way it happens in real interviews.</div>
            <div><button class="btn primary" data-act="twist" ${busy ? 'disabled' : ''}>${busy ? 'Thinking…' : 'Get the follow-up question'}</button></div>`;
-    } else if (s.id === 'requirements') {
+    } else if (s.id === chatStep()) {
       editor = `<div class="req"><textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a[s.id] || s.template)}</textarea>${chatHtml()}</div>`;
     } else {
       editor = `<textarea class="ed" id="ans" spellcheck="false" aria-label="Your answer">${esc(a[s.id] || s.template)}</textarea>`;
     }
-    const canSubmit = (s.id !== 'twist' || attempt.twist) && (s.id !== 'code' || attempt.codeTask);
+    const canSubmit = (s.id !== 'twist' || attempt.twist) && (s.id !== 'code' || attempt.codeTask || !pickedTask());
     stage.innerHTML = `
       <div><h2>${cur + 1}. ${s.name}</h2><p class="hint">${s.hint}</p></div>
       ${editor}
@@ -538,13 +565,13 @@
       <div id="msg"></div>
       ${r ? reviewHtml(r) : ''}`;
     if (s.kind === 'diagram') { drawState(s).mode === 'draw' ? mountBoard(s) : renderMermaid(); }
-    if (s.id === 'code' && attempt.codeTask) { mountMonaco(); }
+    if (s.id === 'code' && (attempt.codeTask || !pickedTask())) { mountMonaco(); }
   }
 
   /* ---------- Ask the interviewer (clarifying questions) ---------- */
   const CHAT_MAX = 20;
   let asking = false;
-  const EXAMPLES = { lld: ['Which vehicle types do we support?', 'Do we need to handle payments?'], hld: ['How many daily active users should I plan for?', 'Is it read-heavy or write-heavy?'] };
+  const EXAMPLES = { lld: ['Which vehicle types do we support?', 'Do we need to handle payments?'], hld: ['How many daily active users should I plan for?', 'Is it read-heavy or write-heavy?'], dsa: ['Can the input be empty?', 'How large can the input get?'] };
   function chatLog() {
     const c = attempt.chat || [];
     if (!c.length) {
@@ -645,7 +672,7 @@
       const r = attempt.reviews[s.id];
       if (!r && !a[s.id] && !(s.kind === 'diagram' && a[s.id + 'Draw'])) return '';
       const parts = [];
-      if (s.id === 'requirements' && (attempt.chat || []).length) {
+      if (s.id === chatStep() && (attempt.chat || []).length) {
         parts.push(`<div class="lab">Questions you asked the interviewer</div><div class="qa">${attempt.chat.map((c) => `<p class="q">Q: ${esc(c.q)}</p><p>A: ${esc(c.a)}</p>`).join('')}</div>`);
       }
       if (s.kind === 'diagram') {
@@ -656,6 +683,7 @@
       } else if (s.id === 'code') {
         if (attempt.codeTask) parts.push(`<div class="lab">Methods asked</div><pre>${esc(attempt.codeTask.methods.map((m) => `${m.owner ? m.owner + '.' : ''}${m.signature}`).join('\n'))}</pre>`);
         if (a.code) parts.push(`<div class="lab">Your code (${esc(LANGS[a.lang] || a.lang || '')})</div><pre>${esc(a.code)}</pre>`);
+        if (!pickedTask() && a.tests) parts.push(`<div class="lab">Sample tests, last run</div><pre>${esc(a.tests)}</pre>`);
       } else if (s.id === 'twist') {
         if (attempt.twist) parts.push(`<div class="lab">Interviewer's follow-up</div><p style="margin:0">${esc(attempt.twist.question)}</p>`);
         if (a.twist) parts.push(`<div class="lab">Your answer</div><pre>${esc(a.twist)}</pre>`);
@@ -685,7 +713,7 @@
   }
 
   function refSolution() {
-    if (!YTBTracks.get(attempt.problem.track).course) return;
+    if (trackDef().course !== 'lld') return;
     LLDCode.forProblem(attempt.problem).then((t) => { const b = document.getElementById('ref-sol'); if (b && t) { const v = (t.variants || []).find((x) => x.key === t.variant); b.href = LLDCode.github(v ? v.path : t.path); b.target = '_blank'; b.rel = 'noopener'; b.hidden = false; } });
   }
   const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -754,6 +782,134 @@
   }
   window.addEventListener('ytb:theme', () => { if (board) board.setTheme(YTB.theme === 'light' ? 'light' : 'dark'); if (STEPS[cur].kind === 'diagram' && !board) renderMermaid(); if (monacoEd) monaco.editor.setTheme(YTB.theme === 'light' ? 'vs' : 'vs-dark'); });
 
+  /* ---------------- coding rounds: run the sample tests ---------------- */
+  // Python runs in the browser (Pyodide, the same build as the Playground); Java compiles on Wandbox, as in the Playground.
+  // The problem's test file is added after the candidate's code; it prints PASS n, FAIL n | … and RESULT x/y.
+  let running = false, lastRun = null;   // lastRun: { lang, cases: [{n, ok, line}], result, out, err } for the panel
+  function parseRun(text) {
+    const cases = [], out = []; let result = null;
+    String(text || '').split('\n').forEach((ln) => {
+      let m;
+      if ((m = ln.match(/^PASS (\d+)$/))) cases.push({ n: +m[1], ok: true });
+      else if ((m = ln.match(/^FAIL (\d+) \| (.*)$/))) cases.push({ n: +m[1], ok: false, line: m[2] });
+      else if ((m = ln.match(/^RESULT (\d+)\/(\d+)$/))) result = { pass: +m[1], total: +m[2] };
+      else out.push(ln);
+    });
+    return { cases, result, out: out.join('\n').trim() };
+  }
+  function testsHtml() {
+    const r = lastRun, total = attempt.problem.run?.count;
+    if (running) return `<div class="th"><b>Sample tests</b><span class="tsum">Running${r?.slow ? '… (first Python run loads the runtime, ~5s)' : '…'}</span></div>`;
+    if (!r) return `<div class="th"><b>Sample tests</b><span class="tsum">${total ? `${total} tests. ` : ''}Press Run tests to check your code. The interviewer sees your last result.</span></div>`
+      + (attempt.answers.tests ? `<pre class="tout">${esc(attempt.answers.tests)}</pre>` : '');
+    const head = r.result ? `${r.result.pass}/${r.result.total} passed` : r.err ? (r.compile ? "Didn't compile" : 'Error') : 'No result';
+    const good = r.result && r.result.pass === r.result.total;
+    return `<div class="th"><b>Sample tests</b><span class="tsum ${good ? 'ok' : 'bad'}">${esc(head)}</span><small>${esc(RUN_LANGS[r.lang])}</small></div>
+      ${r.cases.length ? `<ol class="tcases">${r.cases.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><b>${c.ok ? '✓' : '✗'} Test ${c.n}</b>${c.ok ? '' : `<code>${esc(c.line)}</code>`}</li>`).join('')}</ol>` : ''}
+      ${r.err ? `<div class="lab">${r.compile ? 'Compiler' : 'Error'}</div><pre class="tout err">${esc(r.err)}</pre>` : ''}
+      ${r.out ? `<div class="lab">Your prints</div><pre class="tout">${esc(r.out.slice(0, 3000))}</pre>` : ''}`;
+  }
+  const drawTests = () => { const t = document.getElementById('tests'); if (t) t.innerHTML = testsHtml(); const b = document.querySelector('[data-act="runtests"]'); if (b) { b.disabled = running; b.textContent = running ? 'Running…' : '▶ Run tests'; } };
+  function switchLang(sel) {
+    collect();
+    const a = attempt.answers, from = a.lang && RUN_LANGS[a.lang] ? a.lang : (sel.value === 'java' ? 'python' : 'java'), to = sel.value;
+    const untouched = !String(a.code || '').trim() || a.code.trim() === starterFor(from).trim();
+    if (!untouched && !confirm(`Switch to ${RUN_LANGS[to]}? Your ${RUN_LANGS[from]} code will be replaced by the ${RUN_LANGS[to]} starter.`)) { sel.value = from; return; }
+    a.code = starterFor(to); a.lang = to; lastRun = null;
+    if (monacoEd) { monaco.editor.setModelLanguage(monacoEd.getModel(), to); monacoEd.setValue(a.code); }
+    else { const fb = document.getElementById('code-fb'); if (fb) fb.value = a.code; }
+    drawTests(); saveSoon();
+  }
+  const RUN_TIMEOUT = 10000;
+  const PY_WORKER = `importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
+const ready = loadPyodide();
+ready.then(() => postMessage({ type: 'loaded' }), (err) => postMessage({ type: 'fatal', text: 'Could not load Python: ' + err }));
+self.onmessage = async (e) => {
+  let py; try { py = await ready; } catch { return; }
+  postMessage({ type: 'started' });
+  let out = '';
+  py.setStdout({ batched: (s) => { out += s + '\\n'; } });
+  py.setStderr({ batched: (s) => { out += s + '\\n'; } });
+  try {
+    const ns = py.globals.get('dict')(); ns.set('__name__', '__main__');
+    await py.runPythonAsync(e.data.code, { globals: ns }); ns.destroy();
+    postMessage({ type: 'done', out });
+  } catch (err) {
+    let msg = String(err && err.message ? err.message : err); const i = msg.indexOf('File "<exec>"');
+    if (i > 0) msg = 'Traceback (most recent call last):\\n  ' + msg.slice(i);
+    postMessage({ type: 'done', out, err: msg.trimEnd() });
+  }
+};`;
+  let pyW = null, pyReady = false;
+  function runPy(code) {
+    return new Promise((resolve) => {
+      if (!pyW) { pyW = new Worker(URL.createObjectURL(new Blob([PY_WORKER], { type: 'text/javascript' }))); pyReady = false; }
+      const w = pyW; let timer;
+      const kill = (msg) => { clearTimeout(timer); w.terminate(); pyW = null; resolve({ err: msg }); };
+      w.onmessage = ({ data }) => {
+        if (data.type === 'loaded') pyReady = true;
+        if (data.type === 'fatal') kill(data.text + '. Check your connection and try again.');
+        if (data.type === 'started') timer = setTimeout(() => kill(`Stopped after ${RUN_TIMEOUT / 1000}s: an infinite loop, or a solution that's far too slow.`), RUN_TIMEOUT);
+        if (data.type === 'done') { clearTimeout(timer); resolve({ text: data.out, err: data.err }); }
+      };
+      w.onerror = (e) => kill(String(e.message || 'Python stopped'));
+      w.postMessage({ code });
+    });
+  }
+  const WANDBOX = 'https://wandbox.org/api';
+  let javaPool = null, javaOk = null;
+  async function runJava({ code, offset }) {
+    try {
+      javaPool ||= (async () => {
+        const r = await fetch(`${WANDBOX}/list.json`); if (!r.ok) throw new Error('compiler list ' + r.status);
+        const all = (await r.json()).filter((c) => c.language === 'Java'), stable = all.filter((c) => !/head|dev|nightly|snapshot/i.test(c.name + ' ' + c.version));
+        return (stable.length ? stable : all).sort((a, b) => String(b.version).localeCompare(String(a.version), undefined, { numeric: true })).map((c) => c.name);
+      })().catch((e) => { javaPool = null; throw e; });
+      const pool = await javaPool;
+      const tries = [...(javaOk ? [javaOk] : []), ...pool.filter((n) => n !== javaOk)].slice(0, 3);
+      if (!tries.length) return { err: 'No Java compiler is available right now. Try again in a minute, or switch to Python.' };
+      for (const comp of tries) {
+        const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 30000);
+        let res;
+        try {
+          const r = await fetch(`${WANDBOX}/compile.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, compiler: comp, save: false }), signal: ctrl.signal });
+          if (!r.ok) throw new Error('compiler service ' + r.status);
+          res = await r.json();
+        } finally { clearTimeout(t); }
+        if (/OCI runtime|crun:|runtime create failed/i.test(`${res.program_error || ''} ${res.compiler_error || ''}`)) continue;   // their sandbox, not the code: try another version
+        javaOk = comp;
+        if (res.compiler_error && !res.program_output) return { err: res.compiler_error.replace(/prog\.java:(\d+)/g, (_, n) => `line ${Math.max(1, n - offset)}`).replace(/prog\.java/g, 'your code'), compile: true };
+        const killed = res.signal ? `\nStopped (${res.signal}): an infinite loop, or a solution that's far too slow.` : '';
+        return { text: res.program_output || '', err: ((res.program_error || '') + killed).trim() || null };
+      }
+      return { err: 'The Java compiler service is overloaded right now. Try again in a minute, or switch to Python.' };
+    } catch (e) {
+      return { err: e.name === 'AbortError' ? 'The Java compiler service timed out. Try again.' : `Couldn't reach the Java compiler (${e.message}). Check your connection, or switch to Python, which runs in your browser.` };
+    }
+  }
+  // Java's single-file mode runs the FIRST class, so the test class goes first and the candidate's imports move above it.
+  // Compiler line numbers are shifted back so they match the editor.
+  function javaProgram(user, tests) {
+    const isImp = (l) => /^\s*import\s+[\w.*]+\s*;\s*$/.test(l), lines = user.split('\n');
+    const head = ['import java.util.*;', ...lines.filter(isImp)].join(' ') + '\n' + tests.trimEnd() + '\n';
+    return { code: head + lines.map((l) => (isImp(l) ? '' : l)).join('\n') + '\n', offset: head.split('\n').length - 1 };
+  }
+  async function runTests() {
+    if (running) return;
+    collect();
+    const a = attempt.answers, l = RUN_LANGS[a.lang] ? a.lang : 'java', run = attempt.problem.run?.[RUN_KEY[l]];
+    if (!run) return showError("This problem has no tests to run yet.");
+    running = true; lastRun = { lang: l, slow: l === 'python' && !pyReady, cases: [] }; drawTests();
+    const r = l === 'python' ? await runPy(a.code + '\n\n' + run.tests) : await runJava(javaProgram(a.code, run.tests));
+    const p = parseRun(r.text);
+    running = false; lastRun = { lang: l, cases: p.cases, result: p.result, out: p.out, err: r.err || null, compile: !!r.compile };
+    // what the interviewer sees with the code review
+    a.tests = `${RUN_LANGS[l]}: ` + (p.result ? `${p.result.pass}/${p.result.total} sample tests passed.` : r.compile ? "the code didn't compile." : 'the run stopped with an error.')
+      + (p.cases.filter((c) => !c.ok).slice(0, 3).map((c) => `\nFAIL ${c.n} | ${c.line}`).join(''))
+      + (r.err ? `\n${String(r.err).slice(0, 500)}` : '');
+    drawTests(); saveSoon();
+  }
+
   /* ---------------- monaco ---------------- */
   const MONACO = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.0/min';
   function mountMonaco() {
@@ -767,7 +923,7 @@
       } catch { useFallback(); }
     };
     const useFallback = () => { monacoEd = null; host.style.display = 'none'; fb.style.display = 'block'; };
-    if (window.monaco) return start();
+    if (window.monaco && window.monaco.editor) return start();   // not the #monaco div, which the browser also exposes as window.monaco
     window.MonacoEnvironment = { getWorkerUrl: () => 'data:text/javascript;charset=utf-8,' + encodeURIComponent(`self.MonacoEnvironment={baseUrl:'${MONACO}/'};importScripts('${MONACO}/vs/base/worker/workerMain.js');`) };
     const s = document.createElement('script');
     s.src = MONACO + '/vs/loader.js';
@@ -784,6 +940,7 @@
   });
   root.addEventListener('change', (e) => {
     if (e.target.id === 'lvl-sel') return setLevel(e.target.value);
+    if (e.target.id === 'lang' && !pickedTask()) return switchLang(e.target);
     if (e.target.id === 'lang') { if (monacoEd) monaco.editor.setModelLanguage(monacoEd.getModel(), e.target.value); saveSoon(); }
   });
   root.addEventListener('keydown', (e) => {
@@ -811,6 +968,7 @@
     if (act === 'review') return submitReview();
     if (act === 'twist') return getTwist();
     if (act === 'task') return getTask();
+    if (act === 'runtests') return runTests();
     if (act === 'report') return finish();
     if (act === 'print') return window.print();
     if (act === 'resume') { view = 'step'; cur = resumeStep(); render(); }

@@ -72,6 +72,35 @@
           template: 'What changes:\n- \n\nNew / changed components:\n- \n\nTrade-offs:\n- ' },
       ],
     },
+    dsa: {
+      key: 'dsa', course: 'dsa', label: 'DSA', tag: 'DSA · coding round', round: 'Coding round', icon: 'bars', time: '~45 min',
+      title: 'DSA coding mock interviews',
+      sub: 'Solve a coding question the way the round runs: talk through the approach, write the code and run the tests, explain the complexity, then handle a follow-up.',
+      desc: 'A classic coding round on questions like Two Sum, Number of Islands and Coin Change: clarify and plan, code it in Python or Java against real tests, prove the complexity, then a follow-up.',
+      persona: 'You are a senior software engineer running a 45-minute DSA coding round for an SDE role at an Indian product company (the style used at Amazon, Google, Flipkart and similar).',
+      extraRules: '- Reward talking through a brute force before optimising, correct complexity with a reason, and code that handles edge cases. Penalise jumping to code with no plan, or claiming a complexity the code does not have.',
+      chatStep: 'approach',   // where the "Ask the interviewer" chat sits
+      codeTask: false,        // the candidate writes the whole solution; no methods are picked for them
+      twistRubric: 'code',
+      twistJudge: 'Judge: does the answer adapt the solution correctly, state the new time and space complexity, and handle the new edge cases?',
+      steps: [
+        { id: 'approach', name: 'Approach', short: 'Clarify, brute force, optimal',
+          expect: 'Clarifying questions asked to the interviewer in the chat (shown separately), then the input/output and edge cases understood, a brute-force idea with its complexity, and the optimal approach with the key insight and its expected time and space complexity. No code yet.',
+          hint: 'Ask the interviewer your clarifying questions in the chat (input size, duplicates, empty input…). Then write the brute force and its complexity, and the better approach with the idea that makes it work. No code yet.',
+          template: 'What I understood (input, output, constraints):\n- \n\nEdge cases to handle:\n- \n\nBrute force (and its complexity):\n- \n\nBetter approach (the key idea):\n- \n\nExpected time / space:\n- ' },
+        { id: 'code', kind: 'code', name: 'Code', long: 'Code and tests', short: 'Write it, run the tests',
+          expect: 'A complete, working solution in the given function signature that follows the approach, handles the edge cases, and is clean and readable. The sample test results from running it are shown alongside.',
+          hint: 'Write the full solution in the given function. Press Run tests to check it against the sample tests, fix what fails, then submit for review.' },
+        { id: 'complexity', name: 'Complexity & dry run', short: 'Big-O, dry run, edge cases',
+          expect: 'The time and space complexity of the code that was written, with a reason; a short dry run on one example; and the edge cases and how the code handles each.',
+          hint: 'Give the time and space complexity of the code you wrote and why. Dry run it on one small example, step by step, then list the edge cases and how your code handles each.',
+          template: 'Time complexity (and why):\n- \n\nSpace complexity (and why):\n- \n\nDry run on an example:\n- \n\nEdge cases and how my code handles them:\n- ' },
+        { id: 'twist', kind: 'twist', name: 'The follow-up', short: 'Changed constraint',
+          expect: "The candidate's answer to the interviewer's follow-up: how the solution changes, the new time and space complexity, and the edge cases.",
+          hint: 'The interviewer changes a constraint based on your solution. Explain how your approach changes, the new complexity, and what new edge cases appear. Short code is welcome.',
+          template: 'How the approach changes:\n- \n\nNew time / space complexity:\n- \n\nCode sketch (optional):\n\n\nEdge cases:\n- ' },
+      ],
+    },
   };
   const KEYS = Object.keys(TRACKS);
   const get = (k) => TRACKS[k] || TRACKS[KEYS[0]];

@@ -733,7 +733,7 @@
     // Topic sections: each has its own learning resources and mock interviews. Add a topic here.
     const SECTIONS = [
       // each track lists its chapters; a chapter opens its first topic. The page marks the chapter you're in (body data-ch).
-      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'), kids: () => chapters('dsa') },
+      { key: 'dsa', label: 'DSA', short: 'DSA', full: 'Data structures & algorithms', ic: 'bars', href: 'dsa/', course: 'dsa', on: () => isOn('dsa/'), kids: () => chapters('dsa') + sub('dsa', 'Mock interviews') },
       { key: 'lld', label: 'Low level design', short: 'LLD', full: 'Low level design', ic: 'layers', href: 'lld/', course: 'lld', on: () => isOn('lld/'),
         kids: () => chapters('lld', (k) => k === 'patterns' && isOn('patterns/')) },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
@@ -963,8 +963,13 @@
   const LLD_HLD = { 'rate-limiter': 'rate-limiter', 'lru-cache': 'distributed-cache', 'pub-sub': 'message-queue', 'logging-framework': 'distributed-logging',
     'food-delivery': 'food-delivery', 'hotel-booking': 'hotel-booking', bookmyshow: 'ticket-booking', 'digital-wallet': 'digital-wallet',
     'cab-booking': 'uber', 'file-system': 'dropbox' };
+  // DSA coding mock (practice problem slug) → the lesson for its pattern; dsaMocks: lesson → its coding mocks
+  const DSA_MOCK = { 'two-sum': 'hashing', 'valid-parentheses': 'stack-matching', 'longest-substring': 'sliding-window-variable', 'merge-intervals': 'merge-intervals',
+    'number-of-islands': 'flood-fill', 'top-k-frequent': 'top-k', 'coin-change': 'unbounded-knapsack', 'product-except-self': 'prefix-suffix',
+    'search-rotated-array': 'modified-binary-search', 'course-schedule': 'topological-sort', 'kth-largest': 'top-k', 'daily-temperatures': 'monotonic-stack' };
   const flip = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
-  const links = { hldMock: HLD_MOCK, mockHld: flip(HLD_MOCK), lldHld: LLD_HLD, hldLld: flip(LLD_HLD) };
+  const group = (o) => Object.entries(o).reduce((m, [k, v]) => ((m[v] ||= []).push(k), m), {});
+  const links = { hldMock: HLD_MOCK, mockHld: flip(HLD_MOCK), lldHld: LLD_HLD, hldLld: flip(LLD_HLD), mockDsa: DSA_MOCK, dsaMocks: group(DSA_MOCK) };
   // the "related" block at the end of a topic, just above Mark as read. rows: [title, [[label, href, note?], …]]; empty rows are dropped
   function related(rows) {
     const m = document.getElementById('markrow'); if (!m) return;

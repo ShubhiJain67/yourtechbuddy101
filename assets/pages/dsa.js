@@ -1,4 +1,6 @@
 /* DSA page: routing and rendering. Loaded by dsa/index.html and every generated dsa topic page. */
+// coding-round mock interviews (practice problems) shown on their pattern's lesson
+const MOCK_NAMES = { 'two-sum': 'Two Sum', 'valid-parentheses': 'Valid Parentheses', 'longest-substring': 'Longest Substring Without Repeating Characters', 'merge-intervals': 'Merge Intervals', 'number-of-islands': 'Number of Islands', 'top-k-frequent': 'Top K Frequent Elements', 'coin-change': 'Coin Change', 'product-except-self': 'Product of Array Except Self', 'search-rotated-array': 'Search in Rotated Sorted Array', 'course-schedule': 'Course Schedule', 'kth-largest': 'Kth Largest Element', 'daily-temperatures': 'Daily Temperatures' };
 const D = YTBDSA, esc = YTB.esc, $ = (id) => document.getElementById(id);
 const list = D.list.slice().sort((a, b) => D.cats.indexOf(a.cat) - D.cats.indexOf(b.cat));
 let cur = null;
@@ -131,10 +133,13 @@ function show(key) {
   $('cat').textContent = t.cat; $('cat').hidden = t.cat === ch.title; /* the page heading already says it */ $('name').textContent = t.name; $('intent').textContent = t.intent; $('when').textContent = locked ? '' : t.when;
   YTB.showTopic('dsa', t.key, t.name, t.intent);
   // which company lists ask this topic's problems (worked out at build time, assets/gen/xlinks.js)
-  YTB.related([]);
+  // the coding-round mock interviews that use this topic's pattern (not on Graphs pages, which stay as they are)
+  const mocks = locked || t.cat === 'Graphs' ? [] : ((YTB.links.dsaMocks || {})[t.key] || []).map((slug) => [MOCK_NAMES[slug] || slug, `/practice/session.html?p=${slug}`, 'Coding round']);
+  const mockRow = ['Mock interview', mocks];
+  YTB.related([mockRow]);
   if (!locked) YTB.xlinks().then((X) => {
     const cos = X && X.asked[t.key];
-    if (cos && cos.length && $('name').textContent === t.name) YTB.related([['Asked at', cos.map((c) => [X.cos[c] || c, `/companies/?c=${c}&t=dsa`])]]);
+    if ($('name').textContent === t.name) YTB.related([cos && cos.length ? ['Asked at', cos.map((c) => [X.cos[c] || c, `/companies/?c=${c}&t=dsa`])] : null, mockRow]);
   });
   $('viz').hidden = !t.viz; $('cmpwrap').hidden = t.key !== 'sorting-compared';
   if (t.viz && !locked) showViz(t); else { viz.stop(); if (t.key === 'sorting-compared' && !locked) drawCompare(); }

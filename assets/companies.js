@@ -576,6 +576,12 @@
     return { href: `${t}/${key}/`, name: X.names[t + ':' + key] };
   }
 
+  // DSA questions that have a coding-round mock interview on this site (any company's list)
+  const DSA_PRACTICE = { 'Two Sum': 'two-sum', 'Valid Parentheses': 'valid-parentheses', 'Longest Substring Without Repeating Characters': 'longest-substring',
+    'Merge Intervals': 'merge-intervals', 'Number of Islands': 'number-of-islands', 'Top K Frequent Elements': 'top-k-frequent', 'Coin Change': 'coin-change',
+    'Product of Array Except Self': 'product-except-self', 'Search in Rotated Sorted Array': 'search-rotated-array', 'Course Schedule I': 'course-schedule',
+    'Course Schedule': 'course-schedule', 'Kth Largest Element': 'kth-largest', 'Kth Largest Element in an Array': 'kth-largest', 'Daily Temperatures': 'daily-temperatures' };
+
   /* Flatten one company's track into groups → sections → items with stable ids. */
   function items(co, track) {
     return (co[track] || []).map((g) => ({
@@ -585,7 +591,7 @@
         items: s.items.map((raw) => {
           const star = raw.startsWith('*'), body = star ? raw.slice(1) : raw;
           const [name, hint] = body.split(' | ');
-          const p = (co.practice || {})[name];
+          const p = (co.practice || {})[name] || (track === 'dsa' ? DSA_PRACTICE[name] : null);
           return {
             id: `${track}:${name}`, name, hint: hint || '', star,
             links: (co.links || {})[name] || [], premium: (co.premium || []).includes(name), site: lesson(co, track, name), track,
