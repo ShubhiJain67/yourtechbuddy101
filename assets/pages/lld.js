@@ -155,23 +155,17 @@ $('vid').addEventListener('click', (e) => {
   t.outerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.yt)}?autoplay=1&rel=0" title="${esc(t.getAttribute('aria-label'))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
 });
 // a project: try it yourself first (with a small live preview of the mock interview), then the walkthrough as cards
-// a project's three views: read the walkthrough, take the mock interview (in this pane), or code it in the playground
-function pjPlay(it) {
-  const P = it.project;
-  const starter = `// ${it.name}: design it yourself\n// Functional requirements:\n${P.fr.map((f) => `//  - ${f}`).join('\n')}\n\nclass Main {\n    public static void main(String[] args) {\n        // your design here\n    }\n}\n`;
-  return `/playground/#lang=java&code=${b64(starter)}`;
-}
+// a project's views: read the walkthrough, or take the mock interview (in this pane)
 function pjTabs(it, active) {
   const cur = (k) => (k === active ? ' aria-current="page"' : '');
-  return `<nav class="pj-tabs" aria-label="${esc(it.name)}: views"><a href="${url(it.key)}"${cur('walk')}>Walkthrough</a>${it.project.mock ? `<a href="${url(it.key)}?mock=new"${cur('mock')}>Mock interview</a>` : ''}<a href="${pjPlay(it)}">Code it</a></nav>`;
+  return `<nav class="pj-tabs" aria-label="${esc(it.name)}: views"><a href="${url(it.key)}"${cur('walk')}>Walkthrough</a>${it.project.mock ? `<a href="${url(it.key)}?mock=new"${cur('mock')}>Mock interview</a>` : ''}</nav>`;
 }
 function projectHtml(it) {
   const P = it.project, li = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  const play = pjPlay(it);
   const cls = P.entities.slice(0, 3).map((e) => e.name.split(/[ /(]/)[0]);
   // the preview: what a session feels like, played on a loop (see playTry)
   const preview = `<div class="pj-demo" aria-hidden="true">
-      <div class="pj-demo-bar"><i></i><i></i><i></i><span>${P.mock ? 'Mock interview' : 'Playground'} · ${esc(it.name)}</span><b class="pj-clock">00:00</b></div>
+      <div class="pj-demo-bar"><i></i><i></i><i></i><span>Mock interview · ${esc(it.name)}</span><b class="pj-clock">00:00</b></div>
       <div class="pj-demo-body">
         <div class="pj-b them" data-s="1">Design a ${esc(it.name)}.</div>
         <div class="pj-b you" data-s="2"><span class="pj-type" data-text="${esc(P.questions[0])}"></span></div>
@@ -179,8 +173,8 @@ function projectHtml(it) {
         <div class="pj-score" data-s="4">${P.mock ? '<b>AI review</b>' : '<b>Checklist</b>'}
           <span>✓ Requirements</span><span>✓ Entities</span><span>✓ ${esc(P.patterns[0].name.split(' ')[0])}</span><span>✓ Thread safety</span><div class="pj-meter"><i></i></div></div>
       </div></div>`;
-  const tryBox = `<div class="pj-try"><div class="pj-try-l"><b>Try it yourself first</b><p>${P.mock ? 'Get the problem the way an interviewer gives it, design it, and get an AI review of your answer.' : 'Design and code it in the playground, then compare with the walkthrough below.'}</p>
-    <div class="pj-try-acts">${P.mock ? `<a class="btn primary pj-go" href="${url(it.key)}?mock=new">▶ Start the mock interview</a><a class="btn" href="${play}">Code it in the playground</a>` : `<a class="btn primary pj-go" href="${play}">▶ Code it in the playground</a>`}</div></div>${preview}</div>`;
+  const tryBox = P.mock ? `<div class="pj-try"><div class="pj-try-l"><b>Try it yourself first</b><p>Get the problem the way an interviewer gives it, design it, and get an AI review of your answer.</p>
+    <div class="pj-try-acts"><a class="btn primary pj-go" href="${url(it.key)}?mock=new">▶ Start the mock interview</a></div></div>${preview}</div>` : '';
   const card = (title, ic, body, extra = '') => `<section class="pj-card ${extra}"><h3><span class="pj-ic">${ic}</span>${title}</h3>${body}</section>`;
   const gh = P.gh && window.LLDCode ? `<a class="btn sm" href="${LLDCode.github(P.gh)}" target="_blank" rel="noopener">Full project on GitHub ↗</a>` : '';
   return pjTabs(it, 'walk') + tryBox
