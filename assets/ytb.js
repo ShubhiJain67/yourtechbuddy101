@@ -1090,7 +1090,8 @@
   const PATH_GAP = 104;
   function pathView(chapters) {
     const here = Math.max(0, chapters.findIndex((c) => c.items.some((x) => !x.done && !x.locked)));
-    const pts = chapters.map((c, i) => ({ x: i % 2 ? 150 : 54, y: 48 + i * PATH_GAP }));
+    const narrow = matchMedia('(max-width:600px)').matches; // phones: a tighter zig-zag so the chapter names get room
+    const pts = chapters.map((c, i) => ({ x: i % 2 ? (narrow ? 96 : 150) : (narrow ? 34 : 54), y: 48 + i * PATH_GAP }));
     const curve = (n) => pts.slice(0, n + 1).map((p, i) => (i ? `C ${pts[i - 1].x} ${pts[i - 1].y + PATH_GAP / 2}, ${p.x} ${p.y - PATH_GAP / 2}, ${p.x} ${p.y}` : `M ${p.x} ${p.y}`)).join(' ');
     const H = pts[pts.length - 1].y + 48;
     const stops = chapters.map((c, i) => {

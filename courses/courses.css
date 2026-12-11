@@ -784,7 +784,7 @@ main .markrow .btn.primary{min-height:50px;padding:0 22px;font-size:16.5px}
 .pth-side li span{flex:1} .pth-side li em{font-style:normal;font-size:13px}
 .pth-side .btn.primary{background:#5CC6D0;color:#0E1B21;border-color:#5CC6D0;justify-content:center;flex:none}
 @media (max-width:900px){ .pth{grid-template-columns:1fr} .pth-side{position:static;max-height:none} .pth-side ul{max-height:none} }
-@media (max-width:480px){ .pth-lab{left:200px} }
+@media (max-width:600px){ .pth-road{padding:18px 12px 8px} .pth-lab{left:132px;padding:6px 10px} .pth-lab b{font-size:17px} .pth-lab small{font-size:13.5px} }
 @media (prefers-reduced-motion:reduce){ .pth-done{animation:none;stroke-dashoffset:0} .pth-dot.here::before{animation:none} }
 @media (max-width:900px){
   body.shell > header{padding:0 10px}
@@ -793,3 +793,15 @@ main .markrow .btn.primary{min-height:50px;padding:0 22px;font-size:16.5px}
   .sn-foot .sn-row{gap:4px}
 }
 @media (max-width:400px){ .sn-brand b{font-size:15.5px} }
+
+/* ---- Audit fixes (Dec 11) ---- */
+/* --side is the page-chrome colour on pages without the sidebar (playground bar, plain headers): keep it light in light mode.
+   The sidebar and the phone header/tab bar set their own dark colours. */
+[data-theme="light"]{--side:#FFFFFF;--faint:#5E6A75}
+@media (max-width:900px){
+  .tabbar{background:#0E1B21;border-top-color:#24404A}
+  .tabbar a,.tabbar button{color:#AFC0C8}
+  .tabbar a.on,body.drawer-open .tabbar button{color:#5CC6D0}
+}
+[data-theme="light"] .diff.Easy{color:#08724B}
+@media (max-width:900px){ body .ytb-sbar .sb-min{width:36px;height:36px} }

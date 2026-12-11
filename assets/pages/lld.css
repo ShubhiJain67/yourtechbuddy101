@@ -190,3 +190,5 @@ details.code pre{margin:0;padding:14px 16px;font:13px/1.6 var(--mono);overflow:a
 .pj-tabs a:hover{color:var(--text)}
 .pj-tabs a[aria-current="page"]{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 2px 6px rgba(14,27,33,.12)}
 .mock-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+@media (max-width:600px){ .pj-tabs{display:flex;flex-wrap:nowrap;align-self:stretch} .pj-tabs a{flex:1;justify-content:center;padding:0 8px;font-size:15px;white-space:nowrap} }

@@ -255,7 +255,7 @@
 
   const show = (which) => ['loading', 'locked', 'intake', 'busy', 'view'].forEach((id) => { $(id).hidden = id !== which; });
   const loaded = {};
-  const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = `../assets/${f}.js`; s.onload = ok; s.onerror = no; document.head.appendChild(s); }));
+  const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = `../assets/${f}.js`; s.onload = ok; s.onerror = () => no(new Error("Couldn't load the topic list. Check your connection and try again.")); document.head.appendChild(s); }));
 
   /* ---------- the questions ---------- */
   function fillForm() {
@@ -311,7 +311,8 @@
     if (intake.off.length === 7) { $('err').textContent = 'Every day is marked as off. Untick at least one.'; return; }
     show('busy');
     try {
-      await Promise.all(['dsa', 'lldtopics', 'patterns', 'companies', 'prep'].map(load));
+      await Promise.all(['gen/dsa-core', 'lldtopics', 'patterns', 'companies', 'prep'].map(load)); // the build splits dsa.js into gen/dsa-core.js + chapter files
+      await window.YTBDSA.loadAll().catch(() => {}); // chapter files carry each topic's LeetCode links; the plan still works without them
       const catalog = window.YTBPrep.catalog(intake);
       data = await YTB.api('/api/plan', { method: 'POST', body: { intake, catalog, today: today() } });
       if (YTB.track) YTB.track('prep-plan-made');

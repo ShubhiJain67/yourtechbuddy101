@@ -1,7 +1,7 @@
 /* Prep planner: the catalog of everything on the site a plan can schedule, built from the same data the
    pages use (DSA topics, LLD notes, design patterns, company checklists). The API adds mock interviews
    itself and the AI only picks ids from this list, so every task in a plan links to a real page.
-   Needs assets/dsa.js, lldtopics.js, patterns.js and companies.js loaded first. Used by prep/index.html. */
+   Needs assets/gen/dsa-core.js (chapters loaded), lldtopics.js, patterns.js and companies.js loaded first. Used by prep/index.html. */
 (function () {
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   function catalog(intake) {
