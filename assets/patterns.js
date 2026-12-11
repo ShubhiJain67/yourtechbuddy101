@@ -688,9 +688,9 @@ ed.type("Hello");        hist.push(ed.save())
 ed.type(" world");       hist.push(ed.save())
 ed.type(" !!!typo!!!")
 print("Now:     ", repr(ed.text))
-hist.pop(); ed.restore(hist.stack[-1])
+ed.restore(hist.pop())   # back to the last save: removes the typo
 print("Undo:    ", repr(ed.text))
-ed.restore(hist.pop())
+ed.restore(hist.pop())   # one more step back
 print("Undo:    ", repr(ed.text))
 ` });
 
@@ -863,29 +863,29 @@ JsonExporter().export()
     rows: [{ ids: ['item', 'visitor'], gap: 100 }, { ids: ['book', 'fruit', 'tax'], gap: 24 }],
     boxes: {
       item: I('Item', ['+ accept(v: Visitor)'], 'Each item calls back the visitor method meant for its own type (double dispatch).'),
-      visitor: I('Visitor', ['+ visit_book(b)', '+ visit_fruit(f)'], 'One method per item type.'),
+      visitor: I('Visitor', ['+ visit_book(b)', '+ visit_gadget(g)'], 'One method per item type.'),
       book: C('Book', ['- price'], ['+ accept(v)'], 'accept() calls v.visit_book(self).'),
-      fruit: C('Fruit', ['- price_per_kg', '- kg'], ['+ accept(v)'], 'accept() calls v.visit_fruit(self).'),
-      tax: C('GstVisitor', [], ['+ visit_book()', '+ visit_fruit()'], 'One operation (GST) for every item type. Add ShippingVisitor without touching Book or Fruit.'),
+      fruit: C('Gadget', ['- price'], ['+ accept(v)'], 'accept() calls v.visit_gadget(self).'),
+      tax: C('GstVisitor', [], ['+ visit_book()', '+ visit_gadget()'], 'One operation (GST) for every item type. Add ShippingVisitor without touching Book or Gadget.'),
     },
     edges: [['item', 'visitor', 'dep', 'accepts'], ['book', 'item', 'realize'], ['fruit', 'item', 'realize'], ['tax', 'visitor', 'realize']],
     code: `class Book:
     def __init__(self, price): self.price = price
     def accept(self, v): return v.visit_book(self)
 
-class Fruit:
-    def __init__(self, per_kg, kg): self.per_kg, self.kg = per_kg, kg
-    def accept(self, v): return v.visit_fruit(self)
+class Gadget:
+    def __init__(self, price): self.price = price
+    def accept(self, v): return v.visit_gadget(self)
 
 class GstVisitor:
-    def visit_book(self, b): return round(b.price * 0.00, 2)          # books: 0% GST
-    def visit_fruit(self, f): return round(f.per_kg * f.kg * 0.05, 2) # fruit: 5%
+    def visit_book(self, b): return round(b.price * 0.00, 2)    # printed books: 0% GST
+    def visit_gadget(self, g): return round(g.price * 0.18, 2)  # most electronics: 18%
 
 class PriceVisitor:
     def visit_book(self, b): return b.price
-    def visit_fruit(self, f): return f.per_kg * f.kg
+    def visit_gadget(self, g): return g.price
 
-cart = [Book(499), Fruit(120, 2.5), Book(350)]
+cart = [Book(499), Gadget(1500), Book(350)]
 print("Subtotal:", sum(i.accept(PriceVisitor()) for i in cart))
 print("GST:     ", sum(i.accept(GstVisitor()) for i in cart))
 ` });

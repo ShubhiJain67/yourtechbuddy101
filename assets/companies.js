@@ -38,6 +38,10 @@
       { group: 'Sliding window & two pointers', sections: [
         { name: 'Sliding window & two pointers', items: ['*Longest Substring Without Repeating Characters', '*Minimum Window Substring', '*Longest Repeating Character Replacement', 'Permutation in String', 'Max Consecutive Ones III', 'Fruit Into Baskets', '*Sliding Window Maximum', '*3Sum', 'Container With Most Water', '*Trapping Rain Water', 'Sort Colors'] },
       ] },
+      { group: 'Arrays, hashing & linked lists', sections: [
+        { name: 'Hashing & intervals', items: ['*Two Sum', '*Group Anagrams', '*Merge Intervals', 'Product of Array Except Self', 'Subarray Sum Equals K'] },
+        { name: 'Linked lists', items: ['*LRU Cache', '*Reverse Linked List', '*Copy List with Random Pointer', 'Reverse Nodes in k-Group', 'Add Two Numbers', 'Linked List Cycle II'] },
+      ] },
       { group: 'Binary search, heaps & DP', sections: [
         { name: 'Binary search', items: ['*Search in Rotated Sorted Array', 'Find Min in Rotated Sorted Array', '*First and Last Position', 'Find Peak Element', '*Koko Eating Bananas', '*Capacity to Ship Packages', 'Split Array Largest Sum', 'Min Days to Make Bouquets'] },
         { name: 'Priority queues', items: ['*Kth Largest Element', '*Top K Frequent Elements', '*K Closest Points to Origin', '*Merge K Sorted Lists', '*Find Median from Data Stream', 'Task Scheduler', 'Reorganize String', 'Meeting Rooms II'] },
@@ -82,6 +86,9 @@
           'Metrics Monitoring & Alerting | CloudWatch-like · time-series store, downsampling, alert rules evaluated on a stream',
           'Video Streaming | Prime Video · upload → transcode pipeline, adaptive bitrate, CDN',
           'Cloud File Storage | S3 / Drive · chunked uploads, metadata DB separate from blob storage, dedupe by hash',
+          'Flash Sale (Prime Day) | Lightning deals · admission queue, stock pre-split into Redis counters, async order creation · trap: overselling the last unit',
+          'E-commerce Product Search | amazon.in search · inverted index, ranking with sales and availability, stock and price fresh within a minute',
+          'Recommendation System | "Customers also bought" · candidate generation + ranking, precomputed for most users, fallbacks for new ones',
         ] },
         { name: 'Concepts to revise (no practice link)', items: [
           '*Consistent hashing + virtual nodes',
@@ -95,7 +102,7 @@
     ],
     // mock interviews on this site (problem slugs), by item name. "~" = closest match, not the same problem.
     practice: {
-      'Parking Lot': 'parking-lot', 'Vending Machine': 'vending-machine', 'Book My Show': 'bookmyshow', 'Rate Limiter': 'rate-limiter',
+      'Parking Lot': 'parking-lot', 'Amazon Locker': 'amazon-locker', 'Unix find / File Search': 'file-system', 'Vending Machine': 'vending-machine', 'Book My Show': 'bookmyshow', 'Rate Limiter': 'rate-limiter',
       'Splitwise': 'splitwise', 'Quick Commerce': '~shopping-cart', 'Hotel Reservation System': 'hotel-booking', 'IRCTC': '~bookmyshow',
       'Search Autocomplete': 'typeahead', 'Distributed Rate Limiter': 'distributed-rate-limiter', 'Notification System': 'notification-system',
       'Payment System': 'payment-system', 'Distributed Cache / Key-Value Store': 'distributed-cache', 'URL Shortener': 'url-shortener',
@@ -118,6 +125,10 @@
     },
     premium: ['Walls and Gates', 'Number of Distinct Islands', 'Alien Dictionary', 'Parallel Courses', 'Boundary Traversal', 'Meeting Rooms II'],
     links: {
+      'Two Sum': [LC('two-sum')], 'Group Anagrams': [LC('group-anagrams')], 'Merge Intervals': [LC('merge-intervals')],
+      'Product of Array Except Self': [LC('product-of-array-except-self')], 'Subarray Sum Equals K': [LC('subarray-sum-equals-k')],
+      'LRU Cache': [LC('lru-cache')], 'Reverse Linked List': [LC('reverse-linked-list')], 'Copy List with Random Pointer': [LC('copy-list-with-random-pointer')],
+      'Reverse Nodes in k-Group': [LC('reverse-nodes-in-k-group')], 'Add Two Numbers': [LC('add-two-numbers')], 'Linked List Cycle II': [LC('linked-list-cycle-ii')],
       'Number of Islands': [LC('number-of-islands')], 'Rotting Oranges': [LC('rotting-oranges')], 'Course Schedule I': [LC('course-schedule')], 'Course Schedule II': [LC('course-schedule-ii')],
       'Pacific Atlantic Water Flow': [LC('pacific-atlantic-water-flow')],
       'Cycle detection – undirected (DFS + parent / DSU)': [GFG('detect-cycle-in-an-undirected-graph')], "Cycle detection – directed (DFS rec stack / Kahn's)": [GFG('detect-cycle-in-a-directed-graph')],
@@ -191,7 +202,7 @@
       ] },
     ],
     // this site's own pages for some DSA items
-    site: { 'Sort Colors': 'dsa/sort-012/', 'Merge K Sorted Lists': 'dsa/merge-two-sorted-lists/', 'Kth Largest Element': 'dsa/quick-sort/' },
+    site: { 'Sort Colors': 'dsa/sort-012/', 'Merge K Sorted Lists': 'dsa/k-way-merge/', 'Kth Largest Element': 'dsa/top-k/' },
   };
 
 
@@ -560,7 +571,9 @@
     if (own) { const k = (own.match(/^dsa\/([\w-]+)/) || [])[1]; return { href: own, name: (X && k && X.names[k]) || '' }; }
     const k = X && (X[track] || {})[X.norm(name)];
     if (!k) return null;
-    return track === 'dsa' ? { href: `dsa/${k}/`, name: X.names[k] } : { href: `${track}/${k}/`, name: X.names[track + ':' + k] };
+    if (track === 'dsa') return { href: `dsa/${k}/`, name: X.names[k] };
+    const [t, key] = k.includes(':') ? k.split(':') : [track, k]; // "hld:api-design": a lesson in the other track
+    return { href: `${t}/${key}/`, name: X.names[t + ':' + key] };
   }
 
   /* Flatten one company's track into groups → sections → items with stable ids. */

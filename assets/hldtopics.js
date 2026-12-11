@@ -334,7 +334,7 @@
     "line": "The handful of numbers worth memorising so your estimates take seconds.",
     "points": [
      "Powers of two: 2^10 ≈ thousand (KB), 2^20 ≈ million (MB), 2^30 ≈ billion (GB), 2^40 ≈ trillion (TB), 2^50 PB.",
-     "Sizes: a tweet ~300 bytes, a user row ~1 KB, a photo ~200 KB to 2 MB, a minute of HD video ~50 to 100 MB.",
+     "Sizes: a tweet ~300 bytes, a user row ~1 KB, a photo ~200 KB to 2 MB, a minute of streamed 1080p video ~30 to 40 MB (4K ~100 MB+).",
      "Requests: 1M/day ≈ 12/s, 100M/day ≈ 1.2k/s, 1B/day ≈ 12k/s. Peak ≈ 2 to 3× average.",
      "One Redis node: ~100k operations/s. One Postgres/MySQL primary: a few thousand writes/s, more reads. One Kafka broker: hundreds of MB/s.",
      "One app server: 1k to 10k simple requests/s. 10 Gbps network ≈ 1 GB/s.",
@@ -2591,7 +2591,7 @@
      ],
      [
       "What is a retry storm and how do you prevent it?",
-      "Every layer retries a failing call, so load multiplies (3 layers × 3 retries = 27×). Retry at one layer only, cap with a retry budget, and back off."
+      "Every layer retries a failing call, so load multiplies (3 layers × 3 attempts each = 27×). Retry at one layer only, cap with a retry budget, and back off."
      ]
     ]
    },
@@ -2927,7 +2927,7 @@
      "Redirect short → long fast",
      "Non-functional: very high availability, redirect under 50 ms, links never collide"
     ],
-    "scale": "100M new links a month ≈ 40 writes/s; 100:1 read to write ≈ 4,000 redirects/s; 500 bytes each ≈ 600 GB over 10 years.",
+    "scale": "100M new links a month ≈ 40 writes/s; 100:1 read to write ≈ 4,000 redirects/s; 500 bytes each ≈ 600 GB a year, about 6 TB over 10 years.",
     "api": [
      "POST /urls {longUrl, alias?, expiresAt?} → {shortUrl}",
      "GET /{code} → 301/302 redirect to longUrl"
@@ -4960,7 +4960,7 @@
      "Ordering within a partition, retention, replay",
      "Non-functional: high throughput, durable, scalable consumers"
     ],
-    "scale": "1M messages/s, 1 KB each ≈ 1 GB/s; retain 7 days ≈ 600 TB with replication.",
+    "scale": "1M messages/s, 1 KB each ≈ 1 GB/s; retain 7 days ≈ 600 TB, about 1.8 PB with 3 replicas.",
     "api": [
      "produce(topic, key, value)",
      "consume(group, topic) → batch",

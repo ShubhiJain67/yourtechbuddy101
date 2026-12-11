@@ -307,7 +307,7 @@ const BLURB = {
   oop: 'Classes, the four pillars, interfaces vs abstract classes, and how objects relate.',
   principles: 'SOLID, DRY, KISS, YAGNI and the Law of Demeter, with before and after code.',
   patterns: 'All 23 Gang of Four patterns as interactive class diagrams with runnable code.',
-  concurrency: 'Correctness (race conditions, locks, atomics, deadlock), coordination (queues, backpressure, message passing) and scarcity (semaphores, pools).',
+  concurrency: 'Correctness (race conditions, locks, atomics, volatile, concurrent maps, deadlock), coordination (queues, backpressure, latches, CompletableFuture) and scarcity (semaphores, pools).',
   projects: 'Parking Lot, BookMyShow, Splitwise and 19 more: requirements, questions, entities, patterns and code. Try each one yourself first.',
 };
 let overviewOn = false;

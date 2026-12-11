@@ -684,7 +684,7 @@ class Main {
           ],
           "code": {
             "title": "Two threads, one counter: lost updates",
-            "java": "class Main {\n    private static int counter = 0;\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable work = () -> {\n            for (int i = 0; i < 100_000; i++) {\n                counter++;                 // read, add 1, write back: not one step\n            }\n        };\n        Thread t1 = new Thread(work);\n        Thread t2 = new Thread(work);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n\n        System.out.println(\"Expected value 200000\");\n        System.out.println(\"Actual value \" + counter);   // usually less: updates got lost\n    }\n}"
+            "java": "class Main {\n    private static int counter = 0;\n\n    public static void main(String[] args) throws InterruptedException {\n        Runnable work = () -> {\n            for (int i = 0; i < 1_000_000; i++) {   // enough work that the threads really overlap\n                counter++;                 // read, add 1, write back: not one step\n            }\n        };\n        Thread t1 = new Thread(work);\n        Thread t2 = new Thread(work);\n        t1.start();\n        t2.start();\n        t1.join();\n        t2.join();\n\n        System.out.println(\"Expected value 2000000\");\n        System.out.println(\"Actual value \" + counter);   // usually less: updates got lost\n    }\n}"
           },
           "tip": "When the interviewer asks \"what happens if two users do this at once?\", find the read-modify-write and say it out loud.",
           "practice": "Two threads each book seats from a shared count of 100 using \"if (seats > 0) seats--\". Run it many times and show it can go below zero.",
@@ -715,7 +715,29 @@ class Main {
             "concurrency/correctness/CoarseGrainedLocks.java",
             "concurrency/correctness/FinaGranedLocks.java"
           ],
-          "aliases": ["synchronized", "concurrent-collections"]
+          "aliases": ["synchronized"]
+        },
+        {
+          "key": "concurrent-maps",
+          "name": "ConcurrentHashMap and concurrent collections",
+          "group": "Correctness",
+          "line": "Thread-safe maps, lists and queues that scale, and the check-then-act trap they still leave you.",
+          "points": [
+            "ConcurrentHashMap locks per bin (and reads take no lock), so many threads read and write different keys at once. Collections.synchronizedMap locks the whole map.",
+            "Single calls are safe, but get-then-put across two calls is still a race. Use the atomic ones: putIfAbsent, computeIfAbsent, merge, compute.",
+            "CopyOnWriteArrayList copies on every write: perfect for listener lists read far more than changed, wasteful for frequent writes.",
+            "Pick the queue by need: ArrayBlockingQueue (bounded, blocking), ConcurrentLinkedQueue (lock-free, unbounded), ConcurrentSkipListMap (sorted and concurrent)."
+          ],
+          "code": {
+            "title": "Counting words from 4 threads with merge, and computeIfAbsent instead of check-then-act",
+            "java": "import java.util.*;\nimport java.util.concurrent.*;\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        String[] words = \"to be or not to be that is the question to be\".split(\" \");\n        ConcurrentHashMap<String, Integer> counts = new ConcurrentHashMap<>();\n        ExecutorService pool = Executors.newFixedThreadPool(4);\n        for (int t = 0; t < 4; t++)\n            pool.submit(() -> { for (String w : words) counts.merge(w, 1, Integer::sum); });   // atomic per key\n        pool.shutdown();\n        pool.awaitTermination(5, TimeUnit.SECONDS);\n        System.out.println(\"to = \" + counts.get(\"to\") + \", be = \" + counts.get(\"be\") + \" (4 threads x 3 each = 12)\");\n\n        // check-then-act on a normal map is a race; computeIfAbsent does it in one atomic step\n        ConcurrentHashMap<String, List<String>> byCity = new ConcurrentHashMap<>();\n        byCity.computeIfAbsent(\"Pune\", k -> new CopyOnWriteArrayList<>()).add(\"Asha\");\n        byCity.computeIfAbsent(\"Pune\", k -> new CopyOnWriteArrayList<>()).add(\"Ravi\");\n        System.out.println(\"Pune: \" + byCity.get(\"Pune\"));\n\n        // Collections.synchronizedMap locks the whole map; iterating still needs your own lock\n        Map<String, Integer> sync = Collections.synchronizedMap(new HashMap<>(Map.of(\"a\", 1)));\n        synchronized (sync) { for (String k : sync.keySet()) System.out.println(\"synchronizedMap key: \" + k); }\n    }\n}\n"
+          },
+          "tip": "If your design has a shared map, name ConcurrentHashMap and the atomic method you call on it (merge or computeIfAbsent). That answers the follow-up before it is asked.",
+          "practice": "Build a thread-safe in-memory cache where get(key) loads the value from a slow source only once, even when 10 threads ask for the same missing key at the same moment.",
+          "video": "concurrenthashmap",
+          "aliases": [
+            "concurrent-collections"
+          ]
         },
         {
           "key": "read-write-lock",
@@ -741,13 +763,13 @@ class Main {
         },
         {
           "key": "atomic",
-          "aliases": ["volatile"],
+          "aliases": [],
           "name": "Atomic variables",
           "group": "Correctness",
           "line": "Lock-free updates to a single value with compare-and-swap.",
           "points": [
             "AtomicInteger, AtomicLong and AtomicReference update one value atomically without a lock.",
-            "getAndIncrement() is one indivisible step, so the counter from the race condition example always ends at 2000.",
+            "getAndIncrement() is one indivisible step, so the counter from the race condition example always ends at the expected total, never less.",
             "compareAndSet(expected, new) only writes if the value is still what you read. If someone changed it, it fails and you retry.",
             "Faster than locks under light contention, but only for one variable at a time. Two values that must change together still need a lock."
           ],
@@ -761,6 +783,28 @@ class Main {
           "gh": [
             "concurrency/correctness/AtomicVariables.java",
             "concurrency/correctness/AtomicVariablesP2.java"
+          ]
+        },
+        {
+          "key": "volatile-visibility",
+          "name": "Visibility, volatile and happens-before",
+          "group": "Correctness",
+          "line": "Why one thread can keep reading an old value forever, and the rules that make a write visible to other threads.",
+          "points": [
+            "Each core can keep values in caches and the compiler can reorder or hoist reads, so a plain write in one thread may never be seen by another.",
+            "volatile makes every read see the latest write and stops those reorderings around it. Use it for flags like running or shutdownRequested.",
+            "Happens-before: everything a thread wrote before a volatile write (or releasing a lock, or Thread.start / join) is visible to the thread that reads it afterwards.",
+            "volatile is visibility only, not atomicity: count++ on a volatile int still loses updates. Use an AtomicInteger or a lock for that."
+          ],
+          "code": {
+            "title": "A stop flag that works, and data published safely through a volatile write",
+            "java": "class Main {\n    // Without volatile, the worker may never see running = false: it can keep a cached copy forever.\n    private static volatile boolean running = true;\n\n    // volatile gives visibility, not atomicity: count++ here would still lose updates.\n    private static volatile int config = 0;\n\n    public static void main(String[] args) throws InterruptedException {\n        Thread worker = new Thread(() -> {\n            long spins = 0;\n            while (running) spins++;          // reads the latest value of running every time\n            System.out.println(\"Worker saw the stop flag and exited\");\n        });\n        worker.start();\n        Thread.sleep(100);\n        running = false;                      // a volatile write happens-before every later read of it\n        worker.join();\n\n        // Happens-before also covers everything written before the volatile write:\n        int[] data = new int[1];\n        Thread writer = new Thread(() -> { data[0] = 42; config = 1; });   // plain write, then volatile write\n        Thread reader = new Thread(() -> {\n            while (config == 0) { }                                      // volatile read\n            System.out.println(\"Reader sees data = \" + data[0]);       // guaranteed 42, not 0\n        });\n        reader.start(); writer.start();\n        writer.join(); reader.join();\n    }\n}\n"
+          },
+          "tip": "When you add a stop flag or a lazily created object, say \"volatile, because another thread reads it\". It shows you know the memory model, not just locks.",
+          "practice": "Remove volatile from the running flag, run the worker loop with no sleep inside, and see whether it ever stops. Then fix it two ways: volatile, and an AtomicBoolean.",
+          "video": "volatile",
+          "aliases": [
+            "volatile"
           ]
         },
         {
@@ -803,6 +847,26 @@ class Main {
           "gh": [
             "concurrency/correctness/ThreadConfinment.java"
           ]
+        },
+        {
+          "key": "safe-singleton",
+          "name": "Thread-safe Singleton",
+          "group": "Correctness",
+          "line": "Three correct ways to create exactly one instance when many threads ask for it at once.",
+          "points": [
+            "A plain lazy check (if instance == null, create) can create two objects when two threads arrive together.",
+            "Double-checked locking works only with a volatile field; without it a thread can see a reference to a half-built object.",
+            "The holder idiom (a static nested class) is lazy and thread-safe with no locks, because the JVM initialises a class exactly once.",
+            "An enum with one value is the simplest and also survives serialization and reflection. If you don't need lazy creation, a static final field is enough."
+          ],
+          "code": {
+            "title": "Double-checked locking, the holder idiom and an enum singleton, hit from 8 threads",
+            "java": "import java.util.*;\nimport java.util.concurrent.*;\n\n// 1. Double-checked locking: volatile is required, or a thread can see a half-built object\nclass Config {\n    private static volatile Config instance;\n    final Map<String, String> values = new HashMap<>();\n    private Config() { values.put(\"theme\", \"dark\"); System.out.println(\"Config created\"); }\n    static Config get() {\n        Config c = instance;\n        if (c == null) {\n            synchronized (Config.class) {\n                c = instance;\n                if (c == null) instance = c = new Config();\n            }\n        }\n        return c;\n    }\n}\n\n// 2. Holder idiom: the JVM loads Holder (and builds the object) only on first use, thread-safely, no locks\nclass Registry {\n    private Registry() { System.out.println(\"Registry created\"); }\n    private static class Holder { static final Registry INSTANCE = new Registry(); }\n    static Registry get() { return Holder.INSTANCE; }\n}\n\n// 3. Enum: thread-safe, and safe against reflection and serialization tricks\nenum IdGenerator {\n    INSTANCE;\n    private final java.util.concurrent.atomic.AtomicLong next = new java.util.concurrent.atomic.AtomicLong(1);\n    long nextId() { return next.getAndIncrement(); }\n}\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        ExecutorService pool = Executors.newFixedThreadPool(8);\n        Set<Config> seen = ConcurrentHashMap.newKeySet();\n        List<Future<?>> fs = new ArrayList<>();\n        for (int i = 0; i < 100; i++) fs.add(pool.submit(() -> seen.add(Config.get())));\n        for (Future<?> f : fs) f.get();\n        pool.shutdown();\n        System.out.println(\"Distinct Config objects across 100 calls on 8 threads: \" + seen.size());\n        System.out.println(\"Same Registry? \" + (Registry.get() == Registry.get()));\n        System.out.println(\"Ids: \" + IdGenerator.INSTANCE.nextId() + \", \" + IdGenerator.INSTANCE.nextId());\n    }\n}\n"
+          },
+          "tip": "Interviewers ask \"is your Singleton thread-safe?\" Answer with the holder idiom or an enum, and explain why double-checked locking needs volatile.",
+          "practice": "Write a lazy Logger singleton with double-checked locking, then break it on purpose by removing volatile and explain what could go wrong (a partially constructed object).",
+          "video": "singleton",
+          "aliases": []
         },
         {
           "key": "producer-consumer",
@@ -869,6 +933,46 @@ class Main {
           "gh": [
             "concurrency/coordination/MessagePassing/MessagePassingExample.java"
           ]
+        },
+        {
+          "key": "latch-barrier",
+          "name": "CountDownLatch and CyclicBarrier",
+          "group": "Coordination",
+          "line": "Make threads wait for each other: until N things are done, or until everyone reaches the same point.",
+          "points": [
+            "CountDownLatch(n): workers call countDown(), and await() blocks until the count reaches zero. It is one-shot and cannot be reset.",
+            "Use a latch for \"start serving only after the database, cache and search are up\", or to fire many threads at the same moment in a test.",
+            "CyclicBarrier(n): each thread calls await() and waits until all n arrive, then they all continue. It resets for the next round and can run an action when the round completes.",
+            "Use a barrier for work in phases: simulation steps, game rounds, parallel jobs that must finish stage 1 before stage 2."
+          ],
+          "code": {
+            "title": "Waiting for three services with a latch, and two game rounds with a barrier",
+            "java": "import java.util.concurrent.*;\n\nclass Main {\n    public static void main(String[] args) throws Exception {\n        // CountDownLatch: wait until N things have happened (one-shot)\n        String[] services = {\"database\", \"cache\", \"search\"};\n        CountDownLatch ready = new CountDownLatch(services.length);\n        for (String s : services) new Thread(() -> {\n            sleep(50);\n            System.out.println(s + \" is up\");\n            ready.countDown();\n        }).start();\n        ready.await();                                 // blocks until the count reaches 0\n        System.out.println(\"All services up: start taking traffic\");\n\n        // CyclicBarrier: N threads wait for each other at the end of every round (reusable)\n        int players = 3;\n        CyclicBarrier roundDone = new CyclicBarrier(players, () -> System.out.println(\"-- round complete --\"));\n        Thread[] ts = new Thread[players];\n        for (int p = 0; p < players; p++) {\n            int id = p;\n            ts[p] = new Thread(() -> {\n                for (int round = 1; round <= 2; round++) {\n                    sleep(20 * (id + 1));\n                    try { roundDone.await(); } catch (Exception e) { return; }   // nobody starts round 2 early\n                }\n            });\n            ts[p].start();\n        }\n        for (Thread t : ts) t.join();\n        System.out.println(\"Game over after 2 rounds\");\n    }\n    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }\n}\n"
+          },
+          "tip": "Say which one and why: a latch counts events and is used once; a barrier counts threads and repeats every round.",
+          "practice": "Start 5 download threads and print \"All done\" only when every download finishes, first with a CountDownLatch and then with ExecutorService.invokeAll. Compare the two.",
+          "video": "countdownlatch",
+          "aliases": []
+        },
+        {
+          "key": "completable-future",
+          "name": "CompletableFuture: async pipelines",
+          "group": "Coordination",
+          "line": "Run independent calls in parallel, chain what happens next, and handle timeouts and errors without blocking threads.",
+          "points": [
+            "supplyAsync(task, executor) starts work and returns at once; thenApply, thenCompose and thenCombine say what to do with the result.",
+            "allOf runs calls in parallel, so a page that needs user, cart and offers takes as long as the slowest call, not the sum of all three.",
+            "completeOnTimeout and orTimeout stop one slow service from hanging everything; exceptionally and handle turn failures into fallbacks.",
+            "Pass your own executor for I/O work: the default common pool is sized for CPU work and is shared by the whole app."
+          ],
+          "code": {
+            "title": "Three calls in parallel, a timeout with a fallback, and an error turned into a message",
+            "java": "import java.util.concurrent.*;\n\nclass Main {\n    static String fetch(String what, long ms) {\n        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n        return what;\n    }\n\n    public static void main(String[] args) {\n        ExecutorService io = Executors.newFixedThreadPool(4);\n        long start = System.currentTimeMillis();\n\n        // run three calls at once, then combine: total time is the slowest one, not the sum\n        CompletableFuture<String> user = CompletableFuture.supplyAsync(() -> fetch(\"Asha\", 200), io);\n        CompletableFuture<String> cart = CompletableFuture.supplyAsync(() -> fetch(\"2 items\", 300), io);\n        CompletableFuture<String> offer = CompletableFuture.supplyAsync(() -> fetch(\"10% off\", 250), io);\n        String page = CompletableFuture.allOf(user, cart, offer)\n            .thenApply(v -> user.join() + \" | \" + cart.join() + \" | \" + offer.join())\n            .join();\n        long took = System.currentTimeMillis() - start;\n        System.out.println(page);\n        System.out.println(\"Took about \" + (took < 450 ? \"300 ms (in parallel)\" : took + \" ms\"));\n\n        // a pipeline with a timeout and a fallback, so one slow service can't hang the page\n        String recs = CompletableFuture.supplyAsync(() -> fetch(\"recommendations\", 2000), io)\n            .completeOnTimeout(\"popular items (fallback)\", 100, TimeUnit.MILLISECONDS)\n            .thenApply(String::toUpperCase)\n            .join();\n        System.out.println(recs);\n\n        // errors travel down the chain until something handles them\n        String price = CompletableFuture.supplyAsync(() -> { if (true) throw new IllegalStateException(\"pricing down\"); return 0; }, io)\n            .thenApply(p -> \"Rs \" + p)\n            .exceptionally(e -> \"price unavailable (\" + e.getCause().getMessage() + \")\")\n            .join();\n        System.out.println(price);\n        io.shutdownNow();\n    }\n}\n"
+          },
+          "tip": "When a design calls several services for one request, say \"I'd call them in parallel with CompletableFuture.allOf and give each a timeout and a fallback.\"",
+          "practice": "Fetch prices from 3 sellers in parallel (each sleeps 100 to 500 ms), return the cheapest within 300 ms, and ignore sellers that are slower or fail.",
+          "video": "completablefuture",
+          "aliases": []
         },
         {
           "key": "semaphore",

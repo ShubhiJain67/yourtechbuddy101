@@ -20,7 +20,7 @@ window.YTB_CONFIG = {
   // Who's teaching. photo: path to a square photo, e.g. 'assets/me.jpg' (falls back to the logo).
   about: {
     name: 'Shubhi Jain',
-    role: 'Senior SDE · 5+ years · Zomato / Blinkit',
+    role: 'SDE2 · 5+ years · Grofers / Blinkit',
     line: 'I run YourTechBuddy and take 1:1 mock interviews and resume reviews myself.',
     // shown near the top of the home page so learners know who is teaching them
     teaches: 'Backend engineer for 5+ years. At Blinkit I built the Ratings & Reviews system from scratch and worked on search, catalogue and post-checkout systems at scale. What you learn here is what I used at work and what interviewers asked me.',
