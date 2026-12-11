@@ -805,3 +805,10 @@ main .markrow .btn.primary{min-height:50px;padding:0 22px;font-size:16.5px}
 }
 [data-theme="light"] .diff.Easy{color:#08724B}
 @media (max-width:900px){ body .ytb-sbar .sb-min{width:36px;height:36px} }
+/* Signed out: the Google button gets its own full-width row under the icons, so "Sign in with Google" is never cut off.
+   The YouTube channel link stays in the icon row. */
+html:not(.side-mini) .sn-row:has(.ytb-gsi){flex-wrap:wrap;row-gap:10px}
+html:not(.side-mini) .sn-row #auth:has(.ytb-gsi){order:9;flex:1 0 100%}
+.sn-icon-btn .yt-mark{width:22px;height:16px}
+.sn-foot .sn-icon-btn[aria-label="YouTube channel"]{margin-left:auto}
+body.drawer-open .ytb-sbar{display:none}

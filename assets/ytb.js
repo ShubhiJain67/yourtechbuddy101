@@ -297,7 +297,7 @@
     const dark = document.documentElement.getAttribute('data-theme') !== 'light';
     const inSidebar = !!el.closest('.sn');
     const mini = inSidebar && document.documentElement.classList.contains('side-mini') && matchMedia('(min-width: 901px)').matches;
-    const o = { theme: dark ? 'filled_blue' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', ...(inSidebar && el._gsiOpts.type !== 'icon' ? { size: 'medium', width: 168 } : {}), ...el._gsiOpts, ...(mini ? { type: 'icon', shape: 'circle', size: 'medium' } : {}) };
+    const o = { theme: dark ? 'filled_blue' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', ...(inSidebar && el._gsiOpts.type !== 'icon' ? { size: 'large', width: Math.max(200, Math.min(320, Math.floor(el.getBoundingClientRect().width) || 240)) } : {}), ...el._gsiOpts, ...(mini ? { type: 'icon', shape: 'circle', size: 'medium' } : {}) };
     el.innerHTML = '';
     google.accounts.id.renderButton(el, o);
   }
@@ -769,7 +769,7 @@
       <a class="sn-item" href="${esc(CFG.topmate)}" target="_blank" rel="noopener" title="Book a 1:1 session">${icon('plan')}<span>Book a 1:1 ↗</span>${SESS.length ? `<span class="ct">from ${fromPrice()}</span>` : ''}</a>
       ${admin ? `<div class="sn-label">Studio</div>${item('admin/people.html', 'People', 'me')}${item('admin/abandoned.html', 'Started buying', 'tag')}${item('admin/sources.html', 'Where buyers come from', 'bars')}${item('admin/notify.html', 'Notify', 'bell')}${item('admin/feedback.html', 'Feedback', 'chat')}${item('admin/coupons.html', 'Coupons', 'tag')}${item('admin/grants.html', 'Premium access', 'me')}${item('ideas/', 'Ideas', 'idea')}${item('admin/problems.html', 'Interview problems', 'puzzle')}${item('admin/', 'Courses admin', 'admin')}` : ''}
       <div class="sn-foot">
-        <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel">${icon('play')}</a></div>
+        <div class="sn-row"><span class="sn-slot"></span><a class="sn-icon-btn" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener" title="YouTube channel" aria-label="YouTube channel"><svg class="yt-mark" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5.5" fill="#FF0000"/><path d="M11.2 5.6v8.8l7.6-4.4z" fill="#fff"/></svg></a></div>
       </div>`;
     // the admin "problems" link would also match "admin/"; keep only the most specific one active
     const ons = sn.querySelectorAll('.sn-item.on:not(.sn-sub)');
