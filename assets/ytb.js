@@ -297,7 +297,7 @@
     const dark = document.documentElement.getAttribute('data-theme') !== 'light';
     const inSidebar = !!el.closest('.sn');
     const mini = inSidebar && document.documentElement.classList.contains('side-mini') && matchMedia('(min-width: 901px)').matches;
-    const o = { theme: dark ? 'filled_blue' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', ...(inSidebar && el._gsiOpts.type !== 'icon' ? { size: 'large', width: Math.max(200, Math.min(320, Math.floor(el.getBoundingClientRect().width) || 240)) } : {}), ...el._gsiOpts, ...(mini ? { type: 'icon', shape: 'circle', size: 'medium' } : {}) };
+    const o = { theme: dark ? 'filled_blue' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', ...(inSidebar && el._gsiOpts.type !== 'icon' ? (matchMedia('(min-width: 901px)').matches ? { size: 'large', width: Math.max(200, Math.min(320, Math.floor(el.getBoundingClientRect().width) || 240)) } : { size: 'medium', width: 168 }) : {}), ...el._gsiOpts, ...(mini ? { type: 'icon', shape: 'circle', size: 'medium' } : {}) };
     el.innerHTML = '';
     google.accounts.id.renderButton(el, o);
   }
@@ -558,7 +558,7 @@
     .ytb-sbar.mini .sb-t,.ytb-sbar.mini .btn{display:none}
     .ytb-sbar.mini{left:auto;right:18px;transform:none;padding:8px 10px 8px 14px}
     @media (max-width:900px){.ytb-sbar,body.shell .ytb-sbar{left:12px;right:12px;transform:none;bottom:72px;max-width:none;width:auto;gap:6px 10px}.ytb-sbar .sb-t{flex:1 1 100%}.ytb-sbar.mini{left:auto}.ytb-sbar.mini .sb-l{flex:none}}
-    @media (max-width:600px){
+    @media (max-width:900px){ /* phones and tablets: one slim row above the tab bar (two rows covered too much of the page) */
       .ytb-sbar,body.shell .ytb-sbar{flex-wrap:nowrap;gap:8px;padding:6px 6px 6px 12px;border-width:1.5px;border-radius:12px;bottom:70px;font-size:13.5px}
       .ytb-sbar .sb-t,.ytb-sbar .sb-l,.ytb-sbar .sb-full{display:none!important}
       .ytb-sbar .sb-s,.ytb-sbar .sb-l2,.ytb-sbar .sb-short{display:inline}

@@ -74,8 +74,11 @@
   @media (max-width: 900px){
     main{flex-direction:column}
     .editor-wrap{border-right:0;border-bottom:1px solid var(--border);height:55vh;flex:none}
-    .side{width:100%;max-width:none;min-width:0;flex:1;min-height:360px}
+    .side{width:100%;max-width:none;min-width:0;flex:none;min-height:360px}
     .hide-sm{display:none}
+    /* phones: let the page grow so Output sits above the footer and tab bar instead of under them */
+    html,body{height:auto}
+    main{flex:none}
   }
 
   main{flex:1;display:flex;min-height:0}

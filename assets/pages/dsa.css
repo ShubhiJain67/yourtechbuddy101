@@ -157,3 +157,5 @@ details.codebox #codeview{padding-bottom:14px}
 .rm-n.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .rm-n.next::after{content:'Next';position:absolute;top:-9px;right:10px;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;background:var(--accent);color:var(--on-accent)}
 @media (max-width:700px){ .rm{padding:14px 8px} .rm-row{gap:6px} .rm-rows{gap:22px} .rm-n{padding:7px 6px} .rm-n b{font-size:11.5px;overflow-wrap:anywhere} .rm-n small{display:none} }
+/* practice problem names wrap instead of being cut ("Find Numbers with Even Number…") */
+.qs a,.qs button{white-space:normal;line-height:1.35}
