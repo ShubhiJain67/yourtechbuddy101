@@ -1538,48 +1538,86 @@
       yield g.snap('"·" means no edge. Use infinity (or null), never 0: a 0 would look like a free edge. In Java the list is List<int[]> with {neighbour, cost}; in Python a list of (neighbour, cost) tuples.', 'Weighted adjacency list: node → [(neighbour, cost)]');
     },
     *bfs() {
-      const g = rec(GE.und, false), N = g.N, seen = new Set([0]), q = [0];
-      const Q = () => (g.ds = [{ t: 'Queue (front → back)', v: q.map(N) }]);
-      g.nm[0] = 'q'; g.lab[0] = 'd=0'; Q();
-      yield g.snap('Start at A: distance 0. Mark it seen and put it in the queue.');
+      const g = rec(GE.und, false), N = g.N, seen = GN.map(() => false), dist = GN.map(() => null), par = GN.map(() => null), q = [0];
+      // the queue as a row of boxes (front on the left) and a table of what BFS knows about each node
+      const T = ({ out = null, inn = false, hi = {} } = {}) => {
+        g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(N), st: q.map((x) => g.nm[x] || 'q'), out, in: inn ? q.length - 1 : -1 }];
+        g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['visited', ...seen.map((x) => (x ? '✓' : ''))], ['dist', ...dist.map((d) => (d == null ? '–' : d))], ['parent', ...par.map((p) => (p == null ? '–' : N(p)))]],
+          hi: { ...Object.fromEntries(seen.map((x, i) => [`0,${i + 1}`, x ? 'ok' : ''])), ...hi } };
+      };
+      seen[0] = true; dist[0] = 0; g.nm[0] = 'q'; g.lab[0] = 'd=0'; T({ inn: true, hi: { '0,1': 'hi', '1,1': 'hi' } });
+      yield g.snap('Start at A: mark it visited, distance 0, and put it in the queue.');
       while (q.length) {
-        const u = q.shift(); g.nm[u] = 'cur'; Q();
-        yield g.snap(`Take ${N(u)} from the front of the queue and look at its neighbours.`);
+        const u = q.shift(); g.nm[u] = 'cur'; T({ out: N(u) });
+        yield g.snap(`Take ${N(u)} out of the front of the queue and look at its neighbours.`);
         for (const [v, k] of g.adj[u]) {
-          if (seen.has(v)) continue;
-          seen.add(v); q.push(v); g.nm[v] = 'q'; g.em[k] = 'tree'; g.lab[v] = 'd=' + (+g.lab[u].slice(2) + 1); Q();
-          yield g.snap(`${N(v)} is new: mark it seen now (not when it leaves the queue) and queue it. d=${g.lab[v].slice(2)}, one hop more than ${N(u)}.`);
+          if (seen[v]) { T({ out: N(u) }); continue; }
+          seen[v] = true; dist[v] = dist[u] + 1; par[v] = u; q.push(v); g.nm[v] = 'q'; g.em[k] = 'tree'; g.lab[v] = 'd=' + dist[v];
+          T({ out: N(u), inn: true, hi: { [`0,${v + 1}`]: 'hi', [`1,${v + 1}`]: 'hi', [`2,${v + 1}`]: 'hi' } });
+          yield g.snap(`${N(v)} is new: mark it visited now (not when it leaves the queue), dist ${dist[v]} = ${N(u)}'s + 1, parent ${N(u)}, and add it to the back.`);
         }
         g.nm[u] = 'done';
       }
-      Q();
-      yield g.snap('Done. Green edges form the BFS tree; d = fewest hops from A.');
+      T();
+      yield g.snap('The queue is empty: done. Green edges form the BFS tree; dist = fewest hops from A, and parent lets you rebuild any path.');
     },
     *dfs() {
-      const g = rec(GE.und, false), N = g.N, seen = new Set(), path = [];
-      const S = () => (g.ds = [{ t: 'Call stack (bottom → top)', v: path.map(N) }]);
-      function* go(u, via) {
-        seen.add(u); path.push(u); g.nm[u] = 'path'; if (via != null) g.em[via] = 'tree'; S();
-        yield g.snap(`Visit ${N(u)}, mark it, and go deeper into its first unvisited neighbour.`);
+      const g = rec(GE.und, false), N = g.N, seen = GN.map(() => false), par = GN.map(() => null), order = GN.map(() => null), path = [];
+      let n = 0;
+      // the call stack as a pile of frames (top = the call running now) and what DFS knows about each node
+      const S = ({ out = null, inn = false, hi = {} } = {}) => {
+        g.ds = [{ kind: 'stack', t: 'Call stack', v: path.map((u) => `dfs(${N(u)})`), st: path.map((u, i) => (i === path.length - 1 ? 'cur' : 'path')), out, in: inn ? path.length - 1 : -1 }];
+        g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['visited', ...seen.map((x) => (x ? '✓' : ''))], ['order', ...order.map((x) => (x == null ? '–' : x))], ['parent', ...par.map((p) => (p == null ? '–' : N(p)))]],
+          hi: { ...Object.fromEntries(seen.map((x, i) => [`0,${i + 1}`, x ? 'ok' : ''])), ...hi } };
+      };
+      function* go(u, via, from) {
+        seen[u] = true; order[u] = ++n; par[u] = from; path.push(u); g.nm[u] = 'path'; if (via != null) g.em[via] = 'tree';
+        S({ inn: true, hi: { [`0,${u + 1}`]: 'hi', [`1,${u + 1}`]: 'hi', [`2,${u + 1}`]: 'hi' } });
+        yield g.snap(`Call dfs(${N(u)}): mark ${N(u)} visited (number ${n} in DFS order) and push its frame. Then go deeper into its first unvisited neighbour.`);
         for (const [v, k] of g.adj[u]) {
-          if (seen.has(v)) continue;
-          yield* go(v, k);
-          g.nm[u] = 'cur'; S();
-          yield g.snap(`Back at ${N(u)}: try its next neighbour.`);
+          if (seen[v]) continue;
+          yield* go(v, k, u);
+          g.nm[u] = 'cur'; S({ out: `dfs(${N(v)})` });
+          yield g.snap(`dfs(${N(v)}) returned, so we're back in dfs(${N(u)}): try its next neighbour.`);
           g.nm[u] = 'path';
         }
-        g.nm[u] = 'done'; path.pop(); S();
-        yield g.snap(`${N(u)} has no unvisited neighbours left: return (pop it off the stack).`);
+        g.nm[u] = 'done'; path.pop(); S({ out: `dfs(${N(u)})` });
+        yield g.snap(`${N(u)} has no unvisited neighbours left: dfs(${N(u)}) returns and its frame is popped.`);
       }
-      yield* go(0, null);
-      yield g.snap('Done. Green edges form the DFS tree.');
+      yield* go(0, null, null);
+      yield g.snap('The stack is empty: done. Green edges form the DFS tree, and "order" is the order DFS reached each node.');
+    },
+    // the same walk without recursion: an explicit stack of nodes still to visit
+    *dfsIter() {
+      const g = rec(GE.und, false), N = g.N, seen = GN.map(() => false), par = GN.map(() => null), st = [[0, null, null]];
+      const S = ({ out = null, inn = 0, hi = {} } = {}) => {
+        g.ds = [{ kind: 'stack', t: 'Stack', v: st.map(([u]) => N(u)), st: st.map(([u]) => (seen[u] ? 'done' : 'q')), out, in: inn ? st.length - inn : -1, many: inn }];
+        g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['visited', ...seen.map((x) => (x ? '✓' : ''))], ['parent', ...par.map((p) => (p == null ? '–' : N(p)))]],
+          hi: { ...Object.fromEntries(seen.map((x, i) => [`0,${i + 1}`, x ? 'ok' : ''])), ...hi } };
+      };
+      g.nm[0] = 'q'; S({ inn: 1 });
+      yield g.snap('Push the start node A. The stack holds nodes we still have to visit; the top is always the next one.');
+      while (st.length) {
+        const [u, via, from] = st.pop();
+        if (seen[u]) { S({ out: N(u) }); yield g.snap(`Pop ${N(u)}: already visited (it was pushed twice), so skip it.`); continue; }
+        seen[u] = true; par[u] = from; g.nm[u] = 'cur'; if (via != null) g.em[via] = 'tree';
+        S({ out: N(u), hi: { [`0,${u + 1}`]: 'hi', [`1,${u + 1}`]: 'hi' } });
+        yield g.snap(`Pop ${N(u)} from the top and mark it visited${from != null ? ` (reached from ${N(from)})` : ''}.`);
+        const next = g.adj[u].filter(([v]) => !seen[v]);
+        for (const [v, k] of [...next].reverse()) { st.push([v, k, u]); if (!g.nm[v]) g.nm[v] = 'q'; }
+        g.nm[u] = 'done';
+        S({ inn: next.length });
+        yield g.snap(next.length ? `Push its unvisited neighbours ${next.map(([v]) => N(v)).join(', ')} in reverse, so ${N(next[0][0])} ends up on top and is visited next, the same order recursion would take.` : `${N(u)} has no unvisited neighbours: nothing to push.`);
+      }
+      S();
+      yield g.snap('The stack is empty: done. A node can sit on the stack twice; checking "visited" when you pop it keeps the walk correct.');
     },
     *bfsPath() {
       const g = rec(GE.und, false), N = g.N, dist = GN.map(() => null), par = GN.map(() => null), q = [0];
       dist[0] = 0;
       const T = (hi = {}) => {
         g.tbl = { head: ['', ...GN.map((x) => x[0])], rows: [['dist', ...dist.map((d) => (d == null ? '–' : d))], ['parent', ...par.map((p) => (p == null ? '–' : N(p)))]], hi };
-        g.ds = [{ t: 'Queue', v: q.map(N) }];
+        g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(N), st: q.map((x) => g.nm[x] || 'q') }];
       };
       g.nm[0] = 'q'; g.lab[0] = 'd=0'; T();
       yield g.snap('Goal: fewest hops from A to G. Run BFS from A and also store each node\'s parent: the node we first reached it from.');
@@ -4315,10 +4353,21 @@
     return `<div class="ggrid" style="--cols:${v[0].length}">${v.map((row, r) => row.map((x, j) => `<div class="gc ${c[r][j]}"><b>${YTB.esc(x)}</b>${lab[r][j] ? `<i>${YTB.esc(lab[r][j])}</i>` : ''}</div>`).join('')).join('')}</div>`;
   }
   /* what the algorithm is holding right now: queue, stack, heap, lists, and a table (dist, parent, matrix) */
+  // a queue: boxes in a row, front on the left; what just left shows as a faded box past the front
+  const drawQueue = (p, e) => `<div class="vq"><span class="vq-t">${e(p.t)}</span><div class="vq-row">
+      ${p.out ? `<i class="vq-out ${p.out ? 'gone' : ''}" title="just left the front">${e(p.out)}</i><span class="vq-arr" aria-hidden="true">←</span>` : ''}
+      <div class="vq-box">${p.v.length ? p.v.map((x, i) => `<i class="${p.st && p.st[i] || ''}${i === p.in ? ' new' : ''}">${e(String(x))}${i === 0 ? '<small>front</small>' : ''}${i === p.v.length - 1 && i ? '<small>back</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div>
+      <span class="vq-arr" aria-hidden="true">←</span><span class="vq-in">in</span></div></div>`;
+  // a stack: boxes piled up, top at the top; what was just popped floats above it
+  const drawStack = (p, e) => `<div class="vst"><span class="vq-t">${e(p.t)}</span>
+      ${p.out ? `<i class="vst-out gone">${e(p.out)} <small>popped</small></i>` : '<i class="vst-out ghost" aria-hidden="true">·</i>'}
+      <div class="vst-box">${p.v.length ? p.v.map((x, i) => [i, x]).reverse().map(([i, x]) => `<i class="${p.st && p.st[i] || ''}${p.in >= 0 && i >= p.in ? ' new' : ''}">${e(String(x))}${i === p.v.length - 1 ? '<small>top</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div></div>`;
   function drawDS(f) {
     const e = YTB.esc;
-    const ds = f.ds || [], short = ds.length && ds.every((p) => p.t.length <= 4);
-    let h = ds.length ? `<div class="vds-l${short ? ' short' : ''}">${ds.map((p) => `<div class="vds-r"><span class="vds-t">${e(p.t)}</span><span class="vds-v">${p.v.length ? p.v.map((x, i) => `<i class="${(p.hi || []).includes(i) ? 'hi' : ''}">${e(String(x))}</i>`).join('') : '<em>empty</em>'}</span></div>`).join('')}</div>` : '';
+    const pics = (f.ds || []).filter((p) => p.kind), rest = (f.ds || []).filter((p) => !p.kind);
+    const ds = rest, short = ds.length && ds.every((p) => p.t.length <= 4);
+    let h = pics.map((p) => (p.kind === 'stack' ? drawStack(p, e) : drawQueue(p, e))).join('');
+    h += ds.length ? `<div class="vds-l${short ? ' short' : ''}">${ds.map((p) => `<div class="vds-r"><span class="vds-t">${e(p.t)}</span><span class="vds-v">${p.v.length ? p.v.map((x, i) => `<i class="${(p.hi || []).includes(i) ? 'hi' : ''}">${e(String(x))}</i>`).join('') : '<em>empty</em>'}</span></div>`).join('')}</div>` : '';
     if (f.tbl) h += `<div class="vtbl"><table><thead><tr>${f.tbl.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${f.tbl.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${(f.tbl.hi || {})[`${r},${c}`] || ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
     return h;
   }
@@ -4497,6 +4546,7 @@
   const VIZS = {
     'graph-basics': [['graphTerms', 'Terminology'], ['graphRep', 'Representation'], ['graphRepDir', 'Directed'], ['graphRepW', 'Weighted']],
     bfs: [['bfs', 'BFS'], ['bfsPath', 'Shortest path + rebuild it']],
+    dfs: [['dfs', 'Recursive (call stack)'], ['dfsIter', 'Iterative (explicit stack)']],
     'flood-fill': [['gridIslands', 'Islands with DFS'], ['gridIslandsBfs', 'Islands with BFS'], ['gridBoundary', 'Boundary DFS']],
     'grid-bfs': [['gridMulti', 'Multi-source BFS'], ['gridPath', 'Shortest path in a grid']],
     'cycle-detection': [['cycleUnd', 'Undirected'], ['cycle', 'Directed']],

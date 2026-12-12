@@ -1,0 +1,37 @@
+The first video of the Graphs series: every graph term you need for DSA and coding interviews, including nodes, edges, paths, cycles, connected, weighted and directed graphs, in-degree, out-degree and DAGs, and how to represent a graph with an adjacency list and an adjacency matrix.
+
+📚 Learn & Practice DSA (Free): https://yourtechbuddy101.com/dsa/
+
+⏱️ Timestamps
+00:00 Intro to the Graph Series
+00:17 Learn & Practice on YourTechBuddy
+00:44 Nodes, Edges & Neighbours
+01:12 Path
+01:43 Cycle
+02:00 Connected Graph
+02:41 Disconnected Graph
+03:04 Weighted Graph
+03:43 Directed Graph
+04:16 In-Degree & Out-Degree
+05:02 Directed Acyclic Graph (DAG)
+05:37 Representing a Graph: Adjacency List & Matrix
+06:03 Undirected Graph Representation
+07:17 When to Use a List vs a Matrix
+07:46 Directed Graph Representation
+08:34 Finding In-Degree & Out-Degree
+09:22 Weighted Graph Representation
+10:12 Marking Missing Edges in a Weighted Matrix
+
+🎥 Gear I Use
+💻 Laptop: https://link.amazon/B0j8Q60KH
+🖥️ Monitor: https://link.amazon/B07mPJ5W6
+⌨️ Keyboard: https://link.amazon/B0eCYbgEw
+🎙️ Mic: https://link.amazon/B00AHVZjW
+✍️ Pen Tab: https://link.amazon/B0cl4Auty
+
+🌐 Website: https://yourtechbuddy101.com
+🔔 Subscribe: https://www.youtube.com/@yourtechbuddy101
+
+Some links are affiliate links. I earn a small commission at no extra cost to you.
+
+#Graphs #GraphTheory #DSA #DataStructures #Algorithms #CodingInterview #LeetCode #SDEInterview
