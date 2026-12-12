@@ -899,9 +899,22 @@ html.ov-first #pl{display:none}
 .vds-col>.vtbl{align-self:flex-start}
 @media (min-width:641px){ .vds{flex-wrap:nowrap} }
 @media (max-width:640px){ .vds-col{flex-basis:100%} }
+/* a stack and its table always sit side by side (DFS), on every screen; a queue keeps its table under it (BFS) */
+.vds:has(> .vst){flex-wrap:nowrap;column-gap:14px}
+.vds:has(> .vst)>.vds-col{flex-basis:0}
+@media (max-width:640px){
+  .vds:has(> .vst){column-gap:8px}
+  .vds:has(> .vst) .vst{padding-right:24px}
+  .vds:has(> .vst) .vst-box{min-width:60px}
+  .vds:has(> .vst) .vst-out small{display:none}
+  .vds:has(> .vst) .vst-out::after{content:"↑";margin-left:4px}
+  .vds:has(> .vst) .vst-box i{min-width:0;padding:0 7px;font-size:12px}
+  .vds:has(> .vst) .vst-out{padding:0 7px;font-size:12px}
+  .vds:has(> .vst) .vtbl th,.vds:has(> .vst) .vtbl td{padding:3px 4px;min-width:18px;font-size:11.5px}
+}
 .vst-box i{height:var(--ih)}
 /* wide screens: picture on the left, what the algorithm holds on the right */
-.viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,460px);column-gap:28px;align-items:start}
+.viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,480px);column-gap:28px;align-items:start}
 .viz.split>*{grid-column:1/-1}
 .viz.split>.vtabs{grid-row:1}
 .viz.split>.sbars{grid-column:1;grid-row:2;align-self:center}
