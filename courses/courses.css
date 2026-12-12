@@ -448,8 +448,7 @@ footer a:hover{color:var(--text)}
 .vq-arr{color:var(--muted);font-weight:700} .vq-in{font-size:11px;color:var(--muted)}
 .vq-out,.vst-out{opacity:.45;border-style:dashed}
 .vst-out small{font:600 10px var(--sans);margin-left:6px}
-.vst-out.ghost{visibility:hidden}
-.vst-box{--ih:40px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:5px;min-width:96px;min-height:max(44px,calc(var(--rows,1) * (var(--ih) + 4px) + 8px));border:2px solid var(--border-strong,var(--border));border-top:0;border-radius:0 0 10px 10px;background:var(--panel2)}
+.vst-box{--ih:34px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:5px;min-width:96px;min-height:max(44px,calc(var(--rows,1) * (var(--ih) + 4px) + 8px));border:2px solid var(--border-strong,var(--border));border-top:0;border-radius:0 0 10px 10px;background:var(--panel2)}
 .vst-box i small{left:calc(100% + 10px);top:50%;transform:translateY(-50%)}
 .vst{padding-right:34px}
 .vq-box i.q,.vst-box i.q{border:2.5px dashed var(--accent)}
@@ -887,6 +886,23 @@ html:not(.embed) body:not(.shell):not([data-shell="off"]) > header > *{visibilit
 
 /* a track overview's first paint: the topic layout stays hidden until the page decides (assets/theme.js ov-first) */
 html.ov-first #pl{display:none}
-.vst-out{height:30px}
-@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} .vst-box{--ih:32px} }
+.vst-out{height:28px}
+@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} .vst-box{--ih:28px} }
 .vst-box i{flex:none}
+
+/* stack: title and the frame just popped share one line, so no row sits empty above the stack */
+.vst-h{display:flex;align-items:center;gap:10px;min-height:30px;flex-wrap:wrap}
+.vst-box i{height:var(--ih)}
+/* wide screens: picture on the left, what the algorithm holds on the right */
+.viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);column-gap:28px;align-items:start}
+.viz.split>*{grid-column:1/-1}
+.viz.split>.vtabs{grid-row:1}
+.viz.split>.sbars{grid-column:1;grid-row:2;align-self:center}
+.viz.split>.vds{grid-column:2;grid-row:2;margin-top:0;align-content:flex-start}
+.viz.split>.vnote{grid-row:3}.viz.split>.vctl{grid-row:4}.viz.split>.legend{grid-row:5}
+.viz.split .sbars.is-graph{height:auto}
+.viz.split .sbars.is-graph .gsvg{width:100%;height:auto;display:block}
+/* phones: say once, above every visualiser, that a bigger screen shows it better */
+@media (max-width:640px){
+  .viz::before{content:"💻 These animations are easier to follow on a laptop. On a phone, use Step to go one move at a time.";display:block;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:12.5px;line-height:1.45}
+}

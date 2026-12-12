@@ -1426,6 +1426,8 @@
   function* islands(mode) {
     const g = gridRec(ISLANDS, land), seen = g.v.map((r) => r.map(() => false));
     let count = 0;
+    const EMPTY = () => [{ kind: mode === 'dfs' ? 'stack' : 'queue', t: mode === 'dfs' ? 'Call stack' : 'Queue', v: [], st: [] }];
+    g.ds = EMPTY();
     yield g.snap('1 is land, 0 is water. An island is land joined up, down, left or right. Scan every cell; each unvisited land cell starts a new island.', 'Islands: 0');
     for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) {
       if (g.v[r][c] !== '1' || seen[r][c]) continue;
@@ -1463,7 +1465,7 @@
           g.st[a][b] = 'done';
         }
       }
-      g.ds = null;
+      g.ds = EMPTY();
       yield g.snap(`Island #${count} is fully marked (${cells.length} cell${cells.length > 1 ? 's' : ''}). Keep scanning.`, `Islands: ${count}`);
     }
     yield g.snap(`Done: ${count} islands. Every cell is visited at most once, so it is O(rows × cols).`, `Islands: ${count}`);
@@ -1676,6 +1678,7 @@
     *gridBoundary() {
       const g = gridRec(['X X X X X', 'X O O X O', 'X X O X O', 'X O X X X', 'X O X X X'], (x) => (x === 'X' ? 'wall' : 'open'));
       const safe = g.v.map((r) => r.map(() => false));
+      g.ds = [{ kind: 'stack', t: 'Stack', v: [], st: [] }];
       yield g.snap('Surrounded Regions: flip every O that is fully surrounded by X. Trick: instead of finding the trapped ones, find the O\'s that can reach the border. Those are safe.', '');
       const border = [];
       for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) if (r === 0 || c === 0 || r === g.R - 1 || c === g.C - 1) border.push([r, c]);
@@ -1687,11 +1690,13 @@
         const stack = [[r, c]]; safe[r][c] = true;
         while (stack.length) {
           const [a, b] = stack.pop(); g.st[a][b] = 'cur'; g.lab[a][b] = 'safe';
+          g.ds = [{ kind: 'stack', t: 'Stack', v: stack.map(([x, y]) => RC(x, y)), st: stack.map(() => 'q'), out: RC(a, b) }];
           yield g.snap(`${RC(a, b)} is an O connected to the border: mark it safe.`, `DFS started at border cell ${RC(r, c)}`);
           g.st[a][b] = 'done';
           for (const [dr, dc] of D4) { const x = a + dr, y = b + dc; if (g.in(x, y) && g.v[x][y] === 'O' && !safe[x][y]) { safe[x][y] = true; stack.push([x, y]); } }
         }
       }
+      g.ds = [{ kind: 'stack', t: 'Stack', v: [], st: [] }];
       yield g.snap('Step 2: scan the inside. An O that is not marked safe cannot reach the border, so it is surrounded.', '');
       for (let r = 1; r < g.R - 1; r++) for (let c = 1; c < g.C - 1; c++) {
         if (g.v[r][c] !== 'O' || safe[r][c]) continue;
@@ -4402,8 +4407,8 @@
   // a stack: boxes piled up, top at the top; what was just popped floats above it
   // rows = the tallest this stack gets in the whole run: the box is that tall from the start and fills from the bottom,
   // so the base never moves and every push lands on top
-  const drawStack = (p, e, rows) => `<div class="vst"><span class="vq-t">${e(p.t)}</span>
-      ${p.out ? `<i class="vst-out gone">${e(p.out)} <small>popped</small></i>` : '<i class="vst-out ghost" aria-hidden="true">·</i>'}
+  const drawStack = (p, e, rows) => `<div class="vst"><div class="vst-h"><span class="vq-t">${e(p.t)}</span>
+      ${p.out ? `<i class="vst-out gone">${e(p.out)} <small>popped</small></i>` : ''}</div>
       <div class="vst-box"${rows ? ` style="--rows:${rows}"` : ''}>${p.v.length ? p.v.map((x, i) => [i, x]).reverse().map(([i, x]) => `<i class="${p.st && p.st[i] || ''}${p.in >= 0 && i >= p.in ? ' new' : ''}">${e(String(x))}${i === p.v.length - 1 ? '<small>top</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div></div>`;
   function drawDS(f, rows = []) {
     const e = YTB.esc;
@@ -4525,15 +4530,21 @@
     /* Run the whole animation once, out of sight, before it plays: the panel under the picture (queue, stack, table)
        and the note get the height of their tallest step, so nothing on the page jumps up and down while it runs. */
     function reserve() {
-      els.ds && (els.ds.style.minHeight = ''); els.note.style.minHeight = ''; rows = [];
+      const box = els.bars.parentNode;
+      els.ds && (els.ds.style.minHeight = ''); els.note.style.minHeight = ''; rows = []; box.classList.remove('split');
       if (!topic || !topic.viz) return;
       const all = [];
       try { for (const f of V[topic.viz](base.slice())) { all.push(f); if (all.length > 1500) break; } } catch (err) { return; }
+      // on a wide screen a graph or grid sits on the left and what the algorithm holds (queue, stack, table) on the right,
+      // instead of a tall panel under a picture with empty space on both sides
+      const hasDs = all.some((f) => f.ds || f.tbl);
+      if (els.ds) els.ds.hidden = !hasDs;
+      if (hasDs && all.some((f) => f.graph || f.grid) && box.getBoundingClientRect().width >= 860) box.classList.add('split');
       all.forEach((f) => (f.ds || []).filter((p) => p.kind).forEach((p, i) => { if (p.kind === 'stack') rows[i] = Math.max(rows[i] || 1, p.v.length); }));
       const w = els.note.getBoundingClientRect().width;
       if (!w) return;
       const ghost = (el) => { const m = el.cloneNode(false); m.removeAttribute('id'); m.hidden = false; m.setAttribute('aria-hidden', 'true');
-        m.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${w}px;min-height:0`; el.parentNode.append(m); return m; };
+        m.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${el.getBoundingClientRect().width || w}px;min-height:0`; el.parentNode.append(m); return m; };
       const n = ghost(els.note), d = els.ds && ghost(els.ds);
       let dh = 0, nh = 0;
       for (const f of all) {
