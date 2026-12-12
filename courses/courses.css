@@ -891,10 +891,12 @@ html.ov-first #pl{display:none}
 .vst-box i{flex:none}
 
 /* stack: title and the frame just popped share one line, so no row sits empty above the stack */
-.vst-h{display:flex;align-items:center;gap:10px;min-height:30px;flex-wrap:wrap}
+.vst-h{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:52px}
+/* a stack next to its table: always side by side (both DFS tabs look the same), the table scrolls if it must */
+@media (min-width:641px){ .vds:has(> .vst){flex-wrap:nowrap} .vds:has(> .vst)>.vtbl{min-width:0;flex:0 1 auto} }
 .vst-box i{height:var(--ih)}
 /* wide screens: picture on the left, what the algorithm holds on the right */
-.viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);column-gap:28px;align-items:start}
+.viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,460px);column-gap:28px;align-items:start}
 .viz.split>*{grid-column:1/-1}
 .viz.split>.vtabs{grid-row:1}
 .viz.split>.sbars{grid-column:1;grid-row:2;align-self:center}
