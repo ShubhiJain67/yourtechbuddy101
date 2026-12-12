@@ -93,15 +93,21 @@ const viewer = () => (window.LLDView ? Promise.resolve() : YTB.loadScript(YTB.ro
 const codeFailed = (url) => `<p class="note">Couldn't load the code right now. <a href="${esc(url)}" target="_blank" rel="noopener">View it on GitHub ↗</a></p>`;
 async function drawCode(t) {
   $('codebox').hidden = true;
-  $('runrow').hidden = !t.java;
+  // every language this topic has, Python first (the default), then the rest as tabs
+  const langs = [['py', 'Python', 'main.py', 'python'], ['java', 'Java', 'Main.java', 'java']].filter(([k]) => t[k]);
+  $('runrow').hidden = !langs.length;
   $('codeview').innerHTML = '<div class="skel" style="height:260px"></div>';
-  if (t.java) {
-    $('run').href = `/playground/#lang=java&code=${YTB.b64url(t.java)}`;
-    $('codebox').hidden = false; $('codebox').open = true; $('code-h').textContent = 'Code (Java)';
+  if (langs.length) {
+    const runFor = (k) => { const L = langs.find((x) => x[0] === k) || langs[0]; $('run').href = `/playground/#lang=${L[3]}&code=${YTB.b64url(t[L[0]])}`; };
+    runFor(langs[0][0]);
+    $('codebox').hidden = false; $('codebox').open = true; $('code-h').textContent = langs.length > 1 ? 'Code' : `Code (${langs[0][1]})`;
     whenSeen($('codebox'), async () => {
       try { await viewer(); } catch { if (cur === t) $('codeview').innerHTML = '<p class="note">Couldn\'t load the code viewer. Check your connection and reload.</p>'; return; }
       if (cur !== t) return;
-      LLDView.mount($('codeview'), { height: '460px', run: false, item: { id: t.key, title: 'Main.java', readme: null, variants: [{ key: 'code', title: 'Main.java', path: 'Main.java', github: false, files: [{ path: 'Main.java', content: t.java }], readme: null, run: null }] } });
+      LLDView.mount($('codeview'), {
+        height: '460px', run: false, onChange: (st) => runFor(st.v),
+        item: { id: t.key, title: langs[0][2], readme: null, variants: langs.map(([k, title, file]) => ({ key: k, title, path: file, github: false, files: [{ path: file, content: t[k] }], readme: null, run: null })) },
+      });
     });
     return;
   }

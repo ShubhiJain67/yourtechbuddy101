@@ -17,7 +17,9 @@
     if (window.hljs) t.content.querySelectorAll('pre code').forEach((c) => { try { hljs.highlightElement(c); } catch {} });
     return t.innerHTML;
   }
-  const highlight = (code) => { if (window.hljs) { try { return hljs.highlight(code, { language: 'java' }).value; } catch {} } return esc(code); };
+  const LANGS = { py: 'python', js: 'javascript', cpp: 'cpp', c: 'c', go: 'go', java: 'java' };
+  const langOf = (path) => LANGS[(String(path || '').match(/\.(\w+)$/) || [])[1]] || 'java';
+  const highlight = (code, path) => { if (window.hljs) { try { return hljs.highlight(code, { language: langOf(path) }).value; } catch {} } return esc(code); };
 
   const CSS = `
   .cv{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -112,14 +114,14 @@
           ${opts.bigTabs
             ? `<div class="cv-bigtabs" role="tablist"><button role="tab" data-cvtab="code" aria-selected="${s.tab === 'code'}">${esc(L.code)}</button><button role="tab" data-cvtab="notes" aria-selected="${s.tab === 'notes'}" ${notes ? '' : 'disabled title="No notes for this lesson yet"'}>${esc(L.notes)}</button></div>`
             : notes ? `<div class="tabs" role="tablist"><button role="tab" data-cvtab="code" aria-selected="${s.tab === 'code'}">${esc(L.code)}</button><button role="tab" data-cvtab="notes" aria-selected="${s.tab === 'notes'}">${esc(L.notes)}</button></div>` : ''}
-          ${item.variants.length > 1 ? `<div class="cv-vtabs" role="group" aria-label="Examples">${item.variants.map((x) => `<button data-cvv="${esc(x.key)}" aria-pressed="${x.key === s.v}">${esc(x.title)}<i>${x.files.length}</i></button>`).join('')}</div>` : ''}
+          ${item.variants.length > 1 ? `<div class="cv-vtabs" role="group" aria-label="Examples">${item.variants.map((x) => `<button data-cvv="${esc(x.key)}" aria-pressed="${x.key === s.v}">${esc(x.title)}${x.files.length > 1 ? `<i>${x.files.length}</i>` : ''}</button>`).join('')}</div>` : ''}
         </div>
         ${s.tab === 'notes' ? `<div class="cv-md">${md(notes)}</div>` : v ? `
           <div class="cv-ide ${v && v.files.length === 1 ? 'one' : ''}">
             <nav class="cv-files" aria-label="Files">${fileList}</nav>
             <div class="cv-pane">
               <div class="cv-bar"><span class="p">${esc(f ? short(f.path) : '')}</span><span>${lines} lines</span><button data-cvact="copy">Copy</button></div>
-              <div class="cv-code"><div class="cv-gutter">${Array.from({ length: lines }, (_, i) => i + 1).join('<br>')}</div><pre><code>${highlight(code)}</code></pre></div>
+              <div class="cv-code"><div class="cv-gutter">${Array.from({ length: lines }, (_, i) => i + 1).join('<br>')}</div><pre><code>${highlight(code, f && f.path)}</code></pre></div>
             </div>
           </div>
           <div class="cv-acts">

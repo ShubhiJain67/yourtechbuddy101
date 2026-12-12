@@ -429,7 +429,7 @@ footer a:hover{color:var(--text)}
 .vds-v em{color:var(--faint);font-style:normal}
 .vtbl{overflow-x:auto}
 .vtbl table{border-collapse:collapse;font:500 12.5px var(--mono)}
-.vtbl th,.vtbl td{padding:4px 9px;border:1px solid var(--border);text-align:center;min-width:30px}
+.vtbl th,.vtbl td{padding:4px 9px;border:1px solid var(--border);text-align:center;min-width:30px;white-space:nowrap}
 .vtbl th{color:var(--muted);font-weight:600;background:var(--panel2)}
 .vtbl td.kk{background:rgba(217,164,65,.16)}
 .vtbl td.ok{background:var(--ok-soft);color:var(--ok);font-weight:700}
@@ -442,13 +442,14 @@ footer a:hover{color:var(--text)}
   font:700 14px var(--mono);font-style:normal;background:var(--panel);border:2px solid var(--border)}
 .vq-box i small,.vst-box i small{position:absolute;font:600 10px var(--sans);color:var(--muted);white-space:nowrap}
 .vq-box i small{top:calc(100% + 6px);left:50%;transform:translateX(-50%)}
-.vq-box{margin-bottom:16px}
+.vq-box{margin-bottom:16px;flex-wrap:wrap;row-gap:22px;max-width:100%}
+.vq.heap .vq-box{border-radius:10px;border-left:2px solid var(--border-strong,var(--border));border-right:2px solid var(--border-strong,var(--border))}
 .vq-box em,.vst-box em{color:var(--faint);font-style:normal;padding:0 10px}
 .vq-arr{color:var(--muted);font-weight:700} .vq-in{font-size:11px;color:var(--muted)}
 .vq-out,.vst-out{opacity:.45;border-style:dashed}
 .vst-out small{font:600 10px var(--sans);margin-left:6px}
 .vst-out.ghost{visibility:hidden}
-.vst-box{display:flex;flex-direction:column;gap:4px;padding:5px;min-width:96px;min-height:44px;border:2px solid var(--border-strong,var(--border));border-top:0;border-radius:0 0 10px 10px;background:var(--panel2)}
+.vst-box{--ih:40px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:5px;min-width:96px;min-height:max(44px,calc(var(--rows,1) * (var(--ih) + 4px) + 8px));border:2px solid var(--border-strong,var(--border));border-top:0;border-radius:0 0 10px 10px;background:var(--panel2)}
 .vst-box i small{left:calc(100% + 10px);top:50%;transform:translateY(-50%)}
 .vst{padding-right:34px}
 .vq-box i.q,.vst-box i.q{border:2.5px dashed var(--accent)}
@@ -887,4 +888,5 @@ html:not(.embed) body:not(.shell):not([data-shell="off"]) > header > *{visibilit
 /* a track overview's first paint: the topic layout stays hidden until the page decides (assets/theme.js ov-first) */
 html.ov-first #pl{display:none}
 .vst-out{height:30px}
-@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} }
+@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} .vst-box{--ih:32px} }
+.vst-box i{flex:none}

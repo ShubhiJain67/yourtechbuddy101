@@ -91,12 +91,12 @@
     { key: 'bfs', name: "BFS & Shortest Path (Unweighted)", cat: 'Graphs', viz: 'bfs', graph: true, weighted: false, videos: {}, code: null,
       intent: "Explore level by level from a start node using a queue. In an unweighted graph it finds the fewest hops to every node.",
       when: "Shortest path when every edge costs the same: grids, word ladders, \u201cminimum moves\u201d, rotting oranges, multi-source spread.",
-      cx: { time: 'O(V + E)', space: 'O(V)', graph: 'Any, unweighted' }, java: "import java.util.*;\n\n// Breadth-first search: visit nodes level by level from a start node.\n// Also gives the shortest number of edges (hops) to every node in an unweighted graph.\nclass Main {\n    static List<List<Integer>> graph(int n, int[][] edges) {\n        List<List<Integer>> adj = new ArrayList<>();\n        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());\n        for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); } // undirected\n        return adj;\n    }\n\n    static int[] bfs(List<List<Integer>> adj, int start) {\n        int[] dist = new int[adj.size()];\n        Arrays.fill(dist, -1);                 // -1 = not visited yet\n        Deque<Integer> queue = new ArrayDeque<>();\n        dist[start] = 0;\n        queue.add(start);\n        while (!queue.isEmpty()) {\n            int u = queue.poll();\n            System.out.print((char) ('A' + u) + \" \");\n            for (int v : adj.get(u)) {\n                if (dist[v] == -1) {           // mark when queued, not when popped\n                    dist[v] = dist[u] + 1;\n                    queue.add(v);\n                }\n            }\n        }\n        System.out.println();\n        return dist;\n    }\n\n    public static void main(String[] args) {\n        // A=0 B=1 C=2 D=3 E=4 F=5 G=6\n        int[][] edges = {{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5},{5,6}};\n        System.out.print(\"Visit order: \");\n        int[] dist = bfs(graph(7, edges), 0);\n        System.out.println(\"Hops from A: \" + Arrays.toString(dist));\n    }\n}\n",
+      cx: { time: 'O(V + E)', space: 'O(V)', graph: 'Any, unweighted' }, py: "from collections import deque\n\n# Breadth-first search: visit nodes level by level from a start node.\n# Also gives the shortest number of edges (hops) to every node in an unweighted graph.\n\n\ndef build_graph(n, edges):\n    adj = [[] for _ in range(n)]\n    for u, v in edges:          # undirected: store both directions\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\n\ndef bfs(adj, start):\n    dist = [-1] * len(adj)      # -1 = not visited yet\n    dist[start] = 0\n    queue = deque([start])\n    order = []\n    while queue:\n        u = queue.popleft()     # take from the front\n        order.append(chr(ord(\"A\") + u))\n        for v in adj[u]:\n            if dist[v] == -1:   # mark when queued, not when popped\n                dist[v] = dist[u] + 1\n                queue.append(v) # add to the back\n    return order, dist\n\n\n# A=0 B=1 C=2 D=3 E=4 F=5 G=6\nedges = [(0, 1), (0, 2), (1, 2), (1, 3), (2, 4), (3, 4), (3, 5), (4, 5), (5, 6)]\norder, dist = bfs(build_graph(7, edges), 0)\nprint(\"Visit order:\", \" \".join(order))\nprint(\"Hops from A:\", dist)\n", java: "import java.util.*;\n\n// Breadth-first search: visit nodes level by level from a start node.\n// Also gives the shortest number of edges (hops) to every node in an unweighted graph.\nclass Main {\n    static List<List<Integer>> graph(int n, int[][] edges) {\n        List<List<Integer>> adj = new ArrayList<>();\n        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());\n        for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); } // undirected\n        return adj;\n    }\n\n    static int[] bfs(List<List<Integer>> adj, int start) {\n        int[] dist = new int[adj.size()];\n        Arrays.fill(dist, -1);                 // -1 = not visited yet\n        Deque<Integer> queue = new ArrayDeque<>();\n        dist[start] = 0;\n        queue.add(start);\n        while (!queue.isEmpty()) {\n            int u = queue.poll();\n            System.out.print((char) ('A' + u) + \" \");\n            for (int v : adj.get(u)) {\n                if (dist[v] == -1) {           // mark when queued, not when popped\n                    dist[v] = dist[u] + 1;\n                    queue.add(v);\n                }\n            }\n        }\n        System.out.println();\n        return dist;\n    }\n\n    public static void main(String[] args) {\n        // A=0 B=1 C=2 D=3 E=4 F=5 G=6\n        int[][] edges = {{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5},{5,6}};\n        System.out.print(\"Visit order: \");\n        int[] dist = bfs(graph(7, edges), 0);\n        System.out.println(\"Hops from A: \" + Arrays.toString(dist));\n    }\n}\n",
       practice: { title: "Count connected components", ask: "Given n = 7 and edges 0-1, 1-2, 3-4, count how many separate groups of nodes there are using BFS (start a new BFS from every unvisited node).", expect: ["components: 4"] } },
     { key: 'dfs', name: "DFS (Depth-First Search)", cat: 'Graphs', viz: 'dfs', graph: true, weighted: false, videos: {}, code: null,
       intent: "Go as deep as possible along one path, then backtrack. Recursion or an explicit stack does the bookkeeping.",
       when: "Exploring every path or region: islands, flood fill, cycle checks, topological order, connected components, backtracking.",
-      cx: { time: 'O(V + E)', space: 'O(V)', graph: 'Any' }, java: "import java.util.*;\n\n// Depth-first search: go as deep as possible along one path, then backtrack.\n// Shown both recursively and with an explicit stack.\nclass Main {\n    static List<List<Integer>> adj = new ArrayList<>();\n    static boolean[] seen;\n\n    static void dfs(int u) {\n        seen[u] = true;\n        System.out.print((char) ('A' + u) + \" \");\n        for (int v : adj.get(u)) if (!seen[v]) dfs(v);\n    }\n\n    static void dfsIterative(int start) {\n        boolean[] visited = new boolean[adj.size()];\n        Deque<Integer> stack = new ArrayDeque<>();\n        stack.push(start);\n        while (!stack.isEmpty()) {\n            int u = stack.pop();\n            if (visited[u]) continue;\n            visited[u] = true;\n            System.out.print((char) ('A' + u) + \" \");\n            List<Integer> next = adj.get(u);\n            for (int i = next.size() - 1; i >= 0; i--) if (!visited[next.get(i)]) stack.push(next.get(i)); // keep the same order as recursion\n        }\n    }\n\n    public static void main(String[] args) {\n        int n = 7; // A..G\n        int[][] edges = {{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5},{5,6}};\n        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());\n        for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }\n        seen = new boolean[n];\n        System.out.print(\"Recursive: \");\n        dfs(0);\n        System.out.print(\"\\nIterative: \");\n        dfsIterative(0);\n        System.out.println();\n    }\n}\n",
+      cx: { time: 'O(V + E)', space: 'O(V)', graph: 'Any' }, py: "# Depth-first search: go as deep as possible along one path, then backtrack.\n# Shown both recursively and with an explicit stack.\n\n\ndef build_graph(n, edges):\n    adj = [[] for _ in range(n)]\n    for u, v in edges:          # undirected: store both directions\n        adj[u].append(v)\n        adj[v].append(u)\n    return adj\n\n\ndef dfs(adj, u, seen, order):\n    seen[u] = True\n    order.append(chr(ord(\"A\") + u))\n    for v in adj[u]:\n        if not seen[v]:\n            dfs(adj, v, seen, order)    # the call stack remembers where to come back to\n\n\ndef dfs_iterative(adj, start):\n    visited = [False] * len(adj)\n    stack = [start]\n    order = []\n    while stack:\n        u = stack.pop()                 # take from the top\n        if visited[u]:\n            continue                    # pushed twice, already done\n        visited[u] = True\n        order.append(chr(ord(\"A\") + u))\n        for v in reversed(adj[u]):      # reversed keeps the same order as recursion\n            if not visited[v]:\n                stack.append(v)\n    return order\n\n\n# A=0 B=1 C=2 D=3 E=4 F=5 G=6\nedges = [(0, 1), (0, 2), (1, 2), (1, 3), (2, 4), (3, 4), (3, 5), (4, 5), (5, 6)]\nadj = build_graph(7, edges)\norder = []\ndfs(adj, 0, [False] * 7, order)\nprint(\"Recursive:\", \" \".join(order))\nprint(\"Iterative:\", \" \".join(dfs_iterative(adj, 0)))\n", java: "import java.util.*;\n\n// Depth-first search: go as deep as possible along one path, then backtrack.\n// Shown both recursively and with an explicit stack.\nclass Main {\n    static List<List<Integer>> adj = new ArrayList<>();\n    static boolean[] seen;\n\n    static void dfs(int u) {\n        seen[u] = true;\n        System.out.print((char) ('A' + u) + \" \");\n        for (int v : adj.get(u)) if (!seen[v]) dfs(v);\n    }\n\n    static void dfsIterative(int start) {\n        boolean[] visited = new boolean[adj.size()];\n        Deque<Integer> stack = new ArrayDeque<>();\n        stack.push(start);\n        while (!stack.isEmpty()) {\n            int u = stack.pop();\n            if (visited[u]) continue;\n            visited[u] = true;\n            System.out.print((char) ('A' + u) + \" \");\n            List<Integer> next = adj.get(u);\n            for (int i = next.size() - 1; i >= 0; i--) if (!visited[next.get(i)]) stack.push(next.get(i)); // keep the same order as recursion\n        }\n    }\n\n    public static void main(String[] args) {\n        int n = 7; // A..G\n        int[][] edges = {{0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5},{5,6}};\n        for (int i = 0; i < n; i++) adj.add(new ArrayList<>());\n        for (int[] e : edges) { adj.get(e[0]).add(e[1]); adj.get(e[1]).add(e[0]); }\n        seen = new boolean[n];\n        System.out.print(\"Recursive: \");\n        dfs(0);\n        System.out.print(\"\\nIterative: \");\n        dfsIterative(0);\n        System.out.println();\n    }\n}\n",
       practice: { title: "Does a path exist?", ask: "n = 6, edges 0-1, 0-2, 3-5, 5-4, 4-3. Use DFS to check whether you can reach 5 from 0, and 2 from 0.", expect: ["0 -> 5: false", "0 -> 2: true"] } },
     { key: 'topological-sort', name: "Topological Sort (DFS & Kahn's)", cat: 'Graphs', viz: 'topo', graph: true, weighted: false, videos: {}, code: null,
       intent: "Order the nodes of a directed acyclic graph so every edge points forward. Repeatedly take a node with no incoming edges.",
@@ -1220,7 +1220,14 @@
     const nm = {}, em = {}, lab = {}, nodes = opt.nodes || GN;
     const adj = nodes.map(() => []);
     edges.forEach(([u, v], k) => { adj[u].push([v, k]); if (!directed) adj[v].push([u, k]); });
-    const g = { nm, em, lab, adj, ds: null, tbl: null, N: (i) => nodes[i][0] };
+    const g = { nm, em, lab, adj, ds: null, tbl: null, N: (i) => nodes[i][0], n: nodes.length };
+    // what the algorithm knows about each node, one row per fact; done(rowIndex, value) colours finished cells green, hi = [row, node] cells that just changed
+    g.table = (rows, { done = (r, x) => r === 0 && x !== '' && x !== '–', hi = [] } = {}) => {
+      const H = {};
+      rows.forEach((row, r) => row.slice(1).forEach((x, i) => { if (done(r, x)) H[`${r},${i + 1}`] = 'ok'; }));
+      hi.forEach(([r, i]) => (H[`${r},${i + 1}`] = 'hi'));
+      g.tbl = { head: ['', ...nodes.map((x) => x[0])], rows, hi: H };
+    };
     const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
     g.snap = (note, info = '') => ({
       graph: { edges: g.edges || edges, directed: g.directed ?? directed, w: g.w === undefined ? w : g.w, nodes: g.nodes || opt.nodes, hide: g.hide || opt.hide, tree: opt.tree },
@@ -1235,23 +1242,37 @@
       GE.dag.forEach(([, v]) => indeg[v]++);
       GN.forEach((_, i) => (g.lab[i] = 'in=' + indeg[i]));
       const q = GN.map((_, i) => i).filter((i) => !indeg[i]);
+      const snap0 = g.snap;
+      g.snap = (note, info, hiNode) => {
+        g.ds = [{ kind: 'queue', t: 'Queue (in-degree 0)', v: q.map(N), st: q.map(() => 'q') }, { t: 'Order so far', v: out.map(N) }];
+        g.table([['in-degree', ...indeg.map(String)], ['placed', ...GN.map((_, i) => (out.includes(i) ? '✓' : ''))]], { done: (r, x) => r === 1 && x === '✓', hi: hiNode == null ? [] : [[0, hiNode]] });
+        return snap0(note, '');
+      };
       q.forEach((i) => (g.nm[i] = 'q'));
-      yield g.snap('Count incoming edges. Nodes with in=0 can go first.', 'Queue: ' + q.map(N).join(' '));
+      yield g.snap('Count incoming edges. Nodes with in-degree 0 can go first: they start in the queue.');
       while (q.length) {
         const u = q.shift(); out.push(u); g.nm[u] = 'done';
-        yield g.snap(`Output ${N(u)} and remove its outgoing edges.`, 'Order: ' + out.map(N).join(' '));
+        yield g.snap(`Take ${N(u)} from the queue, place it next in the order, and remove its outgoing edges.`);
         for (const [v, k] of g.adj[u]) {
           indeg[v]--; g.lab[v] = 'in=' + indeg[v]; g.em[k] = 'tree';
           if (!indeg[v]) { q.push(v); g.nm[v] = 'q'; }
-          yield g.snap(indeg[v] ? `${N(v)} still waits on ${indeg[v]} more.` : `${N(v)} has no more incoming edges: queue it.`, 'Order: ' + out.map(N).join(' ') + ' · Queue: ' + (q.map(N).join(' ') || 'empty'));
+          yield g.snap(indeg[v] ? `${N(v)}'s in-degree drops to ${indeg[v]}: it still waits on ${indeg[v]} more.` : `${N(v)}'s in-degree drops to 0: queue it.`, '', v);
         }
       }
       yield g.snap(`Topological order: ${out.map(N).join(' → ')}`, '');
     },
     *cycle() {
-      const g = rec(GE.cyc, true), color = GN.map(() => 0);
+      const g = rec(GE.cyc, true), color = GN.map(() => 0), path = [];
+      const NAME = ['', 'on path', 'done'];
+      // keep the picture current on every step: the call stack and each node's colour (white / gray = on the path / black = done)
+      const snap0 = g.snap;
+      g.snap = (...a) => {
+        g.ds = [{ kind: 'stack', t: 'Call stack (the gray path)', v: path.map((u) => `dfs(${N(u)})`), st: path.map((_, i) => (i === path.length - 1 ? 'cur' : 'path')) }];
+        g.table([['state', ...color.map((c) => NAME[c])]], { done: (r, x) => x === 'done' });
+        return snap0(...a);
+      };
       function* go(u) {
-        color[u] = 1; g.nm[u] = 'path';
+        color[u] = 1; path.push(u); g.nm[u] = 'path';
         yield g.snap(`${N(u)} is on the current path (gray).`, '');
         for (const [v, k] of g.adj[u]) {
           g.em[k] = 'cmp';
@@ -1260,8 +1281,8 @@
           g.em[k] = 'tree';
           if (!color[v] && (yield* go(v))) return true;
         }
-        color[u] = 2; g.nm[u] = 'done';
-        yield g.snap(`${N(u)} finished (black): no cycle through it.`, '');
+        color[u] = 2; g.nm[u] = 'done'; path.pop();
+        yield g.snap(`${N(u)} finished (black): no cycle through it. Pop its frame.`, '');
         return false;
       }
       for (let i = 0; i < GN.length; i++) if (!color[i] && (yield* go(i))) return;
@@ -1347,15 +1368,21 @@
     },
     *bipartite() {
       const g = rec(GE.bip, false), color = GN.map(() => -1), q = [0];
+      const snap0 = g.snap;
+      g.snap = (note, info, hiNode) => {
+        g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(N), st: q.map(() => 'q') }];
+        g.table([['colour', ...color.map((c) => (c < 0 ? '' : c ? 'orange' : 'blue'))]], { done: () => false, hi: hiNode == null ? [] : [[0, hiNode]] });
+        return snap0(note, '');
+      };
       color[0] = 0; g.nm[0] = 'c0';
-      yield g.snap('Colour A blue. Every neighbour must get the other colour.', 'Queue: A');
+      yield g.snap('Colour A blue and put it in the queue. Every neighbour must get the other colour.', '', 0);
       while (q.length) {
         const u = q.shift();
         for (const [v, k] of g.adj[u]) {
           g.em[k] = 'cmp';
-          if (color[v] === -1) { color[v] = 1 - color[u]; g.nm[v] = 'c' + color[v]; q.push(v); g.em[k] = 'tree'; yield g.snap(`${N(v)} gets the opposite colour of ${N(u)}.`, 'Queue: ' + q.map(N).join(' ')); }
+          if (color[v] === -1) { color[v] = 1 - color[u]; g.nm[v] = 'c' + color[v]; q.push(v); g.em[k] = 'tree'; yield g.snap(`${N(v)} gets the opposite colour of ${N(u)} and joins the queue.`, '', v); }
           else if (color[v] === color[u]) { g.em[k] = 'bad'; yield g.snap(`${N(u)} and ${N(v)} have the same colour: not bipartite.`, ''); return; }
-          else { g.em[k] = 'tree'; yield g.snap(`${N(u)}-${N(v)} already has different colours. Fine.`, 'Queue: ' + (q.map(N).join(' ') || 'empty')); }
+          else { g.em[k] = 'tree'; yield g.snap(`${N(u)}-${N(v)} already has different colours. Fine.`); }
         }
       }
       yield g.snap('Every edge joins two different colours: the graph is bipartite.', '');
@@ -1406,7 +1433,7 @@
       const cells = [];
       if (mode === 'dfs') {
         const stack = [];
-        const P = () => (g.ds = [{ t: 'Call stack (bottom → top)', v: stack.map(([a, b]) => RC(a, b)) }]);
+        const P = () => (g.ds = [{ kind: 'stack', t: 'Call stack', v: stack.map(([a, b]) => `dfs${RC(a, b)}`), st: stack.map((_, i) => (i === stack.length - 1 ? 'cur' : 'path')) }]);
         function* go(a, b) {
           seen[a][b] = true; cells.push([a, b]); stack.push([a, b]);
           if (stack.length > 1) { const [pa, pb] = stack[stack.length - 2]; g.st[pa][pb] = 'path'; }
@@ -1422,7 +1449,7 @@
         yield* go(r, c);
       } else {
         const q = [[r, c]]; seen[r][c] = true; g.st[r][c] = 'q'; g.lab[r][c] = '#' + count;
-        const P = () => (g.ds = [{ t: 'Queue (front → back)', v: q.map(([a, b]) => RC(a, b)) }]); P();
+        const P = () => (g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(([a, b]) => RC(a, b)), st: q.map(() => 'q') }]); P();
         yield g.snap(`Scan finds unvisited land at ${RC(r, c)}: island #${count}. Queue it and mark it visited.`, `Islands: ${count}`);
         while (q.length) {
           const [a, b] = q.shift(); cells.push([a, b]); g.st[a][b] = 'cur';
@@ -1677,7 +1704,7 @@
     *gridMulti() {
       const g = gridRec(['2 1 1 0 1', '1 1 0 1 1', '0 1 1 1 0', '0 0 1 2 1'], (x) => ({ 2: 'rot', 1: 'fresh', 0: 'empty' }[x]));
       const q = [];
-      const P = () => (g.ds = [{ t: 'Queue (cell, minute)', v: q.map(([a, b, t]) => `${RC(a, b)} t${t}`) }]);
+      const P = () => (g.ds = [{ kind: 'queue', t: 'Queue (cell · minute)', v: q.map(([a, b, t]) => `${RC(a, b)} ·${t}`), st: q.map(() => 'q') }]);
       let fresh = 0;
       for (let r = 0; r < g.R; r++) for (let c = 0; c < g.C; c++) { if (g.v[r][c] === '2') { q.push([r, c, 0]); g.lab[r][c] = '0'; g.st[r][c] = 'q'; } if (g.v[r][c] === '1') fresh++; }
       P();
@@ -1700,7 +1727,7 @@
     *gridPath() {
       const g = gridRec(['0 0 0 1 0', '1 1 0 1 0', '0 0 0 0 1', '0 1 1 0 0', '0 0 0 1 0'], (x) => (x === '1' ? 'wall' : 'open'));
       const dist = g.v.map((r) => r.map(() => 0)), par = g.v.map((r) => r.map(() => null)), q = [[0, 0]];
-      const P = () => (g.ds = [{ t: 'Queue', v: q.map(([a, b]) => RC(a, b)) }]);
+      const P = () => (g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(([a, b]) => RC(a, b)), st: q.map(() => 'q') }]);
       dist[0][0] = 1; g.lab[0][0] = '1'; g.st[0][0] = 'q'; P();
       yield g.snap('Shortest Path in a Binary Matrix: walk on 0s from top-left to bottom-right, moving in 8 directions (diagonals too). Length counts cells. BFS from (0,0).', '');
       while (q.length) {
@@ -1722,10 +1749,13 @@
       yield g.snap(`Follow the parents back: ${cells.reverse().join(' → ')}. ${cells.length} cells.`, 'Return -1 if the corner is never reached (or the start is blocked)');
     },
     *cycleUnd() {
-      const g = rec(GE.und, false), N = g.N, seen = new Set(), stack = [];
-      const S = () => (g.ds = [{ t: 'DFS path', v: stack.map(N) }]);
+      const g = rec(GE.und, false), N = g.N, seen = new Set(), stack = [], par = GN.map(() => null);
+      const S = () => {
+        g.ds = [{ kind: 'stack', t: 'Call stack', v: stack.map((u) => `dfs(${N(u)})`), st: stack.map((_, i) => (i === stack.length - 1 ? 'cur' : 'path')) }];
+        g.table([['visited', ...GN.map((_, i) => (seen.has(i) ? '✓' : ''))], ['parent', ...par.map((x) => (x == null ? '–' : N(x)))]]);
+      };
       function* go(u, parent) {
-        seen.add(u); stack.push(u); g.nm[u] = 'path'; S();
+        seen.add(u); stack.push(u); par[u] = parent; g.nm[u] = 'path'; S();
         yield g.snap(`Visit ${N(u)}${parent != null ? ` (we came from ${N(parent)})` : ''}.`);
         for (const [v, k] of g.adj[u]) {
           if (v === parent) { g.em[k] = 'tree'; yield g.snap(`${N(u)} - ${N(v)} is the edge we just came along. Ignore the parent, it is not a cycle.`); continue; }
@@ -1744,7 +1774,10 @@
     },
     *topoDfs() {
       const g = rec(GE.dag, true), N = g.N, seen = new Set(), st = [];
-      const S = () => (g.ds = [{ t: 'Finished (push order)', v: st.map(N) }]);
+      const S = () => {
+        g.ds = [{ kind: 'stack', t: 'Finished stack', v: st.map(N), st: st.map(() => 'done') }];
+        g.table([['visited', ...GN.map((_, i) => (seen.has(i) ? '✓' : ''))], ['finished', ...GN.map((_, i) => (st.includes(i) ? '✓' : ''))]], { done: (r, x) => x === '✓' });
+      };
       function* go(u) {
         seen.add(u); g.nm[u] = 'path'; S();
         yield g.snap(`Visit ${N(u)}. Before ${N(u)} can be placed, everything it points to must finish first.`);
@@ -1785,7 +1818,10 @@
     *dijkstra(w) {
       const g = rec(GE.und, false, w), N = g.N, dist = GN.map(() => Infinity), via = GN.map(() => null), done = new Set(), pq = [[0, 0]];
       dist[0] = 0; GN.forEach((_, i) => (g.lab[i] = i ? INF : '0'));
-      const P = () => { pq.sort((a, b) => a[0] - b[0] || a[1] - b[1]); g.ds = [{ t: 'Min-heap (distance, node)', v: pq.map(([d, u]) => `${d},${N(u)}`) }]; };
+      const P = () => {
+        pq.sort((a, b) => a[0] - b[0] || a[1] - b[1]); g.ds = [{ kind: 'heap', t: 'Min-heap (distance, node)', v: pq.map(([d, u]) => `${d}·${N(u)}`), st: pq.map(() => 'q') }];
+        g.table([['dist', ...dist.map((d) => (d === Infinity || d == null ? '∞' : String(d)))], ['settled', ...GN.map((_, i) => (g.nm[i] === 'done' ? '✓' : ''))]], { done: (r, x) => r === 1 && x === '✓' });
+      };
       P();
       yield g.snap('Distance to A is 0, everything else is ∞. Push (0, A) into a min-heap.');
       while (pq.length) {
@@ -1811,7 +1847,7 @@
     },
     *kStops() {
       const g = rec(KS_E, true, KS_W, { nodes: KS_NODES }), N = g.N, K = 1, best = KS_NODES.map(() => Infinity), pq = [[0, 0, 0]];
-      const P = () => { pq.sort((a, b) => a[0] - b[0]); g.ds = [{ t: 'Min-heap (cost, city, flights)', v: pq.map(([c, u, e]) => `${c},${N(u)},${e}`) }]; };
+      const P = () => { pq.sort((a, b) => a[0] - b[0]); g.ds = [{ kind: 'heap', t: 'Min-heap (cost · city · flights)', v: pq.map(([c, u, e]) => `${c}·${N(u)}·${e}`), st: pq.map(() => 'q') }]; };
       P();
       yield g.snap(`Cheapest Flights Within K Stops: A to E with at most K = ${K} stop, so at most ${K + 1} flights. Plain Dijkstra would take A → B → C → E (cost 3), but that is 2 stops.`, 'Fix: keep the number of flights in the heap state');
       while (pq.length) {
@@ -1831,7 +1867,7 @@
     *zeroOne() {
       const g = gridRec(['0 1 0 0 0', '0 1 1 1 0', '0 0 0 1 0', '1 1 0 1 1', '0 0 0 1 0'], (x) => (x === '1' ? 'wall' : 'open'));
       const dist = g.v.map((r) => r.map(() => Infinity)), dq = [[0, 0]];
-      const P = () => (g.ds = [{ t: 'Deque (front → back)', v: dq.map(([a, b]) => `${RC(a, b)}:${dist[a][b]}`) }]);
+      const P = () => (g.ds = [{ kind: 'queue', deque: true, t: 'Deque', v: dq.map(([a, b]) => `${RC(a, b)}:${dist[a][b]}`), st: dq.map(() => 'q') }]);
       dist[0][0] = 0; g.lab[0][0] = '0'; g.st[0][0] = 'q'; P();
       yield g.snap('Fewest walls to break from top-left to bottom-right. Stepping onto 0 costs 0, onto 1 (a wall) costs 1. With only 0/1 costs, use a deque instead of a heap.', '0-cost moves go to the FRONT, 1-cost moves to the BACK');
       while (dq.length) {
@@ -1890,7 +1926,7 @@
     *biBfs() {
       const g = rec(GE.und, false), N = g.N, side = GN.map(() => -1), par = GN.map(() => null);
       let fa = [0], fb = [6]; side[0] = 0; side[6] = 1; g.nm[0] = 'c0'; g.nm[6] = 'c1';
-      const P = () => (g.ds = [{ t: 'Frontier from A', v: fa.map(N) }, { t: 'Frontier from G', v: fb.map(N) }]);
+      const P = () => (g.ds = [{ kind: 'queue', t: 'Frontier from A', v: fa.map(N), st: fa.map(() => 'q') }, { kind: 'queue', t: 'Frontier from G', v: fb.map(N), st: fb.map(() => 'path') }]);
       P();
       yield g.snap('Bidirectional BFS: search from the start A and the goal G at the same time, one level at a time, and stop when the two searches meet.', 'Each search only goes half as deep: about b^(d/2) + b^(d/2) instead of b^d');
       let meet = -1, edge = -1;
@@ -1923,7 +1959,7 @@
       const g = rec(E, false, null, { nodes: WL_NODES }), N = g.N, dist = words.map(() => null), par = words.map(() => null), q = [0];
       E.forEach((_, k) => (g.em[k] = 'hid'));
       dist[0] = 0; g.nm[0] = 'q'; g.lab[0] = '1';
-      const P = () => (g.ds = [{ t: 'Queue', v: q.map(N) }, { t: 'Word list', v: words.slice(1) }]);
+      const P = () => (g.ds = [{ kind: 'queue', t: 'Queue', v: q.map(N), st: q.map(() => 'q') }, { t: 'Word list', v: words.slice(1) }]);
       P();
       yield g.snap('Word Ladder: hit → cog, changing one letter at a time, and every word must be in the list. No graph is given: the words are the states, and one-letter changes are the edges.', 'State-space BFS: generate neighbours on the fly');
       while (q.length) {
@@ -1951,7 +1987,7 @@
       const E = [[0, 1], [0, 2], [0, 3]], n = 4, full = (1 << n) - 1;
       const g = rec(E, false, null, { nodes: STAR_NODES }), N = g.N, seen = new Set(), q = [];
       for (let i = 0; i < n; i++) { q.push([i, 1 << i, 0]); seen.add(i + ':' + (1 << i)); }
-      const P = () => (g.ds = [{ t: 'Queue (node · visited set)', v: q.slice(0, 8).map(([u, m]) => `${N(u)}·${setOf(m, N, n)}`).concat(q.length > 8 ? [`+${q.length - 8} more`] : []) }]);
+      const P = () => (g.ds = [{ kind: 'queue', t: 'Queue (node · visited set)', v: q.slice(0, 8).map(([u, m]) => `${N(u)}·${setOf(m, N, n)}`).concat(q.length > 8 ? [`+${q.length - 8} more`] : []), st: q.slice(0, 9).map(() => 'q') }]);
       P();
       yield g.snap('Shortest Path Visiting All Nodes. Where you stand is not enough: you also need which nodes you have visited. State = (node, bitmask of visited nodes). Start from every node at once.', `${n} nodes → ${n} × 2^${n} = ${n << n} possible states`);
       while (q.length) {
@@ -1969,7 +2005,7 @@
     *artPoints() { yield* tarjan(true); },
     *kosaraju() {
       const g = rec(SCC_E, true), N = g.N, seen = new Set(), st = [];
-      const S = () => (g.ds = [{ t: 'Stack (finish order)', v: st.map(N) }]);
+      const S = () => (g.ds = [{ kind: 'stack', t: 'Stack (finish order)', v: st.map(N), st: st.map(() => 'done') }]);
       S();
       yield g.snap('Kosaraju: a strongly connected component (SCC) is a group where every node can reach every other. Pass 1: DFS and push each node when it finishes.', '');
       function* go1(u) {
@@ -2006,7 +2042,7 @@
       odd.forEach((i) => (g.nm[i] = 'q'));
       yield g.snap(`An Eulerian path uses every edge exactly once. It exists when 0 or 2 nodes have odd degree (and the graph is connected). Here the odd ones are ${odd.map(N).join(' and ')}: the path must start at one and end at the other.`, '0 odd nodes: a circuit that returns to its start');
       const stack = [odd[0]], circuit = [];
-      const S = () => (g.ds = [{ t: 'Stack (current walk)', v: stack.map(N) }, { t: 'Circuit (built backwards)', v: circuit.map(N) }]);
+      const S = () => (g.ds = [{ kind: 'stack', t: 'Stack (current walk)', v: stack.map(N), st: stack.map((_, i) => (i === stack.length - 1 ? 'cur' : 'path')) }, { t: 'Circuit (built backwards)', v: circuit.map(N) }]);
       clr(g.nm); g.nm[odd[0]] = 'cur'; S();
       yield g.snap(`Hierholzer's algorithm: start at ${N(odd[0])}. Keep walking along unused edges; when stuck, pop the node into the answer.`);
       while (stack.length) {
@@ -4354,19 +4390,26 @@
   }
   /* what the algorithm is holding right now: queue, stack, heap, lists, and a table (dist, parent, matrix) */
   // a queue: boxes in a row, front on the left; what just left shows as a faded box past the front
-  const drawQueue = (p, e) => `<div class="vq"><span class="vq-t">${e(p.t)}</span><div class="vq-row">
-      ${p.out ? `<i class="vq-out ${p.out ? 'gone' : ''}" title="just left the front">${e(p.out)}</i><span class="vq-arr" aria-hidden="true">←</span>` : ''}
-      <div class="vq-box">${p.v.length ? p.v.map((x, i) => `<i class="${p.st && p.st[i] || ''}${i === p.in ? ' new' : ''}">${e(String(x))}${i === 0 ? '<small>front</small>' : ''}${i === p.v.length - 1 && i ? '<small>back</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div>
-      <span class="vq-arr" aria-hidden="true">←</span><span class="vq-in">in</span></div></div>`;
+  // a heap is drawn the same way, sorted, smallest first ("min" = what pops next); a deque takes items in at both ends
+  const drawQueue = (p, e) => {
+    const heap = p.kind === 'heap', first = heap ? 'min' : 'front', last = heap ? '' : 'back';
+    return `<div class="vq${heap ? ' heap' : ''}"><span class="vq-t">${e(p.t)}</span><div class="vq-row">
+      ${p.deque ? '<span class="vq-in">in / out</span><span class="vq-arr" aria-hidden="true">⇄</span>' : ''}
+      ${p.out ? `<i class="vq-out gone" title="just left the front">${e(p.out)}</i><span class="vq-arr" aria-hidden="true">←</span>` : ''}
+      <div class="vq-box">${p.v.length ? p.v.map((x, i) => `<i class="${p.st && p.st[i] || ''}${i === p.in ? ' new' : ''}">${e(String(x))}${i === 0 ? `<small>${first}</small>` : ''}${i === p.v.length - 1 && i && last ? `<small>${last}</small>` : ''}</i>`).join('') : '<em>empty</em>'}</div>
+      ${heap ? '<span class="vq-in">pop takes the smallest</span>' : p.deque ? '<span class="vq-arr" aria-hidden="true">⇄</span><span class="vq-in">in</span>' : '<span class="vq-arr" aria-hidden="true">←</span><span class="vq-in">in</span>'}</div></div>`;
+  };
   // a stack: boxes piled up, top at the top; what was just popped floats above it
-  const drawStack = (p, e) => `<div class="vst"><span class="vq-t">${e(p.t)}</span>
+  // rows = the tallest this stack gets in the whole run: the box is that tall from the start and fills from the bottom,
+  // so the base never moves and every push lands on top
+  const drawStack = (p, e, rows) => `<div class="vst"><span class="vq-t">${e(p.t)}</span>
       ${p.out ? `<i class="vst-out gone">${e(p.out)} <small>popped</small></i>` : '<i class="vst-out ghost" aria-hidden="true">·</i>'}
-      <div class="vst-box">${p.v.length ? p.v.map((x, i) => [i, x]).reverse().map(([i, x]) => `<i class="${p.st && p.st[i] || ''}${p.in >= 0 && i >= p.in ? ' new' : ''}">${e(String(x))}${i === p.v.length - 1 ? '<small>top</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div></div>`;
-  function drawDS(f) {
+      <div class="vst-box"${rows ? ` style="--rows:${rows}"` : ''}>${p.v.length ? p.v.map((x, i) => [i, x]).reverse().map(([i, x]) => `<i class="${p.st && p.st[i] || ''}${p.in >= 0 && i >= p.in ? ' new' : ''}">${e(String(x))}${i === p.v.length - 1 ? '<small>top</small>' : ''}</i>`).join('') : '<em>empty</em>'}</div></div>`;
+  function drawDS(f, rows = []) {
     const e = YTB.esc;
     const pics = (f.ds || []).filter((p) => p.kind), rest = (f.ds || []).filter((p) => !p.kind);
     const ds = rest, short = ds.length && ds.every((p) => p.t.length <= 4);
-    let h = pics.map((p) => (p.kind === 'stack' ? drawStack(p, e) : drawQueue(p, e))).join('');
+    let h = pics.map((p, i) => (p.kind === 'stack' ? drawStack(p, e, rows[i]) : drawQueue(p, e))).join('');
     h += ds.length ? `<div class="vds-l${short ? ' short' : ''}">${ds.map((p) => `<div class="vds-r"><span class="vds-t">${e(p.t)}</span><span class="vds-v">${p.v.length ? p.v.map((x, i) => `<i class="${(p.hi || []).includes(i) ? 'hi' : ''}">${e(String(x))}</i>`).join('') : '<em>empty</em>'}</span></div>`).join('')}</div>` : '';
     if (f.tbl) h += `<div class="vtbl"><table><thead><tr>${f.tbl.head.map((x) => `<th>${e(String(x))}</th>`).join('')}</tr></thead><tbody>${f.tbl.rows.map((row, r) => `<tr>${row.map((x, c) => (c ? `<td class="${(f.tbl.hi || {})[`${r},${c}`] || ''}">${e(String(x))}</td>` : `<th>${e(String(x))}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
     return h;
@@ -4477,7 +4520,33 @@
 
   /* A bar-chart player for any topic's visualizer. els: { bars, note, play, step, shuffle, speed } (speed optional). */
   function player(els, { size = () => (innerWidth < 640 ? 9 : 12) } = {}) {
-    let topic = null, frames = null, timer = null, base = [];
+    let topic = null, frames = null, timer = null, base = [], rows = [];
+    const noteHtml = (f) => `${YTB.esc(f.note || '')}${f.info ? `<small>${YTB.esc(f.info)}</small>` : ''}`;
+    /* Run the whole animation once, out of sight, before it plays: the panel under the picture (queue, stack, table)
+       and the note get the height of their tallest step, so nothing on the page jumps up and down while it runs. */
+    function reserve() {
+      els.ds && (els.ds.style.minHeight = ''); els.note.style.minHeight = ''; rows = [];
+      if (!topic || !topic.viz) return;
+      const all = [];
+      try { for (const f of V[topic.viz](base.slice())) { all.push(f); if (all.length > 1500) break; } } catch (err) { return; }
+      all.forEach((f) => (f.ds || []).filter((p) => p.kind).forEach((p, i) => { if (p.kind === 'stack') rows[i] = Math.max(rows[i] || 1, p.v.length); }));
+      const w = els.note.getBoundingClientRect().width;
+      if (!w) return;
+      const ghost = (el) => { const m = el.cloneNode(false); m.removeAttribute('id'); m.hidden = false; m.setAttribute('aria-hidden', 'true');
+        m.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${w}px;min-height:0`; el.parentNode.append(m); return m; };
+      const n = ghost(els.note), d = els.ds && ghost(els.ds);
+      let dh = 0, nh = 0;
+      for (const f of all) {
+        if (d && (f.ds || f.tbl)) { d.innerHTML = drawDS(f, rows); dh = Math.max(dh, Math.ceil(d.getBoundingClientRect().height)); }
+        n.innerHTML = noteHtml(f); nh = Math.max(nh, Math.ceil(n.getBoundingClientRect().height));
+      }
+      n.textContent = 'Press Play to watch it run, or Step through it.'; nh = Math.max(nh, Math.ceil(n.getBoundingClientRect().height));
+      n.remove(); d && d.remove();
+      if (d && dh) els.ds.style.minHeight = dh + 'px';
+      els.note.style.minHeight = nh + 'px';
+    }
+    let rz = 0, lastW = innerWidth;
+    addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rz); rz = setTimeout(reserve, 200); });
     const fresh = () => topic && topic.rl ? rlPattern() : topic && topic.graph
       ? (topic.viz === 'bellman' ? BF_DEFAULT.map((d) => (d < 0 ? -1 - Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 9))) : W_DEFAULT.map(() => 1 + Math.floor(Math.random() * 9)))
       : Array.from({ length: size() }, () => 1 + Math.floor(Math.random() * 30));
@@ -4485,13 +4554,13 @@
       els.bars.classList.toggle('is-graph', !!(f.graph || f.rl));
       els.bars.classList.toggle('is-rl', !!f.rl);
       els.bars.classList.toggle('is-grid', !!(f.grid || f.dp));
-      if (els.ds) { const h = f.ds || f.tbl ? drawDS(f) : ''; els.ds.innerHTML = h; els.ds.hidden = !h; }
+      if (els.ds) { const h = f.ds || f.tbl ? drawDS(f, rows) : ''; els.ds.innerHTML = h; els.ds.hidden = !h && !els.ds.style.minHeight; }
       if (f.graph || f.rl || f.grid || f.dp) {
         els.bars.innerHTML = f.rl ? drawRL(f) : f.grid ? drawGrid(f) : f.dp ? drawDP(f) : drawGraph(f);
         if (f.rl && els.bars.scrollWidth > els.bars.clientWidth) { // phones: keep "now" in view as the timeline scrolls
           const frac = (40 + (Math.min(f.rl.t, 24) / (f.rl.kind === 'leaky' ? 32 : 24)) * 580) / 640;
           els.bars.scrollLeft = Math.max(0, frac * els.bars.scrollWidth - els.bars.clientWidth / 2);
-        } els.note.innerHTML = `${YTB.esc(f.note || '')}${f.info ? `<small>${YTB.esc(f.info)}</small>` : ''}`; return; }
+        } els.note.innerHTML = noteHtml(f); return; }
       const max = Math.max(...f.a, 1);
       els.bars.innerHTML = f.a.map((v, i) => `<div class="sbar ${f.mark?.[i] || ''}" style="height:${Math.max(8, v / max * 100)}%"><span>${v}</span></div>`).join('');
       els.note.textContent = f.note || '';
@@ -4503,6 +4572,7 @@
       if (topic.rl) base = newArr ? fresh() : RL_DEFAULT.slice();
       else if (topic.graph) base = newArr ? fresh() : (topic.viz === 'bellman' ? BF_DEFAULT.slice() : W_DEFAULT.slice());
       else if (newArr || !base.length || base.length !== size()) base = fresh();
+      reserve();
       frames = V[topic.viz](base.slice());
       const first = frames.next();
       draw(first.done ? { a: base } : first.value);
