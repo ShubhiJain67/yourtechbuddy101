@@ -416,7 +416,7 @@ footer a:hover{color:var(--text)}
 .dpw td.path{background:var(--ok);border-color:var(--ok);color:var(--on-accent)}
 @media (prefers-reduced-motion:reduce){.dpw td{transition:none}}
 @media (max-width:640px){ .dpw table{font-size:12.5px;border-spacing:2px} .dpw td{min-width:30px;height:32px;padding:0 4px} .dps i{min-width:28px;font-size:13px} }
-.vds{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 22px;font-size:13px}
+.vds{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:10px 22px;font-size:13px}
 .vds-l{display:flex;flex-direction:column;gap:6px;flex:1 1 280px;min-width:0}
 .vds-l.short{flex:0 1 auto}
 .vds-l.short .vds-t{min-width:30px}
@@ -424,7 +424,7 @@ footer a:hover{color:var(--text)}
 .vds-r{display:flex;align-items:baseline;gap:10px;min-width:0}
 .vds-t{flex:none;min-width:116px;color:var(--muted);font-weight:600}
 .vds-v{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
-.vds-v i{font:600 12.5px var(--mono);font-style:normal;padding:2px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--border)}
+.vds-v i{font:600 12.5px/18px var(--mono);font-style:normal;padding:2px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--border)}
 .vds-v i.hi{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .vds-v em{color:var(--faint);font-style:normal}
 .vtbl{overflow-x:auto}
@@ -437,7 +437,7 @@ footer a:hover{color:var(--text)}
 .vq,.vst{display:flex;flex-direction:column;gap:6px;min-width:0}
 .vq-t{font-weight:600;color:var(--muted);font-size:13px}
 .vq-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.vq-box{display:flex;gap:4px;padding:5px;min-height:46px;align-items:center;border:2px solid var(--border-strong,var(--border));border-left:0;border-right:0;border-radius:4px;background:var(--panel2)}
+.vq-box{display:flex;gap:4px;padding:5px;min-height:54px;align-items:center;border:2px solid var(--border-strong,var(--border));border-left:0;border-right:0;border-radius:4px;background:var(--panel2)}
 .vq-box i,.vst-box i,.vq-out,.vst-out{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:40px;padding:0 12px;border-radius:8px;
   font:700 14px var(--mono);font-style:normal;background:var(--panel);border:2px solid var(--border)}
 .vq-box i small,.vst-box i small{position:absolute;font:600 10px var(--sans);color:var(--muted);white-space:nowrap}
@@ -887,13 +887,18 @@ html:not(.embed) body:not(.shell):not([data-shell="off"]) > header > *{visibilit
 /* a track overview's first paint: the topic layout stays hidden until the page decides (assets/theme.js ov-first) */
 html.ov-first #pl{display:none}
 .vst-out{height:28px}
-@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} .vst-box{--ih:28px} }
+@media (max-width:640px){ .vst-box i,.vq-box i{height:32px;min-width:38px;font-size:13px} .vst-box{--ih:28px} .vq-box{min-height:46px} }
 .vst-box i{flex:none}
 
 /* stack: title and the frame just popped share one line, so no row sits empty above the stack */
 .vst-h{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:52px}
 /* a stack next to its table: always side by side (both DFS tabs look the same), the table scrolls if it must */
-@media (min-width:641px){ .vds:has(> .vst){flex-wrap:nowrap} .vds:has(> .vst)>.vtbl{min-width:0;flex:0 1 auto} }
+.vds-col{display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-width:0;flex:1 1 0}
+.vds-col:empty{display:none}
+.vds-col>.vtbl,.vds-col>.vds-l{max-width:100%;align-self:stretch}
+.vds-col>.vtbl{align-self:flex-start}
+@media (min-width:641px){ .vds{flex-wrap:nowrap} }
+@media (max-width:640px){ .vds-col{flex-basis:100%} }
 .vst-box i{height:var(--ih)}
 /* wide screens: picture on the left, what the algorithm holds on the right */
 .viz.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,460px);column-gap:28px;align-items:start}

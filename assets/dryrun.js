@@ -47,7 +47,8 @@ def snap(frame, event, arg):
     f = frame
     while f is not None:
         if f.f_code.co_filename == '<code>':
-            stack.append({'fn': f.f_code.co_name, 'line': f.f_lineno, 'vars': frame_vars(f)})
+            c = f.f_code
+            stack.append({'fn': c.co_name, 'line': f.f_lineno, 'vars': frame_vars(f), 'args': list(c.co_varnames[:c.co_argcount + c.co_kwonlyargcount])})
         f = f.f_back
     stack.reverse()
     s = {'line': frame.f_lineno, 'ev': event, 'stack': stack, 'out': out.getvalue()[-3000:]}
@@ -161,6 +162,21 @@ self.onmessage = async (e) => {
 .ytb-dr .dr-cell b{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);font-size:10px;color:var(--accent,#127);white-space:nowrap}
 .ytb-dr .dr-cell.ptr{border-color:var(--accent,#127);background:rgba(20,120,140,.1)}
 .ytb-dr .dr-kind{font-size:11px;color:var(--faint,#999);align-self:center;margin-right:3px}
+.ytb-dr .dr-cs{border:1px solid var(--border,#ddd);border-radius:10px;background:var(--panel,#fff);overflow:hidden;flex:none}
+.ytb-dr .dr-cs-h{display:flex;align-items:baseline;gap:8px;padding:7px 10px;font-weight:600;font-size:12.5px;color:var(--muted,#555);border-bottom:1px solid var(--border,#ddd);background:var(--panel2,#f7f7f7)}
+.ytb-dr .dr-cs-h small{font-weight:500;color:var(--faint,#999)}
+.ytb-dr .dr-cs-list{display:flex;flex-direction:column;justify-content:flex-end;padding:5px;gap:3px;min-height:calc(var(--rows,1) * 31px + 10px)}
+.ytb-dr button.dr-cr{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:3px 9px;border-radius:7px;border:1px solid var(--border,#ddd);background:var(--panel2,#f7f7f7);font:500 12.5px var(--mono,ui-monospace,monospace);text-align:left;color:var(--text,#111)}
+.ytb-dr button.dr-cr .a b{color:var(--text,#111)}
+.ytb-dr button.dr-cr.top .a b{color:inherit}
+.ytb-dr .dr-state>.dr-msg:first-child{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ytb-dr button.dr-cr .a{color:var(--muted,#555);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.ytb-dr button.dr-cr .d{flex:none;font-size:11px;color:var(--faint,#999)}
+.ytb-dr button.dr-cr.top{background:var(--accent,#127);border-color:var(--accent,#127);color:var(--on-accent,#fff)}
+.ytb-dr button.dr-cr.top .a,.ytb-dr button.dr-cr.top .d{color:inherit;opacity:.85}
+.ytb-dr button.dr-cr.sel:not(.top){border-color:var(--accent,#127);box-shadow:0 0 0 1px var(--accent,#127) inset}
+.ytb-dr button.dr-cr.ret .a::after{content:attr(data-ret);margin-left:8px;color:#7fe0b0;font-weight:700}
+.ytb-dr button.dr-more{min-height:24px;padding:2px 9px;font-size:12px;font-weight:500;border-style:dashed;color:var(--muted,#555);background:transparent}
 .ytb-dr .dr-ret{font:600 12.5px var(--mono,ui-monospace,monospace);color:var(--ok,#1a7)}
 .ytb-dr .dr-out{margin:0;padding:8px 12px;background:#0f1320;color:#d9e1f2;font:12.5px/1.5 var(--mono,ui-monospace,monospace);max-height:150px;overflow:auto;white-space:pre-wrap;border-top:1px solid var(--border,#ddd)}
 .ytb-dr .dr-out:empty::before{content:'Output appears here';color:#7a8499}
@@ -175,7 +191,8 @@ self.onmessage = async (e) => {
   .ytb-dr .dr-state{max-height:none}
   .ytb-dr .dr-ctl small{min-width:0;flex-basis:100%;text-align:left;order:-1}
 }
-.ytb-dr-modal{position:fixed;inset:0;z-index:90;background:rgba(3,6,18,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.ytb-dr-modal{position:fixed;inset:0;z-index:90;background:rgba(3,6,18,.55);display:flex;padding:3vh 12px;overflow:auto}
+.ytb-dr-modal>div{margin:auto;width:min(1100px,100%)}
 .ytb-dr-modal .ytb-dr{width:min(1100px,100%)}
 /* fixed size: loading, stepping, errors and long output all happen inside the same box, so it never jumps */
 .ytb-dr{display:flex;flex-direction:column;height:min(720px,86vh)}
@@ -237,7 +254,7 @@ self.onmessage = async (e) => {
     const code0 = (opt.code != null ? opt.code : '').replace(/^\n+|\s+$/g, '');
     el.innerHTML = '';
     const root = document.createElement('div'); root.className = 'ytb-dr'; el.appendChild(root);
-    let code = code0, steps = [], cur = 0, timer = null, result = null;
+    let code = code0, steps = [], cur = 0, timer = null, result = null, pick = null, picked = null, showAll = false, maxDepth = 1;
     let lang = LANG_NAMES[opt.lang] ? opt.lang : 'py';
     const langs = Array.isArray(opt.langs) ? opt.langs.filter((l) => LANG_NAMES[l]) : null;
     const titleOf = () => opt.title || 'Dry run (' + LANG_NAMES[lang] + ')';
@@ -271,7 +288,8 @@ self.onmessage = async (e) => {
       stop();
       root.innerHTML = `<div class="dr-bar"><b>${esc(titleOf())}</b></div><div class="dr-load">Running your code step by step…<br><small>${lang === 'py' ? 'The first run loads Python (about 10 MB, a few seconds).' : 'Compiling and tracing on our server. The first run of new code can take 10–20 seconds; repeats open instantly.'}</small></div>`;
       result = await trace(code, opt.stdin || '', lang);
-      steps = (result && result.steps) || []; cur = 0;
+      steps = (result && result.steps) || []; cur = 0; pick = null; picked = null; showAll = false;
+      maxDepth = steps.reduce((m, x) => Math.max(m, (x.stack || []).length), 1);
       runView();
     }
 
@@ -304,20 +322,47 @@ self.onmessage = async (e) => {
       root.querySelectorAll('.dr-ln').forEach((ln) => { const l = +ln.dataset.l; ln.className = 'dr-ln' + (l === s.line ? (result.error && cur === steps.length - 1 && l === result.error.line ? ' err' : ' cur') : prev && l === prev.line ? ' prev' : ''); });
       const curLn = root.querySelector('.dr-ln.cur, .dr-ln.err'), box = root.querySelector('.dr-code');
       if (curLn && box) { const top = curLn.offsetTop - box.offsetTop; if (top < box.scrollTop + 20 || top > box.scrollTop + box.clientHeight - 40) box.scrollTop = Math.max(0, top - box.clientHeight / 3); }
-      const prevFrames = prev ? prev.stack : [];
-      const frames = s.stack.map((f, fi) => {
-        const pf = prevFrames[fi] && prevFrames[fi].fn === f.fn ? prevFrames[fi].vars : {};
-        const names = Object.keys(f.vars);
-        const rows = names.map((n) => {
-          const v = f.vars[n], changed = JSON.stringify(v) !== JSON.stringify(pf[n]);
-          const ptrs = v.t === 'l' ? pointersFor(f.vars, v.v.length) : null;
-          return `<div class="dr-var${changed && prev ? ' chg' : ''}"><span>${esc(n)}</span><div class="dr-val">${val(v, ptrs)}</div></div>`;
-        }).join('') || '<p class="dr-msg">No variables yet.</p>';
-        const isTop = fi === s.stack.length - 1;
-        const ret = isTop && s.ev === 'return' ? `<div class="dr-ret">${f.fn === '<module>' ? 'Program finished' : `returns ${esc(flat(s.ret) || 'None')}`}</div>` : '';
-        return `<div class="dr-fr${isTop ? ' top' : ''}"><h4>${f.fn === '<module>' ? 'Global' : esc(f.fn) + '()'}${isTop ? ' · running' : ''}</h4>${rows}${ret}</div>`;
-      }).join('');
-      root.querySelector('.dr-state').innerHTML = `<p class="dr-msg">${s.ev === 'return' ? `<b>Line ${s.line}</b>: leaving ${s.stack.length ? esc(s.stack[s.stack.length - 1].fn) : ''}` : `<b>Line ${s.line}</b> runs next: <code>${esc((code.split('\n')[s.line - 1] || '').trim())}</code>`}</p>${frames}`;
+      /* Recursion view: one short line per call (name and arguments), newest on top like a real stack,
+         and the variables of just one call below it: the running one, or the one you click. Deep recursion
+         folds the middle calls into "N more" instead of printing every frame in full. */
+      const fs = s.stack, n = fs.length;
+      if (pick != null && (pick >= n || (picked && fs[pick].fn !== picked))) pick = null;
+      const sel = pick == null ? n - 1 : pick;
+      const argsOf = (f) => {
+        const names = f.args && f.args.length ? f.args : Object.keys(f.vars).filter((k) => f.vars[k].t === 'p' || f.vars[k].t === 's').slice(0, 2);
+        // numbers and strings show their value; lists, dicts and objects show just their name (the variables panel has them in full)
+        return names.filter((k) => f.vars[k]).map((k) => { const v = f.vars[k]; if (v.t !== 'p' && v.t !== 's') return k; const t = flat(v); return `${k}=${t.length > 18 ? t.slice(0, 17) + '…' : t}`; }).join(', ');
+      };
+      const row = (f, fi) => {
+        const top = fi === n - 1, glob = f.fn === '<module>';
+        const ret = top && s.ev === 'return' && !glob ? ` data-ret="→ ${esc((flat(s.ret) || 'None').slice(0, 24))}"` : '';
+        return `<button class="dr-cr${top ? ' top' : ''}${fi === sel ? ' sel' : ''}${ret ? ' ret' : ''}" data-fi="${fi}"><span class="a"${ret}>${glob ? `<b>Global</b> · ${Object.keys(f.vars).length} variable${Object.keys(f.vars).length === 1 ? '' : 's'}` : `<b>${esc(f.fn)}</b>${esc('(' + argsOf(f) + ')')}`}</span><span class="d">line ${f.line}</span></button>`;
+      };
+      const SHOW = 5;
+      let list = fs.map((f, fi) => [f, fi]).reverse();
+      if (!showAll && n > SHOW + 1) {
+        const hidden = n - SHOW;
+        list = [...list.slice(0, SHOW - 1).map(([f, fi]) => row(f, fi)), `<button class="dr-more" data-more>⋯ ${hidden} more call${hidden > 1 ? 's' : ''} below (show all)</button>`, row(fs[0], 0)];
+      } else list = list.map(([f, fi]) => row(f, fi));
+      const f = fs[sel], pf = (prev && prev.stack[sel] && prev.stack[sel].fn === (f && f.fn)) ? prev.stack[sel].vars : {};
+      const rowsHtml = f ? Object.keys(f.vars).map((nm) => {
+        const v = f.vars[nm], changed = JSON.stringify(v) !== JSON.stringify(pf[nm]);
+        const ptrs = v.t === 'l' ? pointersFor(f.vars, v.v.length) : null;
+        return `<div class="dr-var${changed && prev && sel === n - 1 ? ' chg' : ''}"><span>${esc(nm)}</span><div class="dr-val">${val(v, ptrs)}</div></div>`;
+      }).join('') || '<p class="dr-msg">No variables yet.</p>' : '';
+      const ret = sel === n - 1 && s.ev === 'return' && f ? `<div class="dr-ret">${f.fn === '<module>' ? 'Program finished' : `returns ${esc(flat(s.ret) || 'None')}`}</div>` : '';
+      const label = f ? (f.fn === '<module>' ? 'Global variables' : `Variables in ${esc(f.fn)}()${sel === n - 1 ? ' · running' : ' · waiting for the call above it'}`) : '';
+      const frames = `<div class="dr-cs"><div class="dr-cs-h">Call stack <small>${n > 1 ? `${n - 1} call${n > 2 ? 's' : ''} deep · click one to see its variables` : 'no function running'}</small></div>
+          <div class="dr-cs-list" style="--rows:${Math.min(SHOW + 1, maxDepth)}">${list.join('')}</div></div>
+        ${f ? `<div class="dr-fr top"><h4>${label}</h4>${rowsHtml}${ret}</div>` : ''}`;
+      const stEl = root.querySelector('.dr-state'), keep = stEl.scrollTop;
+      stEl.innerHTML = `<p class="dr-msg">${s.ev === 'return' ? `<b>Line ${s.line}</b>: leaving ${s.stack.length ? esc(s.stack[s.stack.length - 1].fn) : ''}` : `<b>Line ${s.line}</b> runs next: <code>${esc((code.split('\n')[s.line - 1] || '').trim())}</code>`}</p>${frames}`;
+      stEl.scrollTop = keep;
+      stEl.onclick = (e) => {
+        if (e.target.closest('[data-more]')) { showAll = true; return go(cur); }
+        const b = e.target.closest('[data-fi]'); if (!b) return;
+        const fi = +b.dataset.fi; pick = fi === s.stack.length - 1 ? null : fi; picked = pick == null ? null : s.stack[fi].fn; go(cur);
+      };
       root.querySelector('.dr-out').textContent = cur === steps.length - 1 ? result.out || s.out : s.out;
       const out = root.querySelector('.dr-out'); out.scrollTop = out.scrollHeight;
       root.querySelector('input[type=range]').value = cur;
