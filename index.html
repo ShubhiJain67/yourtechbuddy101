@@ -239,6 +239,44 @@
     </figure>
   </section>
 
+  <div id="live" hidden>
+  <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Algorithms</button></div></div>
+  <div class="live-row">
+    <section class="panel explorer" aria-label="Design patterns">
+      <div class="top">
+        <h3>Design patterns</h3><a class="more-all" id="dg-all" href="lld/?t=patterns">All 23 →</a>
+        <div class="tabs ptabs" role="tablist" aria-label="Choose a design pattern">
+          <button role="tab" data-pat="strategy" aria-selected="true">Strategy</button>
+          <button role="tab" data-pat="observer" aria-selected="false">Observer</button>
+          <button role="tab" data-pat="factory" aria-selected="false">Factory</button>
+          <button role="tab" data-pat="singleton" aria-selected="false">Singleton</button>
+        </div>
+      </div>
+      <svg id="dg" viewBox="0 0 600 340" role="group" aria-labelledby="dg-t"><title id="dg-t">UML class diagram</title></svg>
+      <div class="info" id="dg-info" aria-live="polite"></div>
+      <div class="acts">
+        <a class="btn sm" id="dg-watch" target="_blank" rel="noopener" hidden>Video ↗</a>
+        <a class="btn sm primary" id="dg-run" href="playground/">Run this code</a>
+      </div>
+    </section>
+    <section class="panel explorer sx" aria-label="Algorithms, visualised">
+      <div class="top">
+        <h3 id="sx-name">Algorithms, visualised</h3><span class="sx-ch" id="sx-ch"></span><a class="more-all" href="dsa/">All algorithms →</a>
+      </div>
+      <div class="sbars" id="sx-bars" role="img" aria-label="An algorithm running step by step"></div>
+      <div class="vds" id="sx-ds" hidden></div>
+      <div class="info" id="sx-note" aria-live="polite"></div>
+      <div class="acts">
+        <button class="btn sm primary" id="sx-play">▶ Play</button>
+        <button class="btn sm" id="sx-step">Step</button>
+        <button class="btn sm" id="sx-new">New array</button>
+        <button class="btn sm" id="sx-next">Another algorithm</button>
+        <a class="btn sm" id="sx-open" href="dsa/">Open topic</a>
+      </div>
+    </section>
+  </div>
+  </div>
+
   <div class="sec-h" id="learn-h"><h2>How you learn here</h2></div>
   <div class="steps3">
     <div class="st3"><span class="n">01</span><b>Watch me explain it</b><p>One idea per video, with the intuition first and the code after. New videos go live every Monday, Wednesday and Friday. Every topic also has written notes, so you can revise without rewatching.</p><a href="dsa/">Start with DSA →</a></div>
@@ -312,43 +350,7 @@
   </div>
   </section>
 
-  <div id="live" hidden>
-  <div class="sec-h"><h2>Try it live</h2><span class="sp"></span><div class="tabs live-switch" role="tablist" aria-label="Choose a demo"><button role="tab" data-live="0" aria-selected="true">Patterns</button><button role="tab" data-live="1" aria-selected="false">Algorithms</button></div></div>
-  <div class="live-row">
-    <section class="panel explorer" aria-label="Design patterns">
-      <div class="top">
-        <h3>Design patterns</h3><a class="more-all" id="dg-all" href="lld/?t=patterns">All 23 →</a>
-        <div class="tabs ptabs" role="tablist" aria-label="Choose a design pattern">
-          <button role="tab" data-pat="strategy" aria-selected="true">Strategy</button>
-          <button role="tab" data-pat="observer" aria-selected="false">Observer</button>
-          <button role="tab" data-pat="factory" aria-selected="false">Factory</button>
-          <button role="tab" data-pat="singleton" aria-selected="false">Singleton</button>
-        </div>
-      </div>
-      <svg id="dg" viewBox="0 0 600 340" role="group" aria-labelledby="dg-t"><title id="dg-t">UML class diagram</title></svg>
-      <div class="info" id="dg-info" aria-live="polite"></div>
-      <div class="acts">
-        <a class="btn sm" id="dg-watch" target="_blank" rel="noopener" hidden>Video ↗</a>
-        <a class="btn sm primary" id="dg-run" href="playground/">Run this code</a>
-      </div>
-    </section>
-    <section class="panel explorer sx" aria-label="Algorithms, visualised">
-      <div class="top">
-        <h3 id="sx-name">Algorithms, visualised</h3><span class="sx-ch" id="sx-ch"></span><a class="more-all" href="dsa/">All algorithms →</a>
-      </div>
-      <div class="sbars" id="sx-bars" role="img" aria-label="An algorithm running step by step"></div>
-      <div class="vds" id="sx-ds" hidden></div>
-      <div class="info" id="sx-note" aria-live="polite"></div>
-      <div class="acts">
-        <button class="btn sm primary" id="sx-play">▶ Play</button>
-        <button class="btn sm" id="sx-step">Step</button>
-        <button class="btn sm" id="sx-new">New array</button>
-        <button class="btn sm" id="sx-next">Another algorithm</button>
-        <a class="btn sm" id="sx-open" href="dsa/">Open topic</a>
-      </div>
-    </section>
-  </div>
-  </div>
+
 
   <section class="panel who" id="who" hidden></section>
 
