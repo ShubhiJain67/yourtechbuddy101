@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://yourtechbuddy101.com/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="YourTechBuddy: crack your DSA, LLD and system design interviews">
+<meta property="og:image:alt" content="YourTechBuddy: Don't memorise solutions. Watch them run.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://yourtechbuddy101.com/assets/og.jpg">
 <meta name="description" content="Practise real interview rounds with step-by-step feedback, and learn DSA, low level design and system design one topic at a time. Taught by an engineer who built production systems at Blinkit.">
@@ -226,7 +226,7 @@
     <div class="h2-t">
       <span class="h2-kick">Hi, I'm Shubhi 👋 your tech buddy for interviews</span>
       <h1 id="hero-h">Don't memorise solutions. <em>Watch them run.</em></h1>
-      <p id="hero-p"><span class="h2-long">I teach DSA, low level design and system design the way a senior explains it at work: every algorithm animated step by step, then practice rounds that score each step you take.</span><span class="h2-short">Every algorithm animated step by step, plus mock interviews that score each step.</span></p>
+      <p id="hero-p"><span class="h2-long">Let's Learn DSA, low level design and system design the way a senior explains it at work: every algorithm animated step by step, then practice rounds that score each step you take.</span><span class="h2-short">Every algorithm animated step by step, plus mock interviews that score each step.</span></p>
       <div class="h2-prog" id="h2-prog" hidden></div>
       <div class="h2-co" id="h2-co" hidden></div>
       <div class="h2-a"><a class="btn primary lg" id="cta" href="dsa/">Start with DSA, free</a><a class="btn lg" id="cta-path" href="practice/">Try a free mock interview</a></div>
@@ -238,8 +238,6 @@
       <figcaption id="h2-cap">BFS from A: visit level by level.</figcaption>
     </figure>
   </section>
-
-  <section class="panel who" id="who" hidden></section>
 
   <div class="sec-h" id="learn-h"><h2>How you learn here</h2></div>
   <div class="steps3">
@@ -352,6 +350,8 @@
   </div>
   </div>
 
+  <section class="panel who" id="who" hidden></section>
+
   <div class="sec-h"><h2>Learn with me, 1:1</h2></div>
   <div id="about"></div>
 </main>
@@ -437,7 +437,7 @@
 
   /* ================= 1:1 sessions: one quiet strip at the end ================= */
   document.getElementById('about').innerHTML = YTB.aboutBlock();
-  // who teaches this, right under the hero
+  // who teaches this, just before the 1:1 sessions
   (() => { const a = YTB.config.about || {}; if (!a.teaches) return; document.getElementById('who').innerHTML = `<img src="${a.photo ? a.photo : 'assets/logo.png'}" alt="" width="52" height="52"><div><b>Taught by ${YTB.esc(a.name)}</b><small>${YTB.esc(a.role || '')}</small><p>${YTB.esc(a.teaches)}</p></div><a class="btn sm" href="https://www.youtube.com/@yourtechbuddy101" target="_blank" rel="noopener">YouTube ↗</a>`; document.getElementById('who').hidden = false; })();
 
   /* ================= Free vs Premium: hidden once you have Premium ================= */
