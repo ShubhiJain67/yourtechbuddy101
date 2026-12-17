@@ -40,9 +40,15 @@
   const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz'];
   const isSynced = (k) => SYNCED.includes(k) || k.startsWith('ytb:co:');
   let onSyncedSet = () => {};
+  /* Progress (topics read, problems solved, quiz answers, company checklists) belongs to an account:
+     signed out, nothing is shown and nothing can be ticked; a tick asks the visitor to sign in instead. */
+  const progressOn = () => !authOn || !!session;
   const LS = {
-    get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (isSynced(k)) onSyncedSet(); },
+    get(k, d) { if (isSynced(k) && !progressOn()) return d; try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
+    set(k, v) {
+      if (isSynced(k) && !progressOn()) return; // not saved; the click that tried is caught below and asks to sign in
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (isSynced(k)) onSyncedSet();
+    },
     del(k) { try { localStorage.removeItem(k); } catch {} },
   };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,6 +91,9 @@
     const exp = session && JSON.parse(atob(session.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
     if (session && !(exp * 1000 > Date.now())) { session = null; LS.del('ytb:session'); }
   } catch { session = null; }
+  // signed out: no one's progress stays in this browser (it is saved to their account), so the next person sees none
+  const dropLocalProgress = () => { try { Object.keys(localStorage).filter(isSynced).forEach((k) => localStorage.removeItem(k)); } catch {} };
+  if (authOn && !session) dropLocalProgress();
 
   /* Next pages load while you hover their link, so clicking opens them instantly. Prefetch only fetches the HTML:
      nothing runs, so pages that start something (a mock interview) are safe; admin pages are skipped. */
@@ -218,6 +227,7 @@
     session = null;
     LS.del('ytb:session');
     Object.keys(localStorage).filter((k) => k.startsWith('ytb:progress:')).forEach((k) => LS.del(k));
+    dropLocalProgress();
   }
   function signOut() {
     clearSession();
@@ -325,6 +335,7 @@
   /* Signed-out readers can learn freely; the first time they tick something off, offer to keep it on their account.
      Shown once per browser. */
   function nudgeSignIn() {
+    if (authOn && !session) return; // signed out, a tick is not saved at all: LS.set opened the sign-in box instead
     if (session || LS.get('ytb:nudged', false)) { askPush(); return; }
     if (!authOn || document.querySelector('.ytb-nudge')) return;
     LS.set('ytb:nudged', true);
@@ -1358,6 +1369,29 @@
   function creatorLine(q) { return `Because you came from ${q.by}'s video: ₹${Math.round(q.discount / 100)} off`; }
 
   /* Sign-in dialog for an action (buying): after Google sign-in the page reloads and carries on. */
+  // the controls that save progress: "Mark as read", "Mark as unread", solved checkboxes, "I did this", company checklist ticks.
+  // Signed out, clicking one does nothing to the page and opens the sign-in box instead.
+  const MARKS = '[data-mark="read"],[data-mark="undo"],input[data-solved],#self-done,input[type="checkbox"][data-id]';
+  document.addEventListener('click', (e) => {
+    if (progressOn() || !e.target.closest || !e.target.closest(MARKS)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); signInToSave();
+  }, true);
+  // a signed-out visitor tried to tick something: say why it didn't stick, and offer the sign-in right there
+  function signInToSave() {
+    if (!authOn || session || document.querySelector('.ytb-modal')) return;
+    const d = document.createElement('div');
+    d.className = 'ytb-modal';
+    d.innerHTML = `<div class="ytb-modal-box" role="dialog" aria-modal="true" aria-labelledby="ytb-s-h"><button class="x" aria-label="Close">×</button>
+      <h2 id="ytb-s-h">Sign in to track your progress</h2><p>Marking topics done, ticking problems and checklists is saved to your account, so it is there on every device. It takes a few seconds with Google.</p>
+      <div class="g"></div></div>`;
+    const close = () => { d.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) close(); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(d);
+    renderGoogleButton(d.querySelector('.g'), { size: 'large' }).catch(() => (d.querySelector('.g').textContent = 'Google sign-in could not load. Check your connection and try again.'));
+    track('sign-in-to-save', { page: location.pathname.replace(ROOT, '/') });
+  }
   function signInFor(next) {
     if (!authOn) return;
     try { sessionStorage.setItem('ytb:after-signin', next); } catch {}

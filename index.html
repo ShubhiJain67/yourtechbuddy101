@@ -129,7 +129,7 @@
   @media (max-width:640px){ .sx .top h3{flex-basis:100%} .sx .top .more-all{padding-top:4px;padding-bottom:4px} }
   .info{min-height:44px;margin:6px 0 12px;padding:0;font-size:14px;line-height:1.5;color:var(--muted)}
   .info b{font:600 13.5px var(--mono);color:var(--accent)}
-  .info .tip{color:var(--muted)}
+  .info .tip{color:var(--muted);display:inline;font-size:inherit;padding:0;border-radius:0;background:none}
   .explorer .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:auto}
 
   /* continue */
@@ -403,13 +403,29 @@
     play: document.getElementById('sx-play'), step: document.getElementById('sx-step'), shuffle: document.getElementById('sx-new') }, { size: () => (innerWidth < 640 ? 8 : 14) });
   const pool = YTBDSA.list.filter((t) => t.viz);
   let cur = null;
+  /* This card sits next to the design-patterns card, so only show algorithms that fit in it: a demo with a big
+     queue/stack/table panel would make both cards taller (empty space in the patterns card), and one whose picture
+     is just a thin row would leave the card mostly empty. Measured live, so it holds at every screen width. */
+  const patBox = document.querySelector('.live-row > .explorer:not(.sx)');
+  const natural = (el) => { const h = el.style.height, a = el.style.alignSelf; el.style.height = 'auto'; el.style.alignSelf = 'start';
+    const r = el.getBoundingClientRect().height; el.style.height = h; el.style.alignSelf = a; return r; };
+  function fits() {
+    const two = patBox && patBox.offsetParent && getComputedStyle(sxBox.parentNode).gridTemplateColumns.split(' ').length > 1;
+    const limit = two ? natural(patBox) + 1 : 620;
+    const pic = document.getElementById('sx-bars').firstElementChild;
+    const picH = pic ? pic.getBoundingClientRect().height : 0;
+    return natural(sxBox) <= limit && (!pic || picH >= 150);
+  }
   function showAlgo() {
-    const rest = pool.filter((t) => t !== cur);
-    cur = rest[Math.floor(Math.random() * rest.length)];
-    document.getElementById('sx-name').textContent = cur.name;
-    document.getElementById('sx-ch').textContent = cur.cat;
-    document.getElementById('sx-open').href = YTB.topicUrl('dsa', cur.key);
-    SX.load(cur);
+    let rest = pool.filter((t) => t !== cur);
+    for (let tries = 0; tries < 30 && rest.length; tries++) {
+      cur = rest.splice(Math.floor(Math.random() * rest.length), 1)[0];
+      document.getElementById('sx-name').textContent = cur.name;
+      document.getElementById('sx-ch').textContent = cur.cat;
+      document.getElementById('sx-open').href = YTB.topicUrl('dsa', cur.key);
+      SX.load(cur);
+      if (fits()) break;
+    }
   }
   document.getElementById('sx-next').addEventListener('click', showAlgo);
   showAlgo();
