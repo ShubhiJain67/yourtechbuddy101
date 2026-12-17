@@ -120,7 +120,7 @@
   #dg{width:100%;height:auto;display:block;overflow:visible;margin:4px 0}
   .sec-h .more{white-space:nowrap}
   .sx .sbars{flex:1;height:auto;min-height:200px;margin-top:4px}
-  .sx .acts{justify-content:flex-start}
+  .explorer.sx .acts{justify-content:flex-start}
   .sx .acts #sx-open{margin-left:auto}
   .sx-ch{font-size:13px;color:var(--muted)}
   .sx .vds{margin-top:10px}
@@ -130,7 +130,8 @@
   .info{min-height:44px;margin:6px 0 12px;padding:0;font-size:14px;line-height:1.5;color:var(--muted)}
   .info b{font:600 13.5px var(--mono);color:var(--accent)}
   .info .tip{color:var(--muted);display:inline;font-size:inherit;padding:0;border-radius:0;background:none}
-  .explorer .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:auto}
+  .explorer .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:auto}
+  .live-row > .explorer{min-width:0}
 
   /* continue */
   .resume{display:grid;grid-template-columns:300px minmax(0,1fr);text-decoration:none;color:var(--text)}
