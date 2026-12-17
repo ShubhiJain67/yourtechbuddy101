@@ -11,7 +11,7 @@ const url = (key) => YTB.topicUrl('dsa', key);
 const CH = D.cats.map((c) => ({ key: chSlug(c), title: c, items: list.filter((t) => t.cat === c) })).filter((c) => c.items.length);
 const chOf = (t) => CH.find((c) => c.title === t.cat);
 // the first few topics of each chapter are free; the rest are part of the Premium pass
-const FREE = 1; // only the first topic of each chapter is free
+const FREE = 3; // the first 3 topics of each chapter are free (same rule: tools/build/catalog.mjs, index.html)
 let acc = { unlocked: false, admin: false };
 const isLocked = (t) => !acc.unlocked && chOf(t).items.indexOf(t) >= FREE;
 const READ = 'ytb:dsa-done', read = () => YTB.LS.get(READ, {}); // only topics the reader marked as read

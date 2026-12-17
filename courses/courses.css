@@ -924,7 +924,7 @@ html.ov-first #pl{display:none}
 .viz.split .sbars.is-graph .gsvg{width:100%;height:auto;display:block}
 /* phones: say once, above every visualiser, that a bigger screen shows it better */
 @media (max-width:640px){
-  .viz::before{content:"💻 These animations are easier to follow on a laptop. On a phone, use Step to go one move at a time.";display:block;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:12.5px;line-height:1.45}
+  html:not(.viz-tip-seen) .viz::before{content:"💻 These animations are easier to follow on a laptop. On a phone, use Step to go one move at a time.";display:block;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:12.5px;line-height:1.45}
 }
 
 /* ---------- Breakage fixes (full-site check, Dec 2026) ---------- */
@@ -942,3 +942,9 @@ main .markrow.away{transform:translateY(130%);opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){ main .markrow{transition:none} }
 /* lists inside the right-hand column: their 280px flex size was meant as a width, in a column it became a 280px-tall empty block */
 .vds-col>.vds-l{flex:none}
+
+/* phones, topic pages: the "Mark as read" bar and the sale bar never stack on top of each other; the sale bar steps aside */
+@media (max-width:600px){
+  body:has(.markrow:not(:empty)) .ytb-sbar{display:none}
+  body.has-sbar:has(.markrow:not(:empty)) .markrow:not(:empty){bottom:70px}
+}

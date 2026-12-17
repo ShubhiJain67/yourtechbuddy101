@@ -504,7 +504,7 @@ $('clear').addEventListener('click', () => { clearOutput(); setStatus('Idle'); }
 // Premium only: free users get the Premium box instead
 const dryrunPremium = (a) => !!(a && (a.unlocked || a.admin));
 const dryrunLocked = (a) => !dryrunPremium(a) && !(window.YTB && YTB.user && YTB.freeDryRuns.left()); // signed-in free users get 3 a day
-const dryrunLabel = (a) => dryrunPremium(a) ? 'Dry run' : dryrunLocked(a) ? 'Dry run 🔒' : `Dry run · ${YTB.freeDryRuns.left()} free`;
+const dryrunLabel = (a) => dryrunPremium(a) ? 'Dry run' : !YTB.user ? `Dry run · ${YTB.freeDryRuns.max} free a day` : dryrunLocked(a) ? 'Dry run 🔒' : `Dry run · ${YTB.freeDryRuns.left()} free`; // the free amount is on the button before anyone clicks
 const DR_LANG = { python: 'py', javascript: 'js', java: 'java', cpp: 'cpp', c: 'c', go: 'go' };   // no Rust dry run
 addEventListener('load', () => { // the site script (YTB) loads after this one
   if (!window.YTB) return;

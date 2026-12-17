@@ -332,7 +332,7 @@
     <div class="plan">
       <h3>Free</h3><p class="pp"><b>₹0</b> · no card needed</p>
       <ul>
-        <li>The first topic of every DSA chapter, the first 3 of every LLD chapter</li>
+        <li>The first 3 topics of every DSA and LLD chapter</li>
         <li>The first topic of every system design chapter</li>
         <li>Your first DSA, LLD and system design mock interview</li>
         <li>The code playground</li>
@@ -507,6 +507,18 @@
   let liveAcc = YTB.accessNow();
   if (YTB.user) YTB.access().then((a) => (liveAcc = a));
   const hasPremium = (a) => YTB.isAdmin || !!(a && (a.unlocked || a.admin));
+  // free topics open from here too: the first 3 of each DSA chapter, the first 3 design patterns (same rules as the topic pages)
+  const freeHere = (what) => {
+    try {
+      if (what === 'topic') {
+        const D = window.YTBDSA, key = ($('sx-open').getAttribute('href') || '').split('/').filter(Boolean).pop(), t = D && D.list.find((x) => x.key === key);
+        return !!t && D.list.filter((x) => x.cat === t.cat).indexOf(t) < 3;
+      }
+      const PX = window.YTBPatterns, cur = document.querySelector('.ptabs [aria-selected="true"]')?.dataset.pat;
+      const order = PX.list.slice().sort((a, b) => PX.cats.indexOf(a.cat) - PX.cats.indexOf(b.cat) || a.name.localeCompare(b.name));
+      return order.findIndex((p) => p.key === cur) > -1 && order.findIndex((p) => p.key === cur) < 3;
+    } catch { return false; }
+  };
   function premiumBox(what) {
     YTB.track('paywall', { from: 'home-live', what });
     document.querySelector('.ytb-modal')?.remove();
@@ -524,7 +536,7 @@
   }
   for (const [id, what] of [['sx-open', 'topic'], ['dg-run', 'run']]) {
     $(id).addEventListener('click', async (e) => {
-      if (hasPremium(liveAcc)) return; // Premium: a normal link
+      if (hasPremium(liveAcc) || freeHere(what)) return; // Premium, or a free topic: a normal link
       e.preventDefault();
       // signed in but Premium not checked yet: ask once, then either follow the link or show the box
       if (YTB.user && !liveAcc) { liveAcc = await YTB.access(); if (hasPremium(liveAcc)) { location.href = $(id).href; return; } }

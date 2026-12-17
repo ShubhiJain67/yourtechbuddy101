@@ -455,6 +455,7 @@
   // asked once per browser, at a good moment (after finishing a topic), never on page load
   async function askPush() {
     if (!apiOn || LS.get('ytb:push-asked', false) || document.querySelector('.ytb-nudge') || (await pushState()) !== 'off' || Notification.permission !== 'default') return;
+    if (!oneNote('push')) return; // asked on a later visit instead
     LS.set('ytb:push-asked', true);
     const d = document.createElement('div');
     d.className = 'ytb-nudge'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'New video pop-ups');
@@ -1265,6 +1266,7 @@
   });
   async function startSale() {
     if (!saleLive()) return;
+    try { if (sessionStorage.getItem('ytb:note') === 'coupon') return; } catch {} // the coupon banner already shows this visitor their price
     if (session) { const a = accessNow() || await access(); if (a && (a.unlocked || a.admin)) return; }
     saleBar();
   }
@@ -1416,10 +1418,13 @@
     if (a.unlocked) { alertBox('You already have Premium. Everything is unlocked.'); return; }
     try { if (await buyPass()) { welcomeNext(); location.reload(); } } catch (err) { alertBox(err.message); }
   }
+  // One message of our own per visit: the after-payment welcome, the creator-coupon banner or the 🔔 pop-up offer, never two.
+  const oneNote = (kind) => { try { const k = sessionStorage.getItem('ytb:note'); if (k && k !== kind) return false; sessionStorage.setItem('ytb:note', kind); } catch {} return true; };
   // after paying: one short "here's where to start" on the next page load
   function welcomeNext() { try { sessionStorage.setItem('ytb:welcome', '1'); } catch {} }
   function showWelcome() {
     try { if (!sessionStorage.getItem('ytb:welcome')) return; sessionStorage.removeItem('ytb:welcome'); } catch { return; }
+    oneNote('welcome');
     const d = document.createElement('div');
     d.className = 'ytb-modal';
     d.innerHTML = `<div class="ytb-modal-box welcome" role="dialog" aria-modal="true" aria-labelledby="ytb-w-h"><button class="x" aria-label="Close">×</button>
@@ -1439,7 +1444,7 @@
     if (session) { const a = accessNow() || await access(); if (a.unlocked) return; }
     let q; try { q = await api('/api/pay/quote', { method: 'POST', body: { coupon: code } }); } catch { return; }
     if (!q.coupon) { LS.del('ytb:coupon'); return; }
-    if (q.saleWon) return;
+    if (q.saleWon || !oneNote('coupon')) return;
     try { shown[code] = 1; sessionStorage.setItem('ytb:cbar', JSON.stringify(shown)); } catch {}
     const d = document.createElement('div');
     d.className = 'ytb-cbar'; d.setAttribute('role', 'status');
@@ -1595,6 +1600,9 @@
   // Build the sidebar the moment this script runs (everything above it, header and main, is already parsed), not after the page's
   // own scripts have loaded: on a slow connection that left a paint or two with no sidebar, which then popped back in.
   let shellEarly = false;
+  // the phone tip above visualisers ("easier on a laptop") shows on the first page with a visualiser, not on every one
+  try { if (localStorage.getItem('ytb:viz-tip')) document.documentElement.classList.add('viz-tip-seen'); } catch {}
+  addEventListener('load', () => { try { if (document.querySelector('.viz')) localStorage.setItem('ytb:viz-tip', '1'); } catch {} });
   // (Not on a track overview opened with an old ?c= / ?t= link: that page rewrites its address first, and the sidebar follows the new one.)
   const oldLink = /^\/(dsa|lld|hld)\/$/.test(here) && location.search.length > 1;
   if (document.readyState === 'loading' && !oldLink && !document.documentElement.classList.contains('embed') && document.querySelector('body > header') && document.querySelector('main')) {

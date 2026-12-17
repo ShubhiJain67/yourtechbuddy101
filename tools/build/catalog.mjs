@@ -3,7 +3,8 @@
 import path from 'node:path';
 import { runScripts, slug, fail } from './util.mjs';
 
-const FREE = 1; // the first topic of each chapter is free (same rule as the pages: assets/pages/*.js)
+const FREE = 1; // system design: the first topic of each chapter is free (same rule as assets/pages/hld.js)
+const FREE_DSA = 3; // DSA: the first 3 of each chapter (assets/pages/dsa.js)
 const FREE_LLD = 3; // LLD: the first 3 of each chapter (assets/pages/lld.js)
 
 // a topic: { key, name, chapter: { key, title }, intro, free, sections: [{ h, items: [text] | [[question, answer]] , ol }] }
@@ -14,7 +15,7 @@ function dsa(src) {
   const chapters = D.cats.map((c) => ({ key: slug(c), title: c, items: list.filter((t) => t.cat === c) })).filter((c) => c.items.length);
   return {
     key: 'dsa', title: 'DSA', chapters: chapters.map((c) => ({ key: c.key, title: c.title, topics: c.items.map((t, i) => {
-      const n = t.notes || {}, free = i < FREE;
+      const n = t.notes || {}, free = i < FREE_DSA;
       const cx = !t.cx ? [] : t.rl ? [['Time per request', t.cx.time], ['Memory per user', t.cx.space], ['Bursts', t.cx.bursts]]
         : t.cx.time ? [['Time', t.cx.time], ['Space', t.cx.space], ['Works on', t.cx.graph]]
         : [['Best', t.cx.best], ['Average', t.cx.avg], ['Worst', t.cx.worst], ['Space', t.cx.space], ['Stable', t.cx.stable ? 'Yes' : 'No'], ['In place', t.cx.inPlace ? 'Yes' : 'No']];
