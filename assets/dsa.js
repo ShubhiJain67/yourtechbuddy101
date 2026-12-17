@@ -4535,7 +4535,7 @@
        and the note get the height of their tallest step, so nothing on the page jumps up and down while it runs. */
     function reserve() {
       const box = els.bars.parentNode;
-      els.ds && (els.ds.style.minHeight = ''); els.note.style.minHeight = ''; rows = []; wides = []; if (els.ds) els.ds.innerHTML = ''; box.classList.remove('split');
+      els.ds && (els.ds.style.minHeight = ''); els.note.style.minHeight = ''; els.bars.style.minHeight = ''; rows = []; wides = []; if (els.ds) els.ds.innerHTML = ''; box.classList.remove('split');
       if (!topic || !topic.viz) return;
       const all = [];
       try { for (const f of V[topic.viz](base.slice())) { all.push(f); if (all.length > 1500) break; } } catch (err) { return; }
@@ -4549,9 +4549,16 @@
       if (!w) return;
       const ghost = (el) => { const m = el.cloneNode(false); m.removeAttribute('id'); m.hidden = false; m.setAttribute('aria-hidden', 'true');
         m.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:${el.getBoundingClientRect().width || w}px;min-height:0`; el.parentNode.append(m); return m; };
-      const n = ghost(els.note), d = els.ds && ghost(els.ds);
-      let dh = 0, nh = 0;
+      const n = ghost(els.note), d = els.ds && ghost(els.ds), pic = ghost(els.bars);
+      let dh = 0, nh = 0, bh = 0;
       for (const f of all) {
+        // pictures that grow while they run (bit rows, DP tables, trees, timelines): keep the tallest one's height from the start
+        if (f.graph || f.rl || f.grid || f.dp) {
+          pic.className = els.bars.className;
+          pic.classList.toggle('is-graph', !!(f.graph || f.rl)); pic.classList.toggle('is-rl', !!f.rl); pic.classList.toggle('is-grid', !!(f.grid || f.dp));
+          pic.innerHTML = f.rl ? drawRL(f) : f.grid ? drawGrid(f) : f.dp ? drawDP(f) : drawGraph(f);
+          bh = Math.max(bh, Math.ceil(pic.getBoundingClientRect().height));
+        }
         if (d && (f.ds || f.tbl)) {
           d.innerHTML = drawDS(f, rows); dh = Math.max(dh, Math.ceil(d.getBoundingClientRect().height));
           // the widest each stack gets (a long popped label), so the table beside it never shifts sideways
@@ -4561,7 +4568,8 @@
         n.innerHTML = noteHtml(f); nh = Math.max(nh, Math.ceil(n.getBoundingClientRect().height));
       }
       n.textContent = 'Press Play to watch it run, or Step through it.'; nh = Math.max(nh, Math.ceil(n.getBoundingClientRect().height));
-      n.remove(); d && d.remove();
+      n.remove(); d && d.remove(); pic.remove();
+      if (bh) els.bars.style.minHeight = bh + 'px';
       if (d && dh) els.ds.style.minHeight = dh + 'px';
       els.note.style.minHeight = nh + 'px';
     }

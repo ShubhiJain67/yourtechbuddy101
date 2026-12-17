@@ -208,6 +208,11 @@ function drawList() {
   const pl = $('plist'), c = pl.querySelector('.topic.current'); // keep the current topic in view inside the list only
   if (c && pl.scrollHeight > pl.clientHeight) pl.scrollTop = Math.max(0, c.offsetTop - pl.clientHeight / 2);
 }
+// the sticky "Mark as read" bar must not sit on top of the visualiser's Play/Step buttons: hide it while they are on screen
+if ('IntersectionObserver' in window && document.querySelector('#viz .vctl')) {
+  new IntersectionObserver((es) => es.forEach((e) => $('markrow').classList.toggle('away', e.isIntersecting && !$('viz').hidden)), { rootMargin: '0px 0px -60px 0px' })
+    .observe(document.querySelector('#viz .vctl'));
+}
 // reading progress only changes when the reader says so
 function drawMark() {
   const d = !!read()[cur.key];

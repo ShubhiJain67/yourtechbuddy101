@@ -914,7 +914,7 @@
     (window.YTBCompanies?.list || []).filter((c) => c.lp).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} ${(c.lpLabel || 'leadership principles').toLowerCase()}`, s: 'Write answers, get AI feedback', u: `${ROOT}companies/?c=${c.key}&t=lp`, ic: 'building' }));
     if (!window.YTBDSA) await loadScript(ROOT + 'assets/gen/dsa-index.js').catch(() => {});
     ((window.YTBDSA || window.YTBDSAIndex)?.list || []).forEach((t) => items.push({ g: 'DSA', t: t.name, s: t.cat, u: topicUrl('dsa', t.key), ic: 'bars' }));
-    const probs = apiOn ? await api('/api/practice/problems').then((r) => r.problems).catch(() => []) : [];
+    const probs = apiOn ? await api('/api/practice/problems').then((r) => (Array.isArray(r && r.problems) ? r.problems : [])).catch(() => []) : []; // search still works if the API is down or answers oddly
     probs.forEach((p) => items.push({ g: 'Mock interviews', t: p.title, s: `${(p.track || 'lld').toUpperCase()} · ${p.difficulty}`, u: (p.track || 'lld') === 'lld' ? `${ROOT}lld/${encodeURIComponent(p.slug)}/?mock=new` : `${ROOT}practice/session.html?p=${encodeURIComponent(p.slug)}`, ic: p.track === 'hld' ? 'server' : p.track === 'dsa' ? 'bars' : 'layers' }));
     return (cmdkItems = items);
   }

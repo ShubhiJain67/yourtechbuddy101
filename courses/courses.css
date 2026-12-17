@@ -926,3 +926,19 @@ html.ov-first #pl{display:none}
 @media (max-width:640px){
   .viz::before{content:"💻 These animations are easier to follow on a laptop. On a phone, use Step to go one move at a time.";display:block;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);font-size:12.5px;line-height:1.45}
 }
+
+/* ---------- Breakage fixes (full-site check, Dec 2026) ---------- */
+/* long words (ConcurrentHashMap, order.getCustomer().getAddress()…) wrap instead of widening the page on phones */
+main h1,main h2,main h3,main li,main p{overflow-wrap:break-word}
+main .cx b{overflow-wrap:anywhere}
+/* LLD "Java on GitHub" file buttons: wrap inside the card instead of running off the screen */
+main .acts{flex-wrap:wrap}
+main .acts .java{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
+main .acts .java #java-links{display:inline-flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+main .acts .java a.btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;height:auto;min-height:32px}
+/* the sticky "Mark as read" bar steps aside while the visualiser's buttons are on screen, so it never covers Play/Step */
+main .markrow{transition:transform .2s ease,opacity .2s ease}
+main .markrow.away{transform:translateY(130%);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){ main .markrow{transition:none} }
+/* lists inside the right-hand column: their 280px flex size was meant as a width, in a column it became a 280px-tall empty block */
+.vds-col>.vds-l{flex:none}
