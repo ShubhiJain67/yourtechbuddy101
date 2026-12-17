@@ -192,15 +192,20 @@ function drawList() {
   const S = YTB.solved, sk = (l) => S.key(l.u);
   const qs = (t) => t.links || [], solvedIn = (t) => qs(t).filter((l) => S.has(sk(l))).length;
   const open = ch.items.filter((t) => !isLocked(t)), allQ = open.flatMap(qs), allDone = open.reduce((n, t) => n + solvedIn(t), 0); // only questions this reader can open
+  /* Each topic's practice questions fold away. By default only the topic you're on shows them; "Show all" / "Hide all"
+     sets that for every topic (remembered), and a topic's own ▸/▾ line opens or closes just that one. */
+  const mode = YTB.LS.get('ytb:dsa-qs', 'current'), flip = drawList.flip || (drawList.flip = new Set());
+  const qOpen = (t) => (mode === 'all' || (mode === 'current' && t === cur)) !== flip.has(t.key);
   // locked topics show their questions but open the topic (and its paywall) instead of LeetCode
-  const sub = (t) => !qs(t).length || isLocked(t) ? '' : `<ol class="qs">${qs(t).map((l) => {
+  const sub = (t) => !qs(t).length || isLocked(t) ? '' : `<button type="button" class="qs-t" data-qt="${t.key}" aria-expanded="${qOpen(t)}">${qOpen(t) ? '▾ Hide questions' : `▸ ${qs(t).length} practice question${qs(t).length > 1 ? 's' : ''}`}</button>` + (!qOpen(t) ? '' : `<ol class="qs">${qs(t).map((l) => {
     const k = sk(l), d = S.has(k);
     return `<li class="${d ? 'done' : ''}"><input type="checkbox" data-solved="${esc(k)}" ${d ? 'checked' : ''} aria-label="Solved: ${esc(l.t)}"><a href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(l.t)}: solve on LeetCode">${esc(l.t)}</a></li>`;
-  }).join('')}</ol>`;
+  }).join('')}</ol>`);
+  const anyQ = ch.items.some((t) => qs(t).length && !isLocked(t)), allOpen = ch.items.filter((t) => qs(t).length && !isLocked(t)).every(qOpen);
   const count = (t) => (isLocked(t) ? '<span class="lk" title="Premium">🔒</span>'
     : qs(t).length ? `<span class="qn ${solvedIn(t) === qs(t).length ? 'all' : ''}" title="Questions solved">${solvedIn(t)}/${qs(t).length}</span>` : '');
   const pl0 = $('plist'), keep = pl0.scrollTop, same = pl0.dataset.ch === ch.key; // ticking shouldn't jump the list
-  $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read${allQ.length ? ` · ${allDone} of ${allQ.length} questions solved` : ''}</span></div><div class="kids">`
+  $('plist').innerHTML = `<div class="ph2"><b>${esc(ch.title)}</b><span>${ch.items.filter(done).length} of ${ch.items.length} topics read${allQ.length ? ` · ${allDone} of ${allQ.length} questions solved` : ''}</span>${anyQ ? `<button type="button" class="qs-all" data-qall="${allOpen ? 'none' : 'all'}">${allOpen ? 'Hide all questions' : 'Show all questions'}</button>` : ''}</div><div class="kids">`
     + ch.items.map((t, i) => `<button type="button" class="topic ${t === cur ? 'current' : ''} ${done(t) ? 'done' : ''}" data-k="${t.key}"><span class="n">${done(t) ? '✓' : i + 1}</span><span>${esc(t.name)}</span>${count(t)}</button>${sub(t)}`).join('')
     + '</div>';
   pl0.dataset.ch = ch.key;
@@ -251,6 +256,10 @@ function go(key, replace) {
 }
 const move = (d) => { const i = list.indexOf(cur); go(list[(i + d + list.length) % list.length].key); };
 $('plist').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-qt]');
+  if (t) { const f = drawList.flip || (drawList.flip = new Set()); f.has(t.dataset.qt) ? f.delete(t.dataset.qt) : f.add(t.dataset.qt); drawList.keepScroll = true; drawList(); return; }
+  const a = e.target.closest('[data-qall]');
+  if (a) { YTB.LS.set('ytb:dsa-qs', a.dataset.qall); drawList.flip = new Set(); drawList.keepScroll = true; drawList(); return; }
   const b = e.target.closest('[data-k]'); if (b) { go(b.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 // sidebar algorithm links switch topics in place (no reload)
