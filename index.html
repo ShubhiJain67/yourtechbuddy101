@@ -74,7 +74,10 @@
   .btn.on-dark:hover{background:rgba(255,255,255,.12);border-color:#fff}
   .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .tracks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-  @media (max-width:1250px){ .tracks{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  /* the GenAI course is admin-only until launch (see HIDDEN_COURSES in assets/ytb.js) */
+  html:not(.see-ai) [data-course="ai"]{display:none}
+  html:not(.see-ai) .tracks{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:1250px){ .tracks, html:not(.see-ai) .tracks{grid-template-columns:repeat(2,minmax(0,1fr))} }
   .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
   .plan{display:flex;flex-direction:column;gap:10px;padding:22px 24px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel)}
   .plan.pro{border:2px solid var(--accent)}
@@ -94,7 +97,7 @@
   .track small{font-size:14px;line-height:1.5;color:var(--muted);flex:1}
   .track .tp{margin-top:8px;font-size:13px;color:var(--muted)}
   .track .tp .progress{display:block;margin-bottom:6px}
-  @media (max-width:900px){ .tracks,.actions{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:900px){ .tracks,.actions, html:not(.see-ai) .tracks{grid-template-columns:minmax(0,1fr)} }
   .act{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r);background:var(--panel);text-decoration:none;color:var(--text);transition:border-color .12s,background .12s}
   .act:hover{border-color:var(--accent);background:var(--accent-soft)}
   .act .ai{width:38px;height:38px;flex:none;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
@@ -318,7 +321,7 @@
     <a class="track" href="dsa/"><span class="ai" data-ic="bars"></span><b>DSA</b><small>Every pattern explained, run step by step on a visual, then practised on the LeetCode questions interviews use.</small><span class="tp" id="tp-dsa"></span></a>
     <a class="track" href="lld/"><span class="ai" data-ic="layers"></span><b>Low level design</b><small>OOP to all 23 design patterns, concurrency and 22 interview projects, with code you can run and the follow-ups interviewers ask.</small><span class="tp" id="tp-lld"></span></a>
     <a class="track" href="hld/"><span class="ai" data-ic="server"></span><b>System design</b><small>Each design worked the way the interview runs: requirements, design, trade-offs, then the questions they ask.</small><span class="tp">141 topics</span></a>
-    <a class="track" href="ai/"><span class="ai" data-ic="spark"></span><b>GenAI &amp; agents</b><small>LLMs, prompting and APIs, RAG, AI agents and multi-agent systems, then shipping it, with code in every lesson.</small><span class="tp">New</span></a>
+    <a class="track" data-course="ai" href="ai/"><span class="ai" data-ic="spark"></span><b>GenAI &amp; agents</b><small>LLMs, prompting and APIs, RAG, AI agents and multi-agent systems, then shipping it, with code in every lesson.</small><span class="tp">New</span></a>
   </div>
 
   <div class="sec-h"><h2>When you're ready for interviews</h2></div>
@@ -335,7 +338,7 @@
       <h3>Free</h3><p class="pp"><b>₹0</b> · no card needed</p>
       <ul>
         <li>The first 3 topics of every DSA and LLD chapter</li>
-        <li>The first topic of every system design chapter, and the first 3 lessons of every GenAI chapter</li>
+        <li>The first topic of every system design chapter<span data-course="ai">, and the first 3 lessons of every GenAI chapter</span></li>
         <li>Your first DSA, LLD and system design mock interview</li>
         <li>The code playground</li>
         <li>The first 3 days of your own prep plan</li>

@@ -23,6 +23,8 @@ const SKIP = new Set(['.git', '.github', '.vscode', '.netlify', '.claude', 'node
   'api', 'tools', 'dryrun-server', 'secrets', 'Makefile', 'README.md', '.gitignore', '.DS_Store', '.dev.vars']);
 // public pages that shouldn't be in the sitemap (they need a link with parameters to show anything)
 const NOT_IN_SITEMAP = ['courses/watch.html', '404.html'];
+// courses not launched yet: pages are built (admins can open them) but kept out of the sitemap. Keep in step with HIDDEN_COURSES in assets/ytb.js.
+const HIDDEN_COURSES = ['ai'];
 
 function copy(from, to) {
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
@@ -56,7 +58,7 @@ try {
   const topicMeta = runSource(`${meta}\nwindow.topicMeta = topicMeta;`, 'ytb.js (topic titles)').topicMeta;
 
   const pages = generatePages(OUT, tracks, topicMeta);
-  const urls = sitemap(OUT, tracks, NOT_IN_SITEMAP);
+  const urls = sitemap(OUT, tracks.filter((t) => !HIDDEN_COURSES.includes(t.key)), [...NOT_IN_SITEMAP, ...HIDDEN_COURSES.map((k) => k + '/index.html')]);
   const small = await minify(OUT);
   const stamped = stamp(OUT);
   for (const l of info) console.log('  ' + l);

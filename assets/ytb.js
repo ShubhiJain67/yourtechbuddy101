@@ -87,6 +87,10 @@
   }
 
   let session = authOn ? LS.get('ytb:session', null) : null; // { token, user }
+  /* Courses not launched yet: only admins see them (menu, search, home card, their pages).
+     To launch one, remove its key here and from HIDDEN_COURSES in tools/build.mjs. */
+  const HIDDEN_COURSES = ['ai'];
+  const canSee = (course) => !HIDDEN_COURSES.includes(course) || !!(session && session.user && session.user.isAdmin);
   try { // drop an expired login so the page treats the visitor as signed out
     const exp = session && JSON.parse(atob(session.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp;
     if (session && !(exp * 1000 > Date.now())) { session = null; LS.del('ytb:session'); }
@@ -94,6 +98,8 @@
   // signed out: no one's progress stays in this browser (it is saved to their account), so the next person sees none
   const dropLocalProgress = () => { try { Object.keys(localStorage).filter(isSynced).forEach((k) => localStorage.removeItem(k)); } catch {} };
   if (authOn && !session) dropLocalProgress();
+  // pages hide links to unlaunched courses with [data-course="…"]; html.see-<course> shows them to admins
+  HIDDEN_COURSES.forEach((c) => document.documentElement.classList.toggle('see-' + c, canSee(c)));
 
   /* Next pages load while you hover their link, so clicking opens them instantly. Prefetch only fetches the HTML:
      nothing runs, so pages that start something (a mock interview) are safe; admin pages are skipped. */
@@ -785,7 +791,7 @@
         kids: () => chapters('hld') + sub('hld', 'Mock interviews') },
       { key: 'ai', label: 'GenAI & agents', short: 'AI', full: 'GenAI engineering: LLMs, RAG and agents', ic: 'spark', href: 'ai/', course: 'ai', on: () => isOn('ai/'),
         kids: () => chapters('ai') },
-    ];
+    ].filter((s) => canSee(s.course));
     // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
     const section = (s) => {
       const kids = s.kids();
@@ -912,8 +918,8 @@
     (window.YTBLLDProjects?.items || []).forEach((it) => items.push({ g: 'LLD projects', t: it.name, s: `${it.project.difficulty} · ${it.line}`, u: topicUrl('lld', it.key), ic: 'layers' }));
     if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js').catch(() => {});
     (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: topicUrl('hld', it.key), ic: 'server' })));
-    if (!window.YTBAITopics) await loadScript(ROOT + 'assets/gen/ai.js').catch(() => {});
-    (window.YTBAITopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `GenAI: ${s.title}`, t: it.name, s: it.line, u: topicUrl('ai', it.key), ic: 'spark' })));
+    if (canSee('ai') && !window.YTBAITopics) await loadScript(ROOT + 'assets/gen/ai.js').catch(() => {});
+    if (canSee('ai')) (window.YTBAITopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `GenAI: ${s.title}`, t: it.name, s: it.line, u: topicUrl('ai', it.key), ic: 'spark' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: topicUrl('lld', p.key), ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
@@ -1050,6 +1056,7 @@
     get session() { return session; },
     get user() { return session && session.user; },
     get isAdmin() { return !!(session && session.user && session.user.isAdmin); },
+    canSee,
     learnState, inPage, topicUrl, chapterUrl, topicMeta, showTopic, pathTopic, setMeta, syncState, track, nudgeSignIn, perks, solved, creatorLine, nowPrice, saleLive, saleCfg, saleLeft, buyCourse, access, accessNow, paywall, overview, markNav, priceText, coupon: () => LS.get('ytb:coupon', ''), bookStrip, offer, aboutBlock, sess, inr, getCourses, getCourse, progress, renderGoogleButton, toast: alertBox, loadScript, b64url, match, words,
     markProblem: (slug) => window.YTB_markProblem && window.YTB_markProblem(slug), // pages can listen for the current problem
     get theme() { return getTheme(); }, icon, thumb, links, related, xlinks,
