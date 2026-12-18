@@ -196,7 +196,7 @@ function drawOverview() {
   overviewOn = true;
   $('pl').hidden = true; $('ov').hidden = false;
   $('title').textContent = 'GenAI engineering';
-  $('intro').textContent = 'Build with LLMs the way teams do it at work: how models work, prompting and APIs, RAG, agents and multi-agent systems, then shipping it, and what is under the hood. Every lesson has code and interview questions.';
+  $('intro').textContent = 'Build with LLMs the way teams do it at work: how models work, prompting and APIs, RAG, agents and multi-agent systems, then shipping it, and what is under the hood. Lessons come with code you can run and interview questions, and the last chapter is a full interview question bank.';
   YTB.setMeta({ title: 'GenAI engineering course — YourTechBuddy', path: url('') });
   const r = read(), flat = CHAPTERS.flatMap((c) => c.items.map((it) => ({ c, it, k: c.key + ':' + it.key })));
   const lastK = Object.entries(r).sort((x, y) => y[1] - x[1])[0]?.[0];
