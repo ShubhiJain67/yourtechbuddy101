@@ -1,0 +1,27 @@
+/* GenAI course: what differs from the system design page (assets/pages/hld.css carries the layout, steps, quiz and apply). */
+.ai-dg .dg-b{cursor:default} .ai-dg .dg-b:hover{transform:none}
+.dg-b.k-llm{border-color:#7a6ad8;background:color-mix(in srgb,#7a6ad8 11%,var(--panel))}
+.dg-b.k-tool{border-color:#d98a2b;background:color-mix(in srgb,#d98a2b 11%,var(--panel))}
+.ai-key{margin-top:8px}
+.ai-key .k-client i{border-color:#4f7fd9} .ai-key .k-llm i{border-color:#7a6ad8} .ai-key .k-tool i{border-color:#d98a2b} .ai-key .k-data i{border-color:#3f9a57}
+.ai-warn li::marker{color:var(--warn,#c2410c)}
+.ai-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.ai-tbl th,.ai-tbl td{padding:9px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;line-height:1.45}
+.ai-tbl thead th{background:var(--panel2);font-size:13px;color:var(--muted);font-weight:600}
+.ai-tbl tbody th{font-weight:600;white-space:nowrap}
+.ai-tbl tr:last-child>*{border-bottom:0}
+.ai-code{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin:0 0 16px;background:var(--panel)}
+.ai-code-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);background:var(--panel2);flex-wrap:wrap}
+.ai-code-h b{font-size:14px}
+.ai-code-h .sp{flex:1}
+.ai-code pre{margin:0;padding:14px 16px;overflow-x:auto;font:13px/1.55 var(--mono);background:var(--bg);max-height:560px}
+.ai-code pre code{background:none;padding:0;font:inherit;white-space:pre}
+.ai-code-n{margin:8px 12px;font-size:13.5px;color:var(--muted);line-height:1.5}
+#pane > .ai-code-n{margin:4px 0 0}
+@media (max-width:640px){ .ai-code pre{font-size:12px;padding:12px} .ai-tbl{font-size:13px} .ai-tbl tbody th{white-space:normal} }
+/* code colours: same palette as the code viewer (assets/codeview.js) */
+.ai-code .hljs-keyword,.ai-code .hljs-built_in{color:#C792EA} .ai-code .hljs-title{color:#82AAFF} .ai-code .hljs-string{color:#C3E88D}
+.ai-code .hljs-number,.ai-code .hljs-literal{color:#F78C6C} .ai-code .hljs-comment{color:var(--faint);font-style:italic} .ai-code .hljs-type,.ai-code .hljs-meta{color:#FFCB6B}
+[data-theme="light"] .ai-code .hljs-keyword,[data-theme="light"] .ai-code .hljs-built_in{color:#7C3AED} [data-theme="light"] .ai-code .hljs-title{color:#1D4ED8}
+[data-theme="light"] .ai-code .hljs-string{color:#15803D} [data-theme="light"] .ai-code .hljs-number,[data-theme="light"] .ai-code .hljs-literal{color:#B45309}
+[data-theme="light"] .ai-code .hljs-type,[data-theme="light"] .ai-code .hljs-meta{color:#A16207}

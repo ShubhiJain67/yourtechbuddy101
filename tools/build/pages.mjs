@@ -8,8 +8,8 @@ import path from 'node:path';
 import { esc, fail, write } from './util.mjs';
 
 export const SITE = 'https://yourtechbuddy101.com';
-const TRACK_HOME = { dsa: '/dsa/', lld: '/lld/', hld: '/hld/' };
-const INTRO_ID = { dsa: 'intent', lld: 'line', hld: 'line' }; // the line under the topic name
+const TRACK_HOME = { dsa: '/dsa/', lld: '/lld/', hld: '/hld/', ai: '/ai/' };
+const INTRO_ID = { dsa: 'intent', lld: 'line', hld: 'line', ai: 'line' }; // the line under the topic name
 
 // replace exactly one occurrence, or stop the build: the page markup changed and this step needs updating
 function swap(html, find, repl, what) {

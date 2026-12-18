@@ -40,7 +40,7 @@ try {
   const info = splitData(SRC, OUT);
   info.push(crossLinks(SRC, OUT));
   // the pages load the split files; the big source files aren't needed on the published site
-  for (const f of ['assets/dsa.js', 'assets/hldtopics.js']) fs.rmSync(path.join(OUT, f), { force: true });
+  for (const f of ['assets/dsa.js', 'assets/hldtopics.js', 'assets/aitopics.js']) fs.rmSync(path.join(OUT, f), { force: true });
 
   const tracks = catalog(SRC);
   // the sidebar's chapters, and the title/description rule the pages use (one copy of it, in assets/ytb.js)

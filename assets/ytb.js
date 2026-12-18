@@ -12,9 +12,9 @@
   const LANDING_SEARCH = location.search;
   /* ---- topic addresses: every DSA / LLD / system design topic has its own page, /dsa/<topic>/, /lld/<topic>/, /hld/<topic>/ ---- */
   // chapters of each track for the sidebar: [chapter key, title, first topic]. tools/build.mjs fills this in from the topic files.
-  const NAV = /*BUILD:NAV*/{ dsa: [], lld: [], hld: [] }/*END:NAV*/;
+  const NAV = /*BUILD:NAV*/{ dsa: [], lld: [], hld: [], ai: [] }/*END:NAV*/;
   // a topic page's title and search description. tools/build.mjs runs this same code for the generated pages, so they always agree.
-  /*BUILD:META*/const TRACK_NAMES = { dsa: 'DSA', lld: 'Low level design', hld: 'System design' };
+  /*BUILD:META*/const TRACK_NAMES = { dsa: 'DSA', lld: 'Low level design', hld: 'System design', ai: 'GenAI engineering' };
   const topicMeta = (track, name, intro) => {
     const d = String(intro || '').replace(/\s+/g, ' ').trim();
     return { title: `${name} — ${TRACK_NAMES[track]} | YourTechBuddy`, desc: d.length > 158 ? d.slice(0, 155).replace(/[\s,;:]+\S*$/, '') + '…' : d };
@@ -37,7 +37,7 @@
   }
 
   // learner progress that follows the account: topics read, solved problems, quiz ratings, company ticks
-  const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz'];
+  const SYNCED = ['ytb:dsa-done', 'ytb:lld-done', 'ytb:hld-done', 'ytb:solved', 'ytb:hld-quiz', 'ytb:ai-done', 'ytb:ai-quiz'];
   const isSynced = (k) => SYNCED.includes(k) || k.startsWith('ytb:co:');
   let onSyncedSet = () => {};
   /* Progress (topics read, problems solved, quiz answers, company checklists) belongs to an account:
@@ -713,6 +713,7 @@
     building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     bars: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V3"/>',
+    spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
     server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
     tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
@@ -782,6 +783,8 @@
         kids: () => chapters('lld', (k) => k === 'patterns' && isOn('patterns/')) },
       { key: 'hld', label: 'System design', short: 'HLD', full: 'System design (high level design)', ic: 'server', href: 'hld/', course: 'hld', on: () => isOn('hld/'),
         kids: () => chapters('hld') + sub('hld', 'Mock interviews') },
+      { key: 'ai', label: 'GenAI & agents', short: 'AI', full: 'GenAI engineering: LLMs, RAG and agents', ic: 'spark', href: 'ai/', course: 'ai', on: () => isOn('ai/'),
+        kids: () => chapters('ai') },
     ];
     // only the track you're in is expanded, so the sidebar stays short; the arrow opens another one for a peek
     const section = (s) => {
@@ -909,6 +912,8 @@
     (window.YTBLLDProjects?.items || []).forEach((it) => items.push({ g: 'LLD projects', t: it.name, s: `${it.project.difficulty} · ${it.line}`, u: topicUrl('lld', it.key), ic: 'layers' }));
     if (!window.YTBHLDTopics) await loadScript(ROOT + 'assets/gen/hld.js').catch(() => {});
     (window.YTBHLDTopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `System design: ${s.title}`, t: it.name, s: it.line, u: topicUrl('hld', it.key), ic: 'server' })));
+    if (!window.YTBAITopics) await loadScript(ROOT + 'assets/gen/ai.js').catch(() => {});
+    (window.YTBAITopics?.sections || []).forEach((s) => s.items.forEach((it) => items.push({ g: `GenAI: ${s.title}`, t: it.name, s: it.line, u: topicUrl('ai', it.key), ic: 'spark' })));
     (window.YTBPatterns?.list || []).forEach((p) => items.push({ g: 'Design patterns', t: p.name, s: p.cat, u: topicUrl('lld', p.key), ic: 'pattern' }));
     await loadScript(ROOT + 'assets/companies.js').catch(() => {});
     (window.YTBCompanies?.list || []).forEach((c) => items.push({ g: 'Prepare by company', t: `${c.name} checklist`, s: 'DSA · LLD · HLD', u: `${ROOT}companies/?c=${c.key}`, ic: 'building' }));
@@ -1576,7 +1581,7 @@
   function speculate() {
     if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) || document.querySelector('script[type="speculationrules"]')) return;
     const here = location.pathname.split('/')[1];                        // the section you're in switches in place: nothing to preload
-    const skip = ['/practice/session.html*', '/admin/*', '/creator/*', '/ideas/*', ...(['dsa', 'lld', 'hld'].includes(here) ? [`/${here}/*`] : [])];
+    const skip = ['/practice/session.html*', '/admin/*', '/creator/*', '/ideas/*', ...(['dsa', 'lld', 'hld', 'ai'].includes(here) ? [`/${here}/*`] : [])];
     const rules = {
       // ready-to-show pages for the links people hover; never the interview page (opening it starts an interview)
       prerender: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: skip } }, { not: { selector_matches: '[target], [download], [data-no-preload]' } }] }, eagerness: 'moderate' }],

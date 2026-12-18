@@ -32,6 +32,25 @@ function dsa(src) {
   };
 }
 
+// the GenAI course: the first 3 lessons of each chapter are free (same rule: assets/pages/ai.js)
+const FREE_AI = 3;
+function ai(src) {
+  const A = runScripts([path.join(src, 'assets/aitopics.js')]).YTBAITopics;
+  return {
+    key: 'ai', title: 'GenAI engineering', chapters: A.sections.map((c) => ({ key: c.key, title: c.title, intro: c.intro, topics: c.items.map((it, i) => {
+      const free = i < FREE_AI;
+      const qa = (it.asks || []).map(([q, a]) => [q, a]);
+      const sections = free ? [
+        { h: 'Key ideas', items: it.points || [] },
+        { h: 'Common mistakes', items: it.mistakes || [] },
+        { h: 'In an interview', items: it.tip ? [it.tip] : [] },
+        { h: 'Interview questions', items: qa, qa: true },
+      ] : [{ h: 'Key ideas', items: (it.points || []).slice(0, 3) }];
+      return { key: it.key, name: it.name, intro: it.line || '', free, sections: sections.filter((s) => s.items.length) };
+    }) })),
+  };
+}
+
 function hld(src) {
   const H = runScripts([path.join(src, 'assets/hldtopics.js')]).YTBHLDTopics;
   return {
@@ -79,7 +98,7 @@ function lld(src) {
 }
 
 export function catalog(src) {
-  const tracks = [dsa(src), lld(src), hld(src)];
+  const tracks = [dsa(src), lld(src), hld(src), ai(src)];
   for (const t of tracks) {
     const keys = t.chapters.flatMap((c) => c.topics.map((x) => x.key));
     const dup = keys.find((k, i) => keys.indexOf(k) !== i);
